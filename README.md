@@ -25,6 +25,8 @@
   - 独立默认热键：**`O` 键**（可通过 `in4_ui_key` 改键，硬保护禁止占用 `Home` 键）
   - 独立 `ImGuiContext*`：静态编译 Dear ImGui，`IniFilename = nullptr`
   - **安全输入与光标管理**：打开由 `HUD_Key_Event` 驱动（聊天框/控制台打字不误触）；仅在开/关边沿切换一次鼠标/光标并精确恢复 `ShowCursor` 引用计数（不破坏游戏自带 `I` 背包光标）；关闭态零每帧锁光标、全部 Win32 消息透传原链。
+<img width="1920" height="1080" alt="829ce4e8133cddb6f6176d5e8254ed0a" src="https://github.com/user-attachments/assets/f8db3484-8ced-466e-a107-ef228cc55b88" />
+
 
 ---
 
