@@ -1,0 +1,17 @@
+build/
+build-*/
+dist/
+out/
+third_party/imgui/
+third_party/metahooksv/
+*.dll
+*.exe
+*.pdb
+*.lib
+*.exp
+*.obj
+*.log
+*.cfg
+*.user
+*.suo
+.vs/

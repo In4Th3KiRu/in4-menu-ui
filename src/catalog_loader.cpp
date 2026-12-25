@@ -1,0 +1,258 @@
+#include "catalog_loader.h"
+#include <cctype>
+#include <cstdint>
+#include <fstream>
+#include <map>
+#include <sstream>
+#include <variant>
+
+namespace in4 {
+
+namespace {
+
+struct JsonValue {
+    using Object = std::map<std::string, JsonValue>;
+    using Array  = std::vector<JsonValue>;
+    std::variant<std::nullptr_t, bool, int64_t, std::string, Array, Object> data = nullptr;
+
+    bool IsObject() const noexcept { return std::holds_alternative<Object>(data); }
+    bool IsArray()  const noexcept { return std::holds_alternative<Array>(data); }
+    bool IsString() const noexcept { return std::holds_alternative<std::string>(data); }
+    bool IsInt()    const noexcept { return std::holds_alternative<int64_t>(data); }
+    bool IsBool()   const noexcept { return std::holds_alternative<bool>(data); }
+
+    const Object& AsObject() const { return std::get<Object>(data); }
+    const Array&  AsArray()  const { return std::get<Array>(data); }
+    const std::string& AsString() const { return std::get<std::string>(data); }
+    int64_t AsInt() const { return std::get<int64_t>(data); }
+    bool AsBool()   const { return std::get<bool>(data); }
+
+    const JsonValue* Get(const char* key) const noexcept {
+        if (!IsObject()) return nullptr;
+        const auto& obj = AsObject();
+        auto it = obj.find(key);
+        return (it == obj.end()) ? nullptr : &it->second;
+    }
+};
+
+class JsonParser {
+public:
+    explicit JsonParser(std::string_view s) : s_(s) {}
+
+    bool Parse(JsonValue& out, std::string& err) {
+        SkipWs();
+        if (!ParseValue(out, err)) return false;
+        SkipWs();
+        if (pos_ != s_.size()) {
+            err = "Unexpected trailing characters at pos " + std::to_string(pos_);
+            return false;
+        }
+        return true;
+    }
+
+private:
+    std::string_view s_;
+    size_t pos_ = 0;
+
+    void SkipWs() noexcept {
+        while (pos_ < s_.size() && std::isspace(static_cast<unsigned char>(s_[pos_]))) {
+            ++pos_;
+        }
+    }
+
+    bool Consume(char c) noexcept {
+        if (pos_ < s_.size() && s_[pos_] == c) {
+            ++pos_;
+            return true;
+        }
+        return false;
+    }
+
+    bool ParseString(std::string& out, std::string& err) {
+        if (!Consume('"')) { err = "Expected '\"'"; return false; }
+        out.clear();
+        while (pos_ < s_.size()) {
+            char c = s_[pos_++];
+            if (c == '"') return true;
+            if (c == '\\') {
+                if (pos_ >= s_.size()) { err = "Truncated escape"; return false; }
+                char esc = s_[pos_++];
+                switch (esc) {
+                    case '"':  out.push_back('"'); break;
+                    case '\\': out.push_back('\\'); break;
+                    case '/':  out.push_back('/'); break;
+                    case 'b':  out.push_back('\b'); break;
+                    case 'f':  out.push_back('\f'); break;
+                    case 'n':  out.push_back('\n'); break;
+                    case 'r':  out.push_back('\r'); break;
+                    case 't':  out.push_back('\t'); break;
+                    default:   err = "Unsupported escape sequence"; return false;
+                }
+            } else {
+                out.push_back(c);
+            }
+        }
+        err = "Unterminated string";
+        return false;
+    }
+
+    bool ParseInt(int64_t& out, std::string& err) {
+        size_t start = pos_;
+        if (pos_ < s_.size() && s_[pos_] == '-') ++pos_;
+        if (pos_ >= s_.size() || !std::isdigit(static_cast<unsigned char>(s_[pos_]))) {
+            err = "Expected digit at pos " + std::to_string(pos_);
+            return false;
+        }
+        while (pos_ < s_.size() && std::isdigit(static_cast<unsigned char>(s_[pos_]))) ++pos_;
+        std::string num(s_.substr(start, pos_ - start));
+        try {
+            out = std::stoll(num);
+        } catch (...) {
+            err = "Integer overflow";
+            return false;
+        }
+        return true;
+    }
+
+    bool ParseArray(JsonValue& out, std::string& err) {
+        if (!Consume('[')) { err = "Expected '['"; return false; }
+        JsonValue::Array arr;
+        SkipWs();
+        if (Consume(']')) { out.data = std::move(arr); return true; }
+        while (true) {
+            SkipWs();
+            JsonValue elem;
+            if (!ParseValue(elem, err)) return false;
+            arr.push_back(std::move(elem));
+            SkipWs();
+            if (Consume(']')) break;
+            if (!Consume(',')) { err = "Expected ',' or ']'"; return false; }
+        }
+        out.data = std::move(arr);
+        return true;
+    }
+
+    bool ParseObject(JsonValue& out, std::string& err) {
+        if (!Consume('{')) { err = "Expected '{'"; return false; }
+        JsonValue::Object obj;
+        SkipWs();
+        if (Consume('}')) { out.data = std::move(obj); return true; }
+        while (true) {
+            SkipWs();
+            std::string key;
+            if (!ParseString(key, err)) return false;
+            SkipWs();
+            if (!Consume(':')) { err = "Expected ':'"; return false; }
+            SkipWs();
+            JsonValue val;
+            if (!ParseValue(val, err)) return false;
+            obj[std::move(key)] = std::move(val);
+            SkipWs();
+            if (Consume('}')) break;
+            if (!Consume(',')) { err = "Expected ',' or '}'"; return false; }
+        }
+        out.data = std::move(obj);
+        return true;
+    }
+
+    bool ParseValue(JsonValue& out, std::string& err) {
+        if (pos_ >= s_.size()) { err = "Unexpected EOF"; return false; }
+        char c = s_[pos_];
+        if (c == '{') return ParseObject(out, err);
+        if (c == '[') return ParseArray(out, err);
+        if (c == '"') {
+            std::string str;
+            if (!ParseString(str, err)) return false;
+            out.data = std::move(str);
+            return true;
+        }
+        if (c == '-' || std::isdigit(static_cast<unsigned char>(c))) {
+            int64_t n = 0;
+            if (!ParseInt(n, err)) return false;
+            out.data = n;
+            return true;
+        }
+        if (s_.substr(pos_, 4) == "true")  { pos_ += 4; out.data = true; return true; }
+        if (s_.substr(pos_, 5) == "false") { pos_ += 5; out.data = false; return true; }
+        if (s_.substr(pos_, 4) == "null")  { pos_ += 4; out.data = nullptr; return true; }
+        err = "Unexpected character at pos " + std::to_string(pos_);
+        return false;
+    }
+};
+
+} // namespace
+
+bool LoadShopCatalogFromJson(const std::string& jsonText, ShopCatalog& out, std::string& errOut) {
+    JsonValue root;
+    JsonParser parser(jsonText);
+    if (!parser.Parse(root, errOut)) return false;
+    if (!root.IsObject()) { errOut = "Catalog root must be JSON object"; return false; }
+
+    ShopCatalog cat;
+    const auto* vVer = root.Get("catalog_ver");
+    const auto* vProto = root.Get("proto_ver");
+    const auto* vItems = root.Get("items");
+    if (!vVer || !vVer->IsInt() || !vProto || !vProto->IsInt() || !vItems || !vItems->IsArray()) {
+        errOut = "Missing required fields: catalog_ver / proto_ver / items";
+        return false;
+    }
+    cat.catalogVer = static_cast<int>(vVer->AsInt());
+    cat.protoVer = static_cast<int>(vProto->AsInt());
+
+    if (const auto* vKey = root.Get("default_hotkey"); vKey && vKey->IsString()) {
+        cat.defaultHotkey = vKey->AsString();
+    }
+
+    if (const auto* vCats = root.Get("categories"); vCats && vCats->IsArray()) {
+        for (const auto& entry : vCats->AsArray()) {
+            const auto* id = entry.Get("id");
+            const auto* name = entry.Get("name");
+            if (!id || !id->IsInt() || !name || !name->IsString()) continue;
+            cat.categories.push_back(ShopCategory{ static_cast<int>(id->AsInt()), name->AsString() });
+        }
+    }
+
+    for (const auto& entry : vItems->AsArray()) {
+        const auto* vIdx   = entry.Get("idx");
+        const auto* vId    = entry.Get("id");
+        const auto* vName  = entry.Get("name");
+        const auto* vPrice = entry.Get("price");
+        const auto* vCat   = entry.Get("cat");
+        if (!vIdx || !vIdx->IsInt() || !vId || !vId->IsString() || !vName || !vName->IsString()
+            || !vPrice || !vPrice->IsInt() || !vCat || !vCat->IsInt()) {
+            errOut = "Malformed item entry in catalog";
+            return false;
+        }
+        ShopItem item;
+        item.idx   = static_cast<int>(vIdx->AsInt());
+        item.id    = vId->AsString();
+        item.name  = vName->AsString();
+        item.price = static_cast<int>(vPrice->AsInt());
+        item.cat   = static_cast<int>(vCat->AsInt());
+        if (const auto* vAmmo = entry.Get("ammo"); vAmmo && vAmmo->IsString()) item.ammo = vAmmo->AsString();
+        if (const auto* vTag  = entry.Get("tag");  vTag  && vTag->IsString())  item.tag  = vTag->AsString();
+        if (const auto* vFeat = entry.Get("featured"); vFeat && vFeat->IsBool()) item.featured = vFeat->AsBool();
+        cat.items.push_back(std::move(item));
+    }
+
+    if (cat.items.empty()) {
+        errOut = "Catalog items array is empty";
+        return false;
+    }
+
+    out = std::move(cat);
+    return true;
+}
+
+bool LoadShopCatalogFromFile(const std::string& path, ShopCatalog& out, std::string& errOut) {
+    std::ifstream ifs(path, std::ios::binary);
+    if (!ifs.is_open()) {
+        errOut = "Cannot open catalog file: " + path;
+        return false;
+    }
+    std::ostringstream oss;
+    oss << ifs.rdbuf();
+    return LoadShopCatalogFromJson(oss.str(), out, errOut);
+}
+
+} // namespace in4

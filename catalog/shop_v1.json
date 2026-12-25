@@ -1,0 +1,40 @@
+{
+  "catalog_ver": 1,
+  "proto_ver": 1,
+  "default_hotkey": "O",
+  "categories": [
+    { "id": 0, "name": "主战枪械" },
+    { "id": 1, "name": "重火力/特殊" },
+    { "id": 2, "name": "补给/装备" }
+  ],
+  "items": [
+    { "idx": 1,  "id": "glock",     "name": "格洛克手枪 (Glock)",          "price": 200,   "cat": 0, "ammo": "9mm x100",      "tag": "副手" },
+    { "idx": 2,  "id": "357",       "name": "左轮手枪 (.357)",             "price": 450,   "cat": 0, "ammo": "357 x36",       "tag": "精准" },
+    { "idx": 3,  "id": "eagle",     "name": "沙漠之鹰 (Eagle)",            "price": 500,   "cat": 0, "ammo": "357 x36",       "tag": "爆发" },
+    { "idx": 4,  "id": "mp5",       "name": "MP5 冲锋枪",                  "price": 450,   "cat": 0, "ammo": "9mm x150",      "tag": "射速" },
+    { "idx": 5,  "id": "uzi",       "name": "双持 UZI 冲锋枪",             "price": 550,   "cat": 0, "ammo": "9mm x150",      "tag": "双持" },
+    { "idx": 6,  "id": "shotgun",   "name": "SPAS-12 霰弹枪",              "price": 550,   "cat": 0, "ammo": "buckshot x64",  "tag": "近战" },
+    { "idx": 7,  "id": "m16",       "name": "M16 突击步枪+榴弹",           "price": 700,   "cat": 0, "ammo": "556 x200",      "tag": "泛用" },
+    { "idx": 8,  "id": "sniper",    "name": "M40A1 连发狙击枪",            "price": 850,   "cat": 0, "ammo": "m40a1 x40",     "tag": "远程" },
+    { "idx": 9,  "id": "crossbow",  "name": "爆炸十字弩",                  "price": 750,   "cat": 0, "ammo": "bolts x40",     "tag": "爆破" },
+    { "idx": 10, "id": "m249",      "name": "M249 轻机枪",                 "price": 1100,  "cat": 1, "ammo": "556 x200",      "tag": "压制" },
+    { "idx": 11, "id": "minigun",   "name": "转轮加特林机枪",              "price": 1500,  "cat": 1, "ammo": "556 x300",      "tag": "倾泻" },
+    { "idx": 12, "id": "rpg",       "name": "RPG 火箭筒",                  "price": 1200,  "cat": 1, "ammo": "rockets x10",   "tag": "重爆" },
+    { "idx": 13, "id": "gauss",     "name": "高斯粒子炮",                  "price": 1100,  "cat": 1, "ammo": "uranium x100",  "tag": "蓄力" },
+    { "idx": 14, "id": "egon",      "name": "胶子光束炮",                  "price": 1300,  "cat": 1, "ammo": "uranium x100",  "tag": "光束" },
+    { "idx": 15, "id": "hornet",    "name": "蜂巢枪 (Hornet)",             "price": 850,   "cat": 1, "ammo": "Hornets x16",   "tag": "追踪" },
+    { "idx": 16, "id": "shock",     "name": "电击步枪",                    "price": 900,   "cat": 1, "ammo": "无限充能",      "tag": "能量" },
+    { "idx": 17, "id": "spore",     "name": "孢子发射器",                  "price": 950,   "cat": 1, "ammo": "sporeclip x25", "tag": "生化" },
+    { "idx": 18, "id": "displacer", "name": "传送粒子炮",                  "price": 1400,  "cat": 1, "ammo": "uranium x100",  "tag": "空间" },
+    { "idx": 19, "id": "snark",     "name": "蛇鲨虫群 (Snark)",            "price": 600,   "cat": 1, "ammo": "Snarks x15",    "tag": "召唤" },
+    { "idx": 20, "id": "all",       "name": "[高火力神装] 热门核心套装",   "price": 3000,  "cat": 2, "ammo": "含满弹/血/甲",  "tag": "推荐", "featured": true },
+    { "idx": 21, "id": "full",      "name": "[全图鉴满配] 购买全部武器装备", "price": 10000, "cat": 2, "ammo": "27件全武器满配", "tag": "满配", "featured": true },
+    { "idx": 22, "id": "ammo",      "name": "全弹药一键补满",              "price": 300,   "cat": 2, "ammo": "全部弹种 MAX",  "tag": "补给" },
+    { "idx": 23, "id": "medkit",    "name": "医疗包 + 瞬间满血",           "price": 350,   "cat": 2, "ammo": "HP 回满",       "tag": "恢复" },
+    { "idx": 24, "id": "armor",     "name": "HEV 护甲一键补满",            "price": 350,   "cat": 2, "ammo": "适配觉醒护甲上限", "tag": "护甲" },
+    { "idx": 25, "id": "longjump",  "name": "长跳模块 (LongJump)",         "price": 400,   "cat": 2, "ammo": "机动模块",      "tag": "机动" },
+    { "idx": 26, "id": "grapple",   "name": "藤壶钩爪 (Grapple)",          "price": 450,   "cat": 2, "ammo": "位移工具",      "tag": "机动" },
+    { "idx": 27, "id": "grenade",   "name": "手雷 + 榴弹 + 炸弹绊雷",      "price": 550,   "cat": 2, "ammo": "投掷物补满",    "tag": "爆破" },
+    { "idx": 28, "id": "crowbar",   "name": "撬棍 + 管钳近战套装",         "price": 250,   "cat": 2, "ammo": "近战双件",      "tag": "近战" }
+  ]
+}
