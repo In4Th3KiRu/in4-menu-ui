@@ -2,9 +2,11 @@
 
 面向 **Sven Co-op 5.26** 的独立 **MetaHookSv + Dear ImGui（OpenGL3）** 鼠标交互可视化菜单插件。
 
-> **美术风格说明**：本项目图形界面**仿照 ProjectSvenDivision 的战术 HUD 美术风格设计**（SHD 橙细框、半透明毛玻璃模糊背景、锐利直角与底线分类页签），用于在保持视觉统一的同时，增强服务器玩家的交互式菜单体验。
+> **美术风格说明**：本项目图形界面**仿照 [ProjectSvenDivision](https://github.com/melon5595/ProjectSvenDivision) 的战术 HUD 美术风格设计**（SHD 橙细框、半透明毛玻璃模糊背景、锐利直角与底线分类页签），用于在保持视觉统一的同时，增强服务器玩家的交互式菜单体验。
 >
 > **完全独立实现**：未 fork 或修改 `ProjectSvenDivision` 源码；网络协议、握手指令、配置文件、`ImGuiContext*` 与快捷键均完全隔离，可与 `ProjectSvenDivision` 安全共存。
+>
+> **友情链接（强烈推荐）**：使用本图形化菜单强烈建议搭配 **[ProjectSvenDivision](https://github.com/melon5595/ProjectSvenDivision)**（全境封锁 2 风格战斗 HUD）一同使用，视觉统一、体验更佳！
 
 ---
 
@@ -158,7 +160,7 @@ in4-menu-ui/
 
 ## 致谢
 
-- **ProjectSvenDivision** — 本项目 UI 美术风格灵感来源（SHD 橙细框 + 半透明毛玻璃战术界面）
+- **[ProjectSvenDivision](https://github.com/melon5595/ProjectSvenDivision)** — 本项目 UI 美术风格灵感来源（SHD 橙细框 + 半透明毛玻璃战术界面），强烈推荐搭配使用
 - **[MetaHookSv](https://github.com/MetaHookSv/MetaHookSv)** — Sven Co-op / SvEngine 客户端插件框架
 - **[Dear ImGui](https://github.com/ocornut/imgui)** — 轻量高效的即时模式 GUI 库
 
