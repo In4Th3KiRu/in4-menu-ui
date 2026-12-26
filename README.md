@@ -32,7 +32,9 @@
   - 独立协议前缀 `\x01IN4|`（绝不碰 `\x01SDIV|`）、独立握手 `.in4_hello`、独立默认热键 **`O` 键**、独立 `ImGuiContext*`（`IniFilename = nullptr`）。
   - 客户端点击按钮只回发 `.in4_cmd`，全部校验与执行由服务端负责；保留 `!buy fallback` / `!ult fallback` / `!in4 off` 经典 `CTextMenu` 双轨回退。
 
-<img width="1920" height="1080" alt="in4-menu-ui preview" src="https://github.com/user-attachments/assets/f8db3484-8ced-466e-a107-ef228cc55b88" />
+<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/65461c1b-d93f-4d51-857c-b3ecce57148c" />
+<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/3891311d-b7c0-405b-a558-0e43154da53a" />
+<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/85727a37-8719-4bad-90d5-d282019f8126" />
 
 ---
 
