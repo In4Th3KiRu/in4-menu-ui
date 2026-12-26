@@ -51,7 +51,9 @@ bool DrawShdPanelHeader(ImDrawList* dl,
                         const char* pillText, ImU32 pillBg, ImU32 pillBorder, ImU32 pillTextCol,
                         const char* rightBadgeText, ImU32 rightBadgeCol,
                         bool* requestClose,
-                        const char* closeLabel = "关闭 [O]");
+                        const char* closeLabel = "关闭 [O]",
+                        const char* extraBtnLabel = nullptr,
+                        bool* extraBtnClicked = nullptr);
 
 // Renders unified footer with toast + persistent glass controls (毛玻璃开关 + 透明度滑条).
 void DrawShdPanelFooter(ImDrawList* dl,

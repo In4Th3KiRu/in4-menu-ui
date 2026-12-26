@@ -13,4 +13,16 @@ bool LoadUltCatalogFromFile(const std::string& path, UltCatalog& out, std::strin
 bool LoadAwCatalogFromJson(const std::string& jsonText, AwCatalog& out, std::string& errOut);
 bool LoadAwCatalogFromFile(const std::string& path, AwCatalog& out, std::string& errOut);
 
+bool LoadWmCatalogFromJson(const std::string& jsonText, WmCatalog& out, std::string& errOut);
+bool LoadWmCatalogFromFile(const std::string& path, WmCatalog& out, std::string& errOut);
+
+bool LoadXpCatalogFromJson(const std::string& jsonText, XpCatalog& out, std::string& errOut);
+bool LoadXpCatalogFromFile(const std::string& path, XpCatalog& out, std::string& errOut);
+
+bool LoadMapCatalogFromJson(const std::string& jsonText, MapCatalog& out, std::string& errOut);
+bool LoadMapCatalogFromFile(const std::string& path, MapCatalog& out, std::string& errOut);
+
+bool LoadFarmCatalogFromJson(const std::string& jsonText, FarmCatalog& out, std::string& errOut);
+bool LoadFarmCatalogFromFile(const std::string& path, FarmCatalog& out, std::string& errOut);
+
 } // namespace in4

@@ -32,8 +32,13 @@
 #include "shd_theme.h"
 #include "ui_aw.h"
 #include "ui_buy.h"
+#include "ui_farm.h"
 #include "ui_home.h"
+#include "ui_maps.h"
+#include "ui_tools.h"
 #include "ui_ult.h"
+#include "ui_wm.h"
+#include "ui_xp.h"
 
 mh_interface_t*  g_pInterface   = nullptr;
 cl_enginefunc_t  gEngfuncs      = {};
@@ -73,6 +78,10 @@ int               g_cursorAdded     = 0;
 in4::ShopCatalog      g_catalog;
 in4::UltCatalog       g_ultCatalog;
 in4::AwCatalog        g_awCatalog;
+in4::WmCatalog        g_wmCatalog;
+in4::XpCatalog        g_xpCatalog;
+in4::MapCatalog       g_mapCatalog;
+in4::FarmCatalog      g_farmCatalog;
 in4::UiConfig         g_uiConfig;
 in4::AppState         g_state;
 in4::ShdBackdropBlur  g_backdropBlur;
@@ -83,6 +92,10 @@ bool                  g_imguiReady       = false;
 bool                  g_catalogLoaded    = false;
 bool                  g_ultLoaded        = false;
 bool                  g_awLoaded         = false;
+bool                  g_wmLoaded         = false;
+bool                  g_xpLoaded         = false;
+bool                  g_mapsLoaded       = false;
+bool                  g_farmLoaded       = false;
 bool                  g_userMsgHooked    = false;
 bool                  g_gdiSwapSeen      = false;
 bool                  g_wglSwapSeen      = false;
@@ -94,6 +107,10 @@ std::string           g_dllDir;
 std::string           g_catalogPathUsed;
 std::string           g_ultPathUsed;
 std::string           g_awPathUsed;
+std::string           g_wmPathUsed;
+std::string           g_xpPathUsed;
+std::string           g_mapsPathUsed;
+std::string           g_farmPathUsed;
 std::string           g_configPath;
 std::string           g_bootLogPath;
 
@@ -221,7 +238,7 @@ void OnPanelOpenEdge() {
     if (g_state.connected) {
         const std::string cmd = in4::EncodeSyncCmd("all");
         EngineSendClientCmd(cmd.c_str());
-    } else {
+    } else if (!g_state.userOptedOut) {
         const std::string hello = in4::EncodeHelloCmd(true);
         EngineSendClientCmd(hello.c_str());
     }
@@ -314,6 +331,74 @@ void LoadCatalogsNextToDll() {
             break;
         }
     }
+
+    const std::string wmCandidates[] = {
+        g_dllDir + "wm_v1.json",
+        g_dllDir + "catalog\\wm_v1.json",
+        g_dllDir + "in4_ui\\wm_v1.json",
+        g_dllDir + "in4_ui\\catalog\\wm_v1.json",
+    };
+    g_wmLoaded = false;
+    g_wmPathUsed.clear();
+    for (const auto& path : wmCandidates) {
+        std::string err;
+        if (in4::LoadWmCatalogFromFile(path, g_wmCatalog, err)) {
+            g_wmLoaded = true;
+            g_wmPathUsed = path;
+            break;
+        }
+    }
+
+    const std::string xpCandidates[] = {
+        g_dllDir + "xp_v1.json",
+        g_dllDir + "catalog\\xp_v1.json",
+        g_dllDir + "in4_ui\\xp_v1.json",
+        g_dllDir + "in4_ui\\catalog\\xp_v1.json",
+    };
+    g_xpLoaded = false;
+    g_xpPathUsed.clear();
+    for (const auto& path : xpCandidates) {
+        std::string err;
+        if (in4::LoadXpCatalogFromFile(path, g_xpCatalog, err)) {
+            g_xpLoaded = true;
+            g_xpPathUsed = path;
+            break;
+        }
+    }
+
+    const std::string mapCandidates[] = {
+        g_dllDir + "maps_v1.json",
+        g_dllDir + "catalog\\maps_v1.json",
+        g_dllDir + "in4_ui\\maps_v1.json",
+        g_dllDir + "in4_ui\\catalog\\maps_v1.json",
+    };
+    g_mapsLoaded = false;
+    g_mapsPathUsed.clear();
+    for (const auto& path : mapCandidates) {
+        std::string err;
+        if (in4::LoadMapCatalogFromFile(path, g_mapCatalog, err)) {
+            g_mapsLoaded = true;
+            g_mapsPathUsed = path;
+            break;
+        }
+    }
+
+    const std::string farmCandidates[] = {
+        g_dllDir + "farm_v1.json",
+        g_dllDir + "catalog\\farm_v1.json",
+        g_dllDir + "in4_ui\\farm_v1.json",
+        g_dllDir + "in4_ui\\catalog\\farm_v1.json",
+    };
+    g_farmLoaded = false;
+    g_farmPathUsed.clear();
+    for (const auto& path : farmCandidates) {
+        std::string err;
+        if (in4::LoadFarmCatalogFromFile(path, g_farmCatalog, err)) {
+            g_farmLoaded = true;
+            g_farmPathUsed = path;
+            break;
+        }
+    }
 }
 
 void LoadCjkFontLocked(float bakeFontPx) {
@@ -350,8 +435,53 @@ void LoadCjkFontLocked(float bakeFontPx) {
             builder.AddText(g.stages[s].c_str());
         }
     }
+    for (const auto& sk : g_wmCatalog.skills) {
+        builder.AddText(sk.name.c_str());
+        builder.AddText(sk.detail.c_str());
+    }
+    for (const auto& s : g_wmCatalog.fxLabels) builder.AddText(s.c_str());
+    for (const auto& s : g_wmCatalog.fxPresets) builder.AddText(s.c_str());
+    for (const auto& s : g_wmCatalog.fxSkins) builder.AddText(s.c_str());
+    for (const auto& s : g_wmCatalog.milestones) builder.AddText(s.c_str());
+    for (const auto& sk : g_xpCatalog.skills) {
+        builder.AddText(sk.shortName.c_str());
+        builder.AddText(sk.brief.c_str());
+    }
+    for (const auto& a : g_xpCatalog.auras) builder.AddText(a.c_str());
+    for (const auto& c : g_mapCatalog.categories) builder.AddText(c.name.c_str());
+    for (const auto& s : g_farmCatalog.features) builder.AddText(s.c_str());
+    for (const auto& s : g_farmCatalog.tuning) builder.AddText(s.c_str());
+    for (const auto& s : g_farmCatalog.traits) builder.AddText(s.c_str());
+    for (const auto& e : g_farmCatalog.events) {
+        builder.AddText(e.name.c_str());
+        builder.AddText(e.desc.c_str());
+    }
+    builder.AddText(
+        "总览与事件玩法开关难度调整词条开关活怪上限实体占用世界进度混沌血月峰值帧负载"
+        "常规补检本图禁用已暂停低负载狂潮新版生效旧版伤害全局系数细项慎用一键清除敌怪并"
+        "克制死亡神话娱乐关基础"
+    );
+    builder.AddText(
+        "共张可提名地图保持经典文字投票随机提名取消我的查看已发起搜地图名例如英文关键词实时过滤没有找到匹配换个试试"
+        "管理员控制台已鉴权服务端二次保护清场怪潮模式切换停刷并清理剩余恢复按上次低压力适合人少轻松刷图标准默认强度狂暴高密度"
+        "状态统计输出存活精英列出位置词条图鉴娱乐趣味仅保留战斗动态难度调节完整菜单导演事件自动暂停触发号破坏性指令带秒二次确认"
+        "沿用战场管理图形化支持针锋相对蓝色行动官方精选社区扩展"
+    );
+    builder.AddText(
+        "经验值与转生等级转生币立即需保留全部技能漏斗池强化血量护甲最大生命档已满级"
+        "近期条击杀记录称号与光环见习新星精英战神传说神话聊天前缀生效关闭武器觉醒色五觉幻彩购买解锁已启用点击"
+        "独立聊天指令一键直达幸运骰子机动传送免费效果保存位置无冷却阵亡传送存点瞬回队友自动打开选人菜单"
+        "连跳个人夜视仪等效双击暗处柔和补光扩大照明覆盖范围纯净高亮无泛光音效静音反馈播报试听暗黑怪潮"
+        "刷怪状态难度精英词条存活导演事件倒计时怪物血条头顶在线等级榜排行换图投票提名地图池已发送原插件"
+    );
+    builder.AddText(
+        "专精进度分组特效设置个人战绩武器面板击杀连杀提示满级本图有效最高瞬杀单击秒伤最快"
+        "恢复默认档位光环外观未达到额外觉醒点要求的武器自动回退彩虹渐变彩色弹道近战刀光枪口闪光"
+        "战斗反馈细分开关成长中杀"
+    );
     builder.AddText(
         "主目录返回目录黑山商店武器大招终端觉醒商店进度与设置武器专精纪录经验值与转生常用工具与玩法管理员命令"
+        "切回原版菜单启用图形"
         "觉醒面板弹道特效单击双击长按定位手持全部已觉醒五觉收藏未觉冠名终极分距已达成进行中未达成前往该武器晋升"
         "可用后续接入仅管理员可见双击释放手持未识别定位当前未满级满级解锁三觉五觉全解要求此招已装备"
         "自动装备最高档技能结束后切换继承原冷却持续冷却"
@@ -460,7 +590,7 @@ void ShutdownImGui() {
 }
 
 bool CanSafelyOpenPanel() {
-    return (g_catalogLoaded || g_ultLoaded || g_awLoaded) && g_imguiReady;
+    return (g_catalogLoaded || g_ultLoaded || g_awLoaded || g_wmLoaded || g_xpLoaded) && g_imguiReady;
 }
 
 void SafeOpenPanel(in4::PanelId target) {
@@ -471,12 +601,14 @@ void SafeOpenPanel(in4::PanelId target) {
     if (target == in4::PanelId::Buy && !g_catalogLoaded) target = in4::PanelId::Home;
     if (target == in4::PanelId::Ult && !g_ultLoaded) target = in4::PanelId::Home;
     if (target == in4::PanelId::Aw  && !g_awLoaded)  target = in4::PanelId::Home;
+    if (target == in4::PanelId::Wm  && !g_wmLoaded)  target = in4::PanelId::Home;
+    if (target == in4::PanelId::Xp  && !g_xpLoaded)  target = in4::PanelId::Home;
     g_state.activePanel = target;
     in4::SetPanelOpen(true);
 }
 
 void RenderOverlayFrame(HDC hdc) {
-    if (!hdc || !(g_catalogLoaded || g_ultLoaded || g_awLoaded) || wglGetCurrentContext() == nullptr) return;
+    if (!hdc || !(g_catalogLoaded || g_ultLoaded || g_awLoaded || g_wmLoaded || g_xpLoaded) || wglGetCurrentContext() == nullptr) return;
     HWND hwnd = WindowFromDC(hdc);
     if (!hwnd) return;
 
@@ -538,8 +670,33 @@ void RenderOverlayFrame(HDC hdc) {
                 in4::SetUltSelectedGun(jumpGun);
                 g_state.activePanel = in4::PanelId::Ult;
             }
+        } else if (g_state.activePanel == in4::PanelId::Wm && g_wmLoaded) {
+            if (in4::RenderWmPanel(g_wmCatalog, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId)) {
+                g_state.activePanel = in4::PanelId::Home;
+            }
+        } else if (g_state.activePanel == in4::PanelId::Xp && g_xpLoaded) {
+            if (in4::RenderXpPanel(g_xpCatalog, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId)) {
+                g_state.activePanel = in4::PanelId::Home;
+            }
+        } else if (g_state.activePanel == in4::PanelId::Tools) {
+            auto nav = in4::RenderToolsPanel(g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId);
+            if (nav == in4::ToolsNavAction::BackToHome) {
+                g_state.activePanel = in4::PanelId::Home;
+            } else if (nav == in4::ToolsNavAction::OpenMaps && g_mapsLoaded) {
+                g_state.activePanel = in4::PanelId::Maps;
+            } else if (nav == in4::ToolsNavAction::OpenFarm) {
+                g_state.activePanel = in4::PanelId::Farm;
+            }
+        } else if (g_state.activePanel == in4::PanelId::Maps && g_mapsLoaded) {
+            if (in4::RenderMapsPanel(g_mapCatalog, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId)) {
+                g_state.activePanel = in4::PanelId::Home;
+            }
+        } else if (g_state.activePanel == in4::PanelId::Farm) {
+            if (in4::RenderFarmPanel(g_farmCatalog, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId)) {
+                g_state.activePanel = in4::PanelId::Home;
+            }
         } else {
-            in4::RenderHomePanel(g_catalog, g_ultCatalog, g_state, NowSec(), &closeReq, blurTexId);
+            in4::RenderHomePanel(g_catalog, g_ultCatalog, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId);
         }
         ImGui::Render();
 
@@ -570,9 +727,12 @@ int __MsgFunc_TextMsg(const char* pszName, int iSize, void* pbuf) {
             std::string_view sv(text, len);
 
             if (in4::IsIn4WireMessage(sv)) {
-                in4::HandleWireMessage(sv, g_catalog, g_ultCatalog, g_awCatalog, g_state, NowSec());
+                in4::HandleWireMessage(sv, g_catalog, g_ultCatalog, g_awCatalog, g_wmCatalog, g_xpCatalog, g_state, NowSec());
                 if (g_state.openRequested) {
                     g_state.openRequested = false;
+                    if (g_state.openTarget == in4::PanelId::Wm) {
+                        in4::SetWmPanelTab(g_state.openWmTab);
+                    }
                     SafeOpenPanel(g_state.openTarget);
                 }
                 if (g_state.closeRequested) {
@@ -642,15 +802,21 @@ void Cmd_Hello(void) {
 void Cmd_Status(void) {
     if (!gEngfuncs.Con_Printf) return;
     gEngfuncs.Con_Printf(
-        "[In4UI] v2.1 | shop=%d(%u) ult=%d(%u) aw=%d(%u) | imgui=%d | conn=%d caps=%d%d%d admin=%d | key=%s blur=%d alpha=%.2f\n",
+        "[In4UI] v2.6 | shop=%d(%u) ult=%d(%u) aw=%d(%u) wm=%d(%u) xp=%d(%u) maps=%d(%u) farm=%d | imgui=%d | conn=%d caps=%d%d%d%d%d admin=%d | key=%s blur=%d alpha=%.2f\n",
         g_catalogLoaded ? 1 : 0, static_cast<unsigned>(g_catalog.items.size()),
         g_ultLoaded ? 1 : 0, static_cast<unsigned>(g_ultCatalog.guns.size()),
         g_awLoaded ? 1 : 0, static_cast<unsigned>(g_awCatalog.guns.size()),
+        g_wmLoaded ? 1 : 0, static_cast<unsigned>(g_wmCatalog.skills.size()),
+        g_xpLoaded ? 1 : 0, static_cast<unsigned>(g_xpCatalog.skills.size()),
+        g_mapsLoaded ? 1 : 0, static_cast<unsigned>(g_mapCatalog.maps.size()),
+        g_farmLoaded ? 1 : 0,
         g_imguiReady ? 1 : 0,
         g_state.connected ? 1 : 0,
         g_state.hasBuyCap ? 1 : 0,
         g_state.hasUltCap ? 1 : 0,
         g_state.hasAwCap ? 1 : 0,
+        g_state.hasWmCap ? 1 : 0,
+        g_state.hasXpCap ? 1 : 0,
         g_state.IsAdmin() ? 1 : 0,
         g_uiConfig.hotkey.c_str(),
         in4::GetShdThemePrefs().blurEnabled ? 1 : 0,
@@ -660,7 +826,7 @@ void Cmd_Status(void) {
 // ==================== Client Export Hooks ====================
 
 void HUD_Init(void) {
-    BootLog("HUD_Init: v2.1 enter");
+    BootLog("HUD_Init: v2.6 enter");
     if (gExportfuncs.HUD_Init) gExportfuncs.HUD_Init();
 
     EnsureDllDir();
@@ -674,6 +840,10 @@ void HUD_Init(void) {
     BootLog(g_catalogLoaded ? "HUD_Init: shop_v1.json OK" : "HUD_Init: shop_v1.json MISSING");
     BootLog(g_ultLoaded ? "HUD_Init: ult_v1.json OK" : "HUD_Init: ult_v1.json MISSING");
     BootLog(g_awLoaded ? "HUD_Init: aw_v1.json OK" : "HUD_Init: aw_v1.json MISSING");
+    BootLog(g_wmLoaded ? "HUD_Init: wm_v1.json OK" : "HUD_Init: wm_v1.json MISSING");
+    BootLog(g_xpLoaded ? "HUD_Init: xp_v1.json OK" : "HUD_Init: xp_v1.json MISSING");
+    BootLog(g_mapsLoaded ? "HUD_Init: maps_v1.json OK" : "HUD_Init: maps_v1.json MISSING");
+    BootLog(g_farmLoaded ? "HUD_Init: farm_v1.json OK" : "HUD_Init: farm_v1.json MISSING");
 
     if (gEngfuncs.pfnRegisterVariable) {
         g_cvHotkey = gEngfuncs.pfnRegisterVariable("in4_ui_key", g_uiConfig.hotkey.c_str(), FCVAR_CLIENTDLL | FCVAR_ARCHIVE);
@@ -687,7 +857,7 @@ void HUD_Init(void) {
 
     HookTextMsgIfReady();
     HookSwapBuffersIfReady();
-    BootLog("HUD_Init: v2.1 exit");
+    BootLog("HUD_Init: v2.6 exit");
 }
 
 int HUD_VidInit(void) {

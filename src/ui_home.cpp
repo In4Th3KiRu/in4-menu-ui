@@ -1,4 +1,5 @@
 #include "ui_home.h"
+#include "in4_net.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -24,6 +25,7 @@ void RenderHomePanel(const ShopCatalog& shopCat,
                      const UltCatalog& ultCat,
                      AppState& state,
                      double nowSec,
+                     SendCmdFn sendCmd,
                      bool* requestClose,
                      unsigned int blurTexId) {
     float wx = 0.0f, wy = 0.0f, ww = 0.0f, wh = 0.0f;
@@ -38,7 +40,7 @@ void RenderHomePanel(const ShopCatalog& shopCat,
     const float innerRight = wx + ww - padX;
     const float innerW = innerRight - innerLeft;
 
-    const char* pillTxt = state.connected ? "桥接已连接 v3" : "等待握手 (.in4_hello 1)";
+    const char* pillTxt = state.connected ? "桥接已连接 v6" : "等待握手 (.in4_hello 1)";
     ImU32 pillBg  = state.connected ? GlassCol(46, 204, 113, 0.90f) : GlassCol(245, 130, 31, 0.20f);
     ImU32 pillBdr = state.connected ? theme::kGreen : theme::kOrange;
     ImU32 pillCol = state.connected ? theme::kTextDark : theme::kAmber;
@@ -57,12 +59,30 @@ void RenderHomePanel(const ShopCatalog& shopCat,
         rightBadge = "$---";
     }
 
+    bool switchBridge = false;
+    const char* switchLbl = state.connected ? "切回原版菜单" : "启用图形菜单";
     DrawShdPanelHeader(dl, innerLeft, innerRight, ImGui::GetCursorScreenPos().y,
                        "SHD // IN4 TERMINAL DIRECTORY", "主目录",
                        false,
                        pillTxt, pillBg, pillBdr, pillCol,
                        rightBadge.c_str(), theme::kAmber,
-                       requestClose);
+                       requestClose,
+                       "关闭 [O]",
+                       switchLbl,
+                       &switchBridge);
+    if (switchBridge && sendCmd) {
+        if (state.connected) {
+            state.userOptedOut = true;
+            state.connected = false;
+            const std::string cmd = EncodeHelloCmd(false);
+            sendCmd(cmd.c_str());
+            if (requestClose) *requestClose = true;
+        } else {
+            state.userOptedOut = false;
+            const std::string cmd = EncodeHelloCmd(true);
+            sendCmd(cmd.c_str());
+        }
+    }
 
     // Directory intro line
     ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextMuted);
@@ -74,10 +94,10 @@ void RenderHomePanel(const ShopCatalog& shopCat,
         { "BLACK MESA ARMORY",   "黑山商店",         "28 件武器/补给、核心套装、全图鉴满配、重买与幸运骰子", "!buy",        true,  PanelId::Buy,  false },
         { "ULTIMATE LOADOUT",    "武器大招终端",     "28 把武器 × 3 种大招可视化选择、手持高亮与自动装备开关", "!ult",        true,  PanelId::Ult,  false },
         { "AWAKENING TERMINAL",  "觉醒进度与设置",   "28 把武器五阶觉醒进度、冠名等级、HUD/弹道开关与 R 键模式", "!aw",        true,  PanelId::Aw,   false },
-        { "WEAPON MASTERY",      "武器专精 & 纪录",  "18 组基础专精进度、个人战斗特效与战绩纪录",           "!wm / !fx",   false, PanelId::Home, false },
-        { "PRESTIGE & SKILLS",   "经验值与转生",     "等级进度、转生强化血甲上限（300）与 11 大转生技能",    "!xp",         false, PanelId::Home, false },
-        { "UTILITY & EVENTS",    "常用工具与玩法",   "幸运骰子、音效、夜视、血条、传送与存读点快捷控制",     "!rtd / !goto",false, PanelId::Home, false },
-        { "ADMIN CONSOLE",       "管理员命令",       "经济调整、专精/觉醒/大招调试与难度管理（服务端二次鉴权）", "ADMIN",   false, PanelId::Home, true  },
+        { "WEAPON MASTERY",      "武器专精 & 纪录",  "18 组专精进度、19 项特效与外观、个人战绩纪录",        "!wm / !fx",   true,  PanelId::Wm,   false },
+        { "PRESTIGE & SKILLS",   "经验值与转生",     "等级进度、转生强化血甲上限（300）与 11 大转生技能",    "!xp",         true,  PanelId::Xp,   false },
+        { "UTILITY & EVENTS",    "常用工具与玩法",   "幸运骰子、夜视、音效、存读点、传送、怪潮事件与投票",    "!rtd / !goto",true,  PanelId::Tools,false },
+        { "ADMIN CONSOLE",       "管理员命令",       "暗黑怪潮 (!farm)、导演事件 (!event) 与清场二次确认",    "ADMIN",       true,  PanelId::Farm, true  },
     };
 
     (void)shopCat;

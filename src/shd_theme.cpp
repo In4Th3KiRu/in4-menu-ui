@@ -141,7 +141,9 @@ bool DrawShdPanelHeader(ImDrawList* dl,
                         const char* pillText, ImU32 pillBg, ImU32 pillBorder, ImU32 pillTextCol,
                         const char* rightBadgeText, ImU32 rightBadgeCol,
                         bool* requestClose,
-                        const char* closeLabel) {
+                        const char* closeLabel,
+                        const char* extraBtnLabel,
+                        bool* extraBtnClicked) {
     bool backClicked = false;
     const float headerH = ShdS(48.0f);
     const float lineH   = ImGui::GetTextLineHeight();
@@ -173,7 +175,21 @@ bool DrawShdPanelHeader(ImDrawList* dl,
     leftX += titleSz.x + ShdS(12.0f);
 
     if (pillText && pillText[0]) {
-        DrawAlignedPill(dl, leftX, rowCenterY, pillText, pillBg, pillBorder, pillTextCol);
+        leftX += DrawAlignedPill(dl, leftX, rowCenterY, pillText, pillBg, pillBorder, pillTextCol) + ShdS(10.0f);
+    }
+
+    if (extraBtnLabel && extraBtnLabel[0]) {
+        const float exW = std::max(ShdS(112.0f), ImGui::CalcTextSize(extraBtnLabel).x + ShdS(20.0f));
+        const float exH = ShdS(26.0f);
+        ImVec2 eMin(leftX, std::floor(rowCenterY - exH * 0.5f));
+        ImVec2 eMax(eMin.x + exW, eMin.y + exH);
+        ImGui::SetCursorScreenPos(eMin);
+        const bool eHov = ImGui::IsMouseHoveringRect(eMin, eMax);
+        if (eHov) ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
+        if (ImGui::Button(extraBtnLabel, ImVec2(exW, exH))) {
+            if (extraBtnClicked) *extraBtnClicked = true;
+        }
+        if (eHov) ImGui::PopStyleColor();
     }
 
     float rightX = innerRight;
@@ -203,13 +219,17 @@ bool DrawShdPanelHeader(ImDrawList* dl,
 }
 
 void DrawShdPanelFooter(ImDrawList* dl,
-                        float innerLeft, float innerRight, float footY,
+                        float innerLeft, float innerRight, float /*unusedFootY*/,
                         const AppState& state, double nowSec,
                         const char* defaultHint) {
     const float ctrlH       = ShdS(26.0f);
     const float sliderW     = ShdS(120.0f);
     const float lblGap      = ShdS(10.0f);
     const float groupGap    = ShdS(14.0f);
+    // Always pin footer flush to the bottom-right corner of the panel window across all panels.
+    const ImVec2 winPos     = ImGui::GetWindowPos();
+    const ImVec2 winSz      = ImGui::GetWindowSize();
+    const float footY       = std::floor(winPos.y + winSz.y - ImGui::GetStyle().WindowPadding.y - ctrlH);
     const float footCenterY = footY + ctrlH * 0.5f;
 
     if (state.toast.active && nowSec < state.toast.expireAt) {

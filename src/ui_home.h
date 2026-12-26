@@ -9,6 +9,7 @@ void RenderHomePanel(const ShopCatalog& shopCat,
                      const UltCatalog& ultCat,
                      AppState& state,
                      double nowSec,
+                     SendCmdFn sendCmd,
                      bool* requestClose,
                      unsigned int blurTexId);
 

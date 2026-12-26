@@ -27,6 +27,9 @@ if(IN4_BUILD_TESTS)
         IN4_CATALOG_PATH="${CMAKE_CURRENT_SOURCE_DIR}/catalog/shop_v1.json"
         IN4_ULT_CATALOG_PATH="${CMAKE_CURRENT_SOURCE_DIR}/catalog/ult_v1.json"
         IN4_AW_CATALOG_PATH="${CMAKE_CURRENT_SOURCE_DIR}/catalog/aw_v1.json"
+        IN4_WM_CATALOG_PATH="${CMAKE_CURRENT_SOURCE_DIR}/catalog/wm_v1.json"
+        IN4_XP_CATALOG_PATH="${CMAKE_CURRENT_SOURCE_DIR}/catalog/xp_v1.json"
+        IN4_MAPS_CATALOG_PATH="${CMAKE_CURRENT_SOURCE_DIR}/catalog/maps_v1.json"
     )
     add_test(NAME in4_protocol_tests COMMAND in4_protocol_tests)
 endif()
@@ -64,6 +67,11 @@ if(IN4_BUILD_PLUGIN)
         src/ui_buy.cpp
         src/ui_ult.cpp
         src/ui_aw.cpp
+        src/ui_wm.cpp
+        src/ui_xp.cpp
+        src/ui_tools.cpp
+        src/ui_maps.cpp
+        src/ui_farm.cpp
         ${MH_DIR}/include/HLSDK/common/interface.cpp
     )
     target_link_libraries(in4_ui PRIVATE in4_core in4_imgui opengl32 user32 gdi32)

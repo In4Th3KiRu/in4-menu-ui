@@ -117,7 +117,7 @@ bool RenderBuyPanel(const ShopCatalog& catalog,
     const float innerW = innerRight - innerLeft;
 
     const char* pillTxt = !state.connected ? "等待握手 (.in4_hello 1)"
-        : (state.shopVerMismatch ? "图鉴版本不匹配" : "桥接已连接 v3");
+        : (state.shopVerMismatch ? "图鉴版本不匹配" : "桥接已连接 v6");
     ImU32 pillBg  = !state.connected ? GlassCol(245, 130, 31, 0.20f)
         : (state.shopVerMismatch ? GlassCol(255, 90, 82, 0.22f) : GlassCol(46, 204, 113, 0.90f));
     ImU32 pillBdr = !state.connected ? theme::kOrange : (state.shopVerMismatch ? theme::kRed : theme::kGreen);

@@ -12,16 +12,23 @@ constexpr int      kExpectedProto  = 1;
 constexpr int      kShopItemCount  = 28;
 constexpr int      kUltGunCount    = 28;
 constexpr int      kAwGunCount     = 28;
+constexpr int      kWmSkillCount   = 18;
+constexpr int      kXpSkillCount   = 11;
 constexpr int      kItemIdxRebuy   = 98;
 constexpr int      kItemIdxRtd     = 99;
 constexpr int      kUltSlotAuto    = 9;
 constexpr uint32_t kDefaultHotkey  = 'O'; // 0x4F, does NOT collide with ProjectSvenDivision Home key
 
 enum class PanelId {
-    Home = 0,
-    Buy  = 1,
-    Ult  = 2,
-    Aw   = 3,
+    Home  = 0,
+    Buy   = 1,
+    Ult   = 2,
+    Aw    = 3,
+    Wm    = 4,
+    Xp    = 5,
+    Tools = 6,
+    Maps  = 7,
+    Farm  = 8,
 };
 
 enum BuyFlags : uint32_t {
@@ -39,6 +46,18 @@ enum UltFlags : uint32_t {
 enum AwFlags : uint32_t {
     kAwFlagHudOn = 1u << 0,
     kAwFlagFxOn  = 1u << 1,
+};
+
+enum WmFlags : uint32_t {
+    kWmFlagPanelOn = 1u << 0,
+    kWmFlagFeedOn  = 1u << 1,
+    kWmFlagFxOn    = 1u << 2,
+};
+
+enum XpFlags : uint32_t {
+    kXpFlagShowTag = 1u << 0,
+    kXpFlagShowBar = 1u << 1,
+    kXpFlagShowLog = 1u << 2,
 };
 
 enum AckCode : int {
@@ -72,6 +91,50 @@ enum AwAckCode : int {
     kAwAckModeR3  = 6,
     kAwAckBadArgs = 7,
     kAwAckRateLim = 8,
+};
+
+enum WmAckCode : int {
+    kWmAckPanelOn  = 0,
+    kWmAckPanelOff = 1,
+    kWmAckFeedOn   = 2,
+    kWmAckFeedOff  = 3,
+    kWmAckFxOn     = 4,
+    kWmAckFxOff    = 5,
+    kWmAckModeSet  = 6,
+    kWmAckSkinSet  = 7,
+    kWmAckMaskFlip = 8,
+    kWmAckReset    = 9,
+    kWmAckBadArgs  = 10,
+    kWmAckRateLim  = 11,
+};
+
+enum XpAckCode : int {
+    kXpAckPrestiged = 0,
+    kXpAckNeedLv    = 1,
+    kXpAckHpUp      = 2,
+    kXpAckApUp      = 3,
+    kXpAckSkUnlock  = 4,
+    kXpAckSkToggle  = 5,
+    kXpAckNoCoins   = 6,
+    kXpAckMaxTier   = 7,
+    kXpAckNeedP1    = 8,
+    kXpAckCosSet    = 9,
+    kXpAckBadArgs   = 10,
+    kXpAckRateLim   = 11,
+};
+
+enum FarmAckCode : int {
+    kFmAckMode   = 0,
+    kFmAckOpt    = 1,
+    kFmAckTune   = 2,
+    kFmAckPct    = 3,
+    kFmAckTuned  = 4,
+    kFmAckReset  = 5,
+    kFmAckTrait  = 6,
+    kFmAckClear  = 7,
+    kFmAckFunReq = 8,
+    kFmAckBad    = 9,
+    kFmAckRL     = 10,
 };
 
 struct ShopCategory {
@@ -160,6 +223,65 @@ struct AwCatalog {
     }
 };
 
+struct WmSkill {
+    int idx = 0;
+    std::string name;
+    std::string detail;
+    std::vector<std::string> guns;
+};
+
+struct WmCatalog {
+    int wmVer = 0;
+    std::vector<WmSkill> skills;
+    std::vector<std::string> fxLabels;
+    std::vector<std::string> fxPresets;
+    std::vector<std::string> fxSkins;
+    std::vector<int> fxUnlock;
+    std::vector<std::string> milestones;
+    std::vector<int> thresholds;
+    std::vector<std::string> gunNames;
+};
+
+struct XpSkill {
+    int idx = 0;
+    std::string shortName;
+    std::string brief;
+    std::string fullName;
+};
+
+struct XpCatalog {
+    int xpVer = 0;
+    int prestigeStep = 300;
+    int maxStatTier = 8;
+    std::vector<XpSkill> skills;
+    std::vector<std::string> auras;
+};
+
+struct MapEntry {
+    std::string name;
+    int cat = 0;
+};
+
+struct MapCatalog {
+    int mapsVer = 0;
+    std::vector<ShopCategory> categories;
+    std::vector<MapEntry> maps;
+};
+
+struct FarmEventDef {
+    int id = 0;
+    std::string name;
+    std::string desc;
+};
+
+struct FarmCatalog {
+    int farmVer = 0;
+    std::vector<std::string> features; // 15
+    std::vector<std::string> tuning;   // 7
+    std::vector<std::string> traits;   // 50 (index 0 = trait #1)
+    std::vector<FarmEventDef> events;  // 4
+};
+
 struct BuySnapshot {
     bool valid = false;
     int seq = 0;
@@ -215,6 +337,70 @@ struct AwSnapshot {
     }
 };
 
+struct WmSnapshot {
+    bool valid = false;
+    int seq = 0;
+    int curGroup = -1;
+    uint32_t flags = 0;   // bit0=panel, bit1=feed, bit2=fx
+    int fxMode = 1;       // 0..3
+    int fxColor = 0;      // 0..5
+    uint32_t fxMask = 0;  // 19-bit
+    uint32_t modeFx = 0;  // 3-bit inverted (0=on, 1=off)
+    int lv[kWmSkillCount]   = {};
+    int prog[kWmSkillCount] = {};
+    int total = 0, credited = 0, chain = 0;
+    int best = 0, topMulti = 0, single = 0, dps = 0, fastest = 0;
+    int kills[kAwGunCount] = {};
+
+    bool IsPanelOn() const noexcept { return (flags & kWmFlagPanelOn) != 0; }
+    bool IsFeedOn()  const noexcept { return (flags & kWmFlagFeedOn) != 0; }
+    bool IsFxOn()    const noexcept { return (flags & kWmFlagFxOn) != 0; }
+    bool IsFxBitOn(int b) const noexcept { return b >= 0 && b < 19 && ((fxMask & (1u << b)) != 0); }
+    bool IsModeFxOn(int b) const noexcept { return b >= 0 && b < 3 && ((modeFx & (1u << b)) == 0); }
+};
+
+struct XpSnapshot {
+    bool valid = false;
+    int seq = 0;
+    int prestige = 0, level = 1, xp = 0, need = 1, pool = 0, coins = 0, totalKills = 0;
+    uint32_t unlockedMask = 0, enabledMask = 0, flags = 0;
+    int hpTier = 0, apTier = 0, auraStyle = 0, gearStyle = 1;
+
+    bool ShowTag() const noexcept { return (flags & kXpFlagShowTag) != 0; }
+    bool ShowBar() const noexcept { return (flags & kXpFlagShowBar) != 0; }
+    bool ShowLog() const noexcept { return (flags & kXpFlagShowLog) != 0; }
+    bool IsSkillUnlocked(int idx) const noexcept { return idx >= 0 && idx < kXpSkillCount && (unlockedMask & (1u << idx)) != 0; }
+    bool IsSkillEnabled(int idx)  const noexcept { return idx >= 0 && idx < kXpSkillCount && (enabledMask & (1u << idx)) != 0; }
+    int  MaxHp() const noexcept { return 100 + hpTier * 25; }
+    int  MaxAp() const noexcept { return 100 + apTier * 25; }
+};
+
+struct FarmSnapshot {
+    bool valid = false;
+    int seq = 0;
+    int mode = 0;         // 0=off, 1=low, 2=normal, 3=frenzy
+    bool ready = false;
+    bool tuned = false;
+    int farmPct = 100;
+    uint32_t optMask = 0;  // 15 bits
+    uint32_t tuneMask = 0; // 7 bits
+    uint32_t disLo = 0;    // traits 1..25 disabled
+    uint32_t disHi = 0;    // traits 26..50 disabled
+    int live = 0, cap = 0, tracked = 0;
+    int world = 0, bosses = 0, chaos = 0;
+    bool blood = false, paused = false;
+    int perSpawn = 0, perProbe = 0, perUpdate = 0, peakMs = 0;
+    int entCur = 0, entMax = 0;
+
+    bool IsOptOn(int idx) const noexcept   { return idx >= 0 && idx < 15 && (optMask & (1u << idx)) != 0; }
+    bool IsTuneOn(int idx) const noexcept  { return idx >= 0 && idx < 7  && (tuneMask & (1u << idx)) != 0; }
+    bool IsTraitOn(int id1) const noexcept {
+        if (id1 < 1 || id1 > 50) return false;
+        if (id1 <= 25) return (disLo & (1u << (id1 - 1))) == 0;
+        return (disHi & (1u << (id1 - 26))) == 0;
+    }
+};
+
 struct ToastMessage {
     bool active = false;
     bool isError = false;
@@ -225,20 +411,28 @@ struct ToastMessage {
 
 struct AppState {
     bool connected = false;
+    bool userOptedOut = false; // Set when player clicks "切回原版菜单"; prevents auto-hello on O key until re-enabled
     bool hasBuyCap = false;
     bool hasUltCap = false;
     bool hasAwCap  = false;
+    bool hasWmCap  = false;
+    bool hasXpCap  = false;
     bool shopVerMismatch = false;
     bool ultVerMismatch  = false;
     bool awVerMismatch   = false;
+    bool wmVerMismatch   = false;
+    bool xpVerMismatch   = false;
     int serverProtoVer = 0;
     int serverShopVer  = 0;
     int serverUltVer   = 0;
     int serverAwVer    = 0;
+    int serverWmVer    = 0;
+    int serverXpVer    = 0;
     uint32_t permFlags = 0; // bit0 = admin
 
     bool openRequested = false;
     PanelId openTarget = PanelId::Home;
+    int openWmTab = 0; // 0=skills, 1=fx, 2=records
     bool closeRequested = false;
 
     bool pendingBuyLock = false;
@@ -247,11 +441,20 @@ struct AppState {
     double pendingUltLockUntil = 0.0;
     bool pendingAwLock = false;
     double pendingAwLockUntil = 0.0;
+    bool pendingWmLock = false;
+    double pendingWmLockUntil = 0.0;
+    bool pendingXpLock = false;
+    double pendingXpLockUntil = 0.0;
+    bool pendingFarmLock = false;
+    double pendingFarmLockUntil = 0.0;
 
     PanelId activePanel = PanelId::Home;
-    BuySnapshot buy;
-    UltSnapshot ult;
-    AwSnapshot  aw;
+    BuySnapshot  buy;
+    UltSnapshot  ult;
+    AwSnapshot   aw;
+    WmSnapshot   wm;
+    XpSnapshot   xp;
+    FarmSnapshot farm;
 
     int lastAckSeq = 0;
     int lastAckCode = -1;
@@ -260,6 +463,10 @@ struct AppState {
     int lastUltAckCode = -1;
     int lastAwAckSeq = 0;
     int lastAwAckCode = -1;
+    int lastWmAckSeq = 0;
+    int lastWmAckCode = -1;
+    int lastXpAckSeq = 0;
+    int lastXpAckCode = -1;
     ToastMessage toast;
 
     bool IsAdmin() const noexcept { return (permFlags & 1u) != 0; }
@@ -269,16 +476,23 @@ struct AppState {
         hasBuyCap = false;
         hasUltCap = false;
         hasAwCap  = false;
+        hasWmCap  = false;
+        hasXpCap  = false;
         shopVerMismatch = false;
         ultVerMismatch  = false;
         awVerMismatch   = false;
+        wmVerMismatch   = false;
+        xpVerMismatch   = false;
         serverProtoVer = 0;
         serverShopVer  = 0;
         serverUltVer   = 0;
         serverAwVer    = 0;
+        serverWmVer    = 0;
+        serverXpVer    = 0;
         permFlags = 0;
         openRequested = false;
         openTarget = PanelId::Home;
+        openWmTab = 0;
         closeRequested = false;
         pendingBuyLock = false;
         pendingLockUntil = 0.0;
@@ -286,10 +500,19 @@ struct AppState {
         pendingUltLockUntil = 0.0;
         pendingAwLock = false;
         pendingAwLockUntil = 0.0;
+        pendingWmLock = false;
+        pendingWmLockUntil = 0.0;
+        pendingXpLock = false;
+        pendingXpLockUntil = 0.0;
+        pendingFarmLock = false;
+        pendingFarmLockUntil = 0.0;
         activePanel = PanelId::Home;
-        buy = BuySnapshot{};
-        ult = UltSnapshot{};
-        aw  = AwSnapshot{};
+        buy  = BuySnapshot{};
+        ult  = UltSnapshot{};
+        aw   = AwSnapshot{};
+        wm   = WmSnapshot{};
+        xp   = XpSnapshot{};
+        farm = FarmSnapshot{};
         lastAckSeq = 0;
         lastAckCode = -1;
         lastAckIdx = 0;
@@ -297,6 +520,10 @@ struct AppState {
         lastUltAckCode = -1;
         lastAwAckSeq = 0;
         lastAwAckCode = -1;
+        lastWmAckSeq = 0;
+        lastWmAckCode = -1;
+        lastXpAckSeq = 0;
+        lastXpAckCode = -1;
         toast = ToastMessage{};
     }
 };

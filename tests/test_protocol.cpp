@@ -19,6 +19,22 @@
 #define IN4_AW_CATALOG_PATH "catalog/aw_v1.json"
 #endif
 
+#ifndef IN4_WM_CATALOG_PATH
+#define IN4_WM_CATALOG_PATH "catalog/wm_v1.json"
+#endif
+
+#ifndef IN4_XP_CATALOG_PATH
+#define IN4_XP_CATALOG_PATH "catalog/xp_v1.json"
+#endif
+
+#ifndef IN4_MAPS_CATALOG_PATH
+#define IN4_MAPS_CATALOG_PATH "catalog/maps_v1.json"
+#endif
+
+#ifndef IN4_FARM_CATALOG_PATH
+#define IN4_FARM_CATALOG_PATH "catalog/farm_v1.json"
+#endif
+
 static void TestIsolationAndIgnored() {
     in4::ShopCatalog cat;
     in4::AppState st;
@@ -152,6 +168,85 @@ static void TestAwCatalogAndProtocolV3Flow() {
     assert(in4::EncodeSyncCmd("aw") == ".in4_cmd sync aw");
 }
 
+static void TestWmCatalogAndProtocolV4Flow() {
+    in4::ShopCatalog shop;
+    in4::UltCatalog ult;
+    in4::AwCatalog aw;
+    in4::WmCatalog wm;
+    std::string err;
+    assert(in4::LoadShopCatalogFromFile(IN4_CATALOG_PATH, shop, err));
+    assert(in4::LoadUltCatalogFromFile(IN4_ULT_CATALOG_PATH, ult, err));
+    assert(in4::LoadAwCatalogFromFile(IN4_AW_CATALOG_PATH, aw, err));
+    assert(in4::LoadWmCatalogFromFile(IN4_WM_CATALOG_PATH, wm, err));
+    assert(wm.skills.size() == in4::kWmSkillCount);
+    assert(wm.fxLabels.size() == 19 && wm.fxPresets.size() == 4 && wm.fxSkins.size() == 6);
+
+    in4::AppState st;
+    assert(in4::HandleWireMessage("\x01IN4|HELLO|1|1|buy,ult,aw,wm|1|1|1|1", shop, ult, aw, wm, st, 1.0) == in4::ParseResult::Consumed);
+    assert(st.connected && st.hasWmCap && !st.wmVerMismatch && st.IsAdmin());
+
+    assert(in4::HandleWireMessage("\x01IN4|WMH|4|2|7|2|1|259583|0", shop, ult, aw, wm, st, 1.1) == in4::ParseResult::Consumed);
+    assert(st.wm.valid && st.wm.curGroup == 2 && st.wm.IsPanelOn() && st.wm.IsFeedOn() && st.wm.IsFxOn());
+    assert(st.wm.fxMode == 2 && st.wm.fxColor == 1 && st.wm.IsFxBitOn(0) && st.wm.IsModeFxOn(0));
+
+    const std::string wml = "\x01IN4|WML|4|100,100,100,50,10,0,0,0,0,0,0,0,0,0,0,0,0,0";
+    const std::string wmp = "\x01IN4|WMP|4|0,0,0,7,2,0,0,0,0,0,0,0,0,0,0,0,0,0";
+    assert(wml.size() <= in4::kWirePrefixLen + in4::kMaxPayload);
+    assert(in4::HandleWireMessage(wml, shop, ult, aw, wm, st, 1.2) == in4::ParseResult::Consumed);
+    assert(in4::HandleWireMessage(wmp, shop, ult, aw, wm, st, 1.2) == in4::ParseResult::Consumed);
+    assert(st.wm.lv[0] == 100 && st.wm.lv[3] == 50 && st.wm.prog[3] == 7);
+
+    assert(in4::HandleWireMessage("\x01IN4|WMR|4|120|95|12|88|20|15400|9200|430", shop, ult, aw, wm, st, 1.3) == in4::ParseResult::Consumed);
+    assert(st.wm.total == 120 && st.wm.best == 88 && st.wm.fastest == 430);
+
+    const std::string wmk0 = "\x01IN4|WMK|4|0|500,0,1200,0,15000,0,0,0,0,0,0,0,0,0";
+    assert(in4::HandleWireMessage(wmk0, shop, ult, aw, wm, st, 1.4) == in4::ParseResult::Consumed);
+    assert(st.wm.kills[4] == 15000);
+
+    assert(in4::HandleWireMessage("\x01IN4|OPEN|fx", shop, ult, aw, wm, st, 1.5) == in4::ParseResult::Consumed);
+    assert(st.openRequested && st.openTarget == in4::PanelId::Wm && st.openWmTab == 1);
+    assert(in4::HandleWireMessage("\x01IN4|ACK|wm|2|6|2", shop, ult, aw, wm, st, 1.6) == in4::ParseResult::Consumed);
+    assert(st.toast.active && !st.toast.isError);
+
+    assert(in4::EncodeWmCmd(1) == ".in4_cmd wm 1 0");
+    assert(in4::EncodeWmCmd(4, 3) == ".in4_cmd wm 4 3");
+    assert(in4::EncodeWmCmd(6, 18) == ".in4_cmd wm 6 18");
+    assert(in4::EncodeWmCmd(6, 19).empty());
+    assert(in4::EncodeSyncCmd("wm") == ".in4_cmd sync wm");
+}
+
+static void TestXpCatalogAndProtocolV5Flow() {
+    in4::ShopCatalog shop; in4::UltCatalog ult; in4::AwCatalog aw; in4::WmCatalog wm; in4::XpCatalog xp;
+    std::string err;
+    assert(in4::LoadShopCatalogFromFile(IN4_CATALOG_PATH, shop, err));
+    assert(in4::LoadUltCatalogFromFile(IN4_ULT_CATALOG_PATH, ult, err));
+    assert(in4::LoadAwCatalogFromFile(IN4_AW_CATALOG_PATH, aw, err));
+    assert(in4::LoadWmCatalogFromFile(IN4_WM_CATALOG_PATH, wm, err));
+    assert(in4::LoadXpCatalogFromFile(IN4_XP_CATALOG_PATH, xp, err));
+    assert(xp.skills.size() == in4::kXpSkillCount && xp.auras.size() == 7);
+
+    in4::AppState st;
+    assert(in4::HandleWireMessage("\x01IN4|HELLO|1|1|buy,ult,aw,wm,xp|1|1|1|1|1", shop, ult, aw, wm, xp, st, 1.0) == in4::ParseResult::Consumed);
+    assert(st.connected && st.hasXpCap && !st.xpVerMismatch && st.IsAdmin());
+
+    assert(in4::HandleWireMessage("\x01IN4|XP1|7|48|203|12345|50000|8800|3|99999", shop, ult, aw, wm, xp, st, 1.1) == in4::ParseResult::Consumed);
+    assert(st.xp.valid && st.xp.prestige == 48 && st.xp.level == 203 && st.xp.coins == 3 && st.xp.totalKills == 99999);
+    assert(in4::HandleWireMessage("\x01IN4|XP2|7|2047|1023|8|8|7|6|2", shop, ult, aw, wm, xp, st, 1.2) == in4::ParseResult::Consumed);
+    assert(st.xp.MaxHp() == 300 && st.xp.MaxAp() == 300 && st.xp.IsSkillUnlocked(10) && !st.xp.IsSkillEnabled(10));
+    assert(st.xp.ShowTag() && st.xp.ShowBar() && st.xp.ShowLog() && st.xp.auraStyle == 6 && st.xp.gearStyle == 2);
+
+    assert(in4::HandleWireMessage("\x01IN4|OPEN|xp", shop, ult, aw, wm, xp, st, 1.3) == in4::ParseResult::Consumed);
+    assert(st.openRequested && st.openTarget == in4::PanelId::Xp);
+    assert(in4::HandleWireMessage("\x01IN4|ACK|xp|1|0|49", shop, ult, aw, wm, xp, st, 1.4) == in4::ParseResult::Consumed);
+    assert(st.toast.active && !st.toast.isError);
+
+    assert(in4::EncodeXpCmd(1) == ".in4_cmd xp 1 0");
+    assert(in4::EncodeXpCmd(4, 10) == ".in4_cmd xp 4 10");
+    assert(in4::EncodeXpCmd(4, 11).empty());
+    assert(in4::EncodeXpCmd(10, 6) == ".in4_cmd xp 10 6");
+    assert(in4::EncodeSyncCmd("xp") == ".in4_cmd sync xp");
+}
+
 static void TestAdaptivePanelLayout() {
     struct Case { float w, h; };
     const Case cases[] = {
@@ -196,7 +291,30 @@ int main() {
     TestConfigPersistence();
     TestCatalogAndProtocolV2Flow();
     TestAwCatalogAndProtocolV3Flow();
+    TestWmCatalogAndProtocolV4Flow();
+    TestXpCatalogAndProtocolV5Flow();
+    {
+        in4::MapCatalog mc;
+        std::string err;
+        assert(in4::LoadMapCatalogFromFile(IN4_MAPS_CATALOG_PATH, mc, err));
+        assert(mc.maps.size() == 371);
+    }
+    {
+        in4::FarmCatalog fc;
+        in4::ShopCatalog shop; in4::AppState st;
+        std::string err;
+        assert(in4::LoadFarmCatalogFromFile(IN4_FARM_CATALOG_PATH, fc, err));
+        assert(fc.features.size() == 15 && fc.tuning.size() == 7 && fc.traits.size() == 50 && fc.events.size() == 4);
+        assert(in4::HandleWireMessage("\x01IN4|FM1|3|2|1|1|100|32767|95|0|0", shop, st, 1.0) == in4::ParseResult::Consumed);
+        assert(st.farm.valid && st.farm.mode == 2 && st.farm.tuned && st.farm.farmPct == 100 && st.farm.IsOptOn(14) && st.farm.IsTraitOn(50));
+        assert(in4::HandleWireMessage("\x01IN4|FM2|3|18|40|22|150|1|2|1|0|3|5|12|14|420|2048", shop, st, 1.1) == in4::ParseResult::Consumed);
+        assert(st.farm.live == 18 && st.farm.cap == 40 && st.farm.blood && st.farm.peakMs == 14 && st.farm.entCur == 420);
+        assert(in4::EncodeFarmCmd(1, 3) == ".in4_cmd farm 1 3");
+        assert(in4::EncodeFarmCmd(7, 50) == ".in4_cmd farm 7 50");
+        assert(in4::EncodeFarmCmd(7, 51).empty());
+        assert(in4::EncodeSyncCmd("farm") == ".in4_cmd sync farm");
+    }
     TestAdaptivePanelLayout();
-    std::cout << "in4_protocol_tests (v2.1.0): ALL PASSED\n";
+    std::cout << "in4_protocol_tests (v2.6.0): ALL PASSED\n";
     return 0;
 }

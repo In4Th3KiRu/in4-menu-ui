@@ -1,0 +1,1507 @@
+{
+  "maps_ver": 1,
+  "categories": [
+    {
+      "id": 0,
+      "name": "官方精选"
+    },
+    {
+      "id": 1,
+      "name": "针锋相对 (OF)"
+    },
+    {
+      "id": 2,
+      "name": "蓝色行动 (BS)"
+    },
+    {
+      "id": 3,
+      "name": "社区扩展"
+    }
+  ],
+  "maps": [
+    {
+      "name": "-sp_campaign_portal",
+      "cat": 0
+    },
+    {
+      "name": "abandoned",
+      "cat": 0
+    },
+    {
+      "name": "BlackMesaEPF",
+      "cat": 0
+    },
+    {
+      "name": "bm_sts",
+      "cat": 0
+    },
+    {
+      "name": "crystal",
+      "cat": 0
+    },
+    {
+      "name": "ctf_warforts",
+      "cat": 0
+    },
+    {
+      "name": "deadsimpleneo2",
+      "cat": 0
+    },
+    {
+      "name": "desertcircle",
+      "cat": 0
+    },
+    {
+      "name": "fortified1",
+      "cat": 0
+    },
+    {
+      "name": "hplanet",
+      "cat": 0
+    },
+    {
+      "name": "incoming",
+      "cat": 0
+    },
+    {
+      "name": "infested",
+      "cat": 0
+    },
+    {
+      "name": "intruder",
+      "cat": 0
+    },
+    {
+      "name": "judgement",
+      "cat": 0
+    },
+    {
+      "name": "last",
+      "cat": 0
+    },
+    {
+      "name": "mommamesa",
+      "cat": 0
+    },
+    {
+      "name": "mustard",
+      "cat": 0
+    },
+    {
+      "name": "osprey",
+      "cat": 0
+    },
+    {
+      "name": "polar_rescue",
+      "cat": 0
+    },
+    {
+      "name": "quarter",
+      "cat": 0
+    },
+    {
+      "name": "sandstone",
+      "cat": 0
+    },
+    {
+      "name": "sc_another",
+      "cat": 0
+    },
+    {
+      "name": "sc_doc",
+      "cat": 0
+    },
+    {
+      "name": "sc_mazing",
+      "cat": 0
+    },
+    {
+      "name": "sc_persia",
+      "cat": 0
+    },
+    {
+      "name": "sc_psyko",
+      "cat": 0
+    },
+    {
+      "name": "sc_robination_revised",
+      "cat": 0
+    },
+    {
+      "name": "sc_tetris1",
+      "cat": 0
+    },
+    {
+      "name": "snd",
+      "cat": 0
+    },
+    {
+      "name": "stadium4",
+      "cat": 0
+    },
+    {
+      "name": "suspension",
+      "cat": 0
+    },
+    {
+      "name": "svencoop1",
+      "cat": 0
+    },
+    {
+      "name": "th_ep1_00",
+      "cat": 0
+    },
+    {
+      "name": "th_ep2_00",
+      "cat": 0
+    },
+    {
+      "name": "th_ep3_00",
+      "cat": 0
+    },
+    {
+      "name": "th_escape",
+      "cat": 0
+    },
+    {
+      "name": "toadsnatch",
+      "cat": 0
+    },
+    {
+      "name": "toonrun1",
+      "cat": 0
+    },
+    {
+      "name": "turretfortress",
+      "cat": 0
+    },
+    {
+      "name": "uplink",
+      "cat": 0
+    },
+    {
+      "name": "yabma",
+      "cat": 0
+    },
+    {
+      "name": "of0a0",
+      "cat": 1
+    },
+    {
+      "name": "of1a1",
+      "cat": 1
+    },
+    {
+      "name": "of1a2",
+      "cat": 1
+    },
+    {
+      "name": "of1a3",
+      "cat": 1
+    },
+    {
+      "name": "of1a4b",
+      "cat": 1
+    },
+    {
+      "name": "of1a4",
+      "cat": 1
+    },
+    {
+      "name": "of1a5b",
+      "cat": 1
+    },
+    {
+      "name": "of1a5",
+      "cat": 1
+    },
+    {
+      "name": "of1a6",
+      "cat": 1
+    },
+    {
+      "name": "of2a1b",
+      "cat": 1
+    },
+    {
+      "name": "of2a1",
+      "cat": 1
+    },
+    {
+      "name": "of2a2",
+      "cat": 1
+    },
+    {
+      "name": "of2a4",
+      "cat": 1
+    },
+    {
+      "name": "of2a5",
+      "cat": 1
+    },
+    {
+      "name": "of2a6",
+      "cat": 1
+    },
+    {
+      "name": "of3a1",
+      "cat": 1
+    },
+    {
+      "name": "of3a2",
+      "cat": 1
+    },
+    {
+      "name": "of3a4",
+      "cat": 1
+    },
+    {
+      "name": "of3a5",
+      "cat": 1
+    },
+    {
+      "name": "of3a6",
+      "cat": 1
+    },
+    {
+      "name": "of4a1",
+      "cat": 1
+    },
+    {
+      "name": "of4a2",
+      "cat": 1
+    },
+    {
+      "name": "of4a3",
+      "cat": 1
+    },
+    {
+      "name": "of4a4",
+      "cat": 1
+    },
+    {
+      "name": "of4a5",
+      "cat": 1
+    },
+    {
+      "name": "of5a1",
+      "cat": 1
+    },
+    {
+      "name": "of5a2",
+      "cat": 1
+    },
+    {
+      "name": "of5a3",
+      "cat": 1
+    },
+    {
+      "name": "of5a4",
+      "cat": 1
+    },
+    {
+      "name": "of6a1",
+      "cat": 1
+    },
+    {
+      "name": "of6a2",
+      "cat": 1
+    },
+    {
+      "name": "of6a3",
+      "cat": 1
+    },
+    {
+      "name": "of6a4b",
+      "cat": 1
+    },
+    {
+      "name": "of6a4",
+      "cat": 1
+    },
+    {
+      "name": "of6a5",
+      "cat": 1
+    },
+    {
+      "name": "ba_canal1b",
+      "cat": 2
+    },
+    {
+      "name": "ba_canal1",
+      "cat": 2
+    },
+    {
+      "name": "ba_canal2",
+      "cat": 2
+    },
+    {
+      "name": "ba_canal3",
+      "cat": 2
+    },
+    {
+      "name": "ba_elevator",
+      "cat": 2
+    },
+    {
+      "name": "ba_maint",
+      "cat": 2
+    },
+    {
+      "name": "ba_outro",
+      "cat": 2
+    },
+    {
+      "name": "ba_power1",
+      "cat": 2
+    },
+    {
+      "name": "ba_power2",
+      "cat": 2
+    },
+    {
+      "name": "ba_security1",
+      "cat": 2
+    },
+    {
+      "name": "ba_security2",
+      "cat": 2
+    },
+    {
+      "name": "ba_teleport1",
+      "cat": 2
+    },
+    {
+      "name": "ba_teleport2",
+      "cat": 2
+    },
+    {
+      "name": "ba_tram1",
+      "cat": 2
+    },
+    {
+      "name": "ba_tram2",
+      "cat": 2
+    },
+    {
+      "name": "ba_tram3",
+      "cat": 2
+    },
+    {
+      "name": "ba_xen1",
+      "cat": 2
+    },
+    {
+      "name": "ba_xen2",
+      "cat": 2
+    },
+    {
+      "name": "ba_xen3",
+      "cat": 2
+    },
+    {
+      "name": "ba_xen4",
+      "cat": 2
+    },
+    {
+      "name": "ba_xen5",
+      "cat": 2
+    },
+    {
+      "name": "ba_xen6",
+      "cat": 2
+    },
+    {
+      "name": "ba_yard1",
+      "cat": 2
+    },
+    {
+      "name": "ba_yard2",
+      "cat": 2
+    },
+    {
+      "name": "ba_yard3a",
+      "cat": 2
+    },
+    {
+      "name": "ba_yard3b",
+      "cat": 2
+    },
+    {
+      "name": "ba_yard3",
+      "cat": 2
+    },
+    {
+      "name": "ba_yard4a",
+      "cat": 2
+    },
+    {
+      "name": "ba_yard4",
+      "cat": 2
+    },
+    {
+      "name": "ba_yard5a",
+      "cat": 2
+    },
+    {
+      "name": "ba_yard5",
+      "cat": 2
+    },
+    {
+      "name": "sc_spaceviking1",
+      "cat": 3
+    },
+    {
+      "name": "101GRNT1",
+      "cat": 3
+    },
+    {
+      "name": "101GRNT2",
+      "cat": 3
+    },
+    {
+      "name": "101GRNT3",
+      "cat": 3
+    },
+    {
+      "name": "101grnt_v1",
+      "cat": 3
+    },
+    {
+      "name": "2battle",
+      "cat": 3
+    },
+    {
+      "name": "Actual2",
+      "cat": 3
+    },
+    {
+      "name": "Aniquilacion",
+      "cat": 3
+    },
+    {
+      "name": "DeltaLab",
+      "cat": 3
+    },
+    {
+      "name": "Etherlab_V1",
+      "cat": 3
+    },
+    {
+      "name": "In_prison2",
+      "cat": 3
+    },
+    {
+      "name": "Infiltracja2",
+      "cat": 3
+    },
+    {
+      "name": "Lift_lifters_50_50_Xsus",
+      "cat": 3
+    },
+    {
+      "name": "LostResource1",
+      "cat": 3
+    },
+    {
+      "name": "One",
+      "cat": 3
+    },
+    {
+      "name": "TB_Mesa2bGold",
+      "cat": 3
+    },
+    {
+      "name": "TB_Mesa4Gold",
+      "cat": 3
+    },
+    {
+      "name": "TDM_sc_dust2",
+      "cat": 3
+    },
+    {
+      "name": "TheCompound",
+      "cat": 3
+    },
+    {
+      "name": "TooHardMap3",
+      "cat": 3
+    },
+    {
+      "name": "Xaxi2Series01",
+      "cat": 3
+    },
+    {
+      "name": "Xaxi2Series02",
+      "cat": 3
+    },
+    {
+      "name": "Xaxi2Series03",
+      "cat": 3
+    },
+    {
+      "name": "Xaxi2Series04",
+      "cat": 3
+    },
+    {
+      "name": "ZVCOOP1",
+      "cat": 3
+    },
+    {
+      "name": "ZVCOOP2",
+      "cat": 3
+    },
+    {
+      "name": "adato1",
+      "cat": 3
+    },
+    {
+      "name": "adventure_1",
+      "cat": 3
+    },
+    {
+      "name": "adventure_2",
+      "cat": 3
+    },
+    {
+      "name": "adventure_3",
+      "cat": 3
+    },
+    {
+      "name": "assaultmesa2",
+      "cat": 3
+    },
+    {
+      "name": "bank_robbery_b2",
+      "cat": 3
+    },
+    {
+      "name": "between",
+      "cat": 3
+    },
+    {
+      "name": "between_elvis_r4",
+      "cat": 3
+    },
+    {
+      "name": "blackops",
+      "cat": 3
+    },
+    {
+      "name": "bmsl_m01",
+      "cat": 3
+    },
+    {
+      "name": "bmsl_m02",
+      "cat": 3
+    },
+    {
+      "name": "boot_camp",
+      "cat": 3
+    },
+    {
+      "name": "breakout_extended",
+      "cat": 3
+    },
+    {
+      "name": "bunker",
+      "cat": 3
+    },
+    {
+      "name": "choose_campagin_2",
+      "cat": 3
+    },
+    {
+      "name": "choose_campaign_4a",
+      "cat": 3
+    },
+    {
+      "name": "civildefence",
+      "cat": 3
+    },
+    {
+      "name": "clockwork",
+      "cat": 3
+    },
+    {
+      "name": "co1a",
+      "cat": 3
+    },
+    {
+      "name": "crisis2",
+      "cat": 3
+    },
+    {
+      "name": "crusher",
+      "cat": 3
+    },
+    {
+      "name": "darkvoyagept2",
+      "cat": 3
+    },
+    {
+      "name": "dejabu",
+      "cat": 3
+    },
+    {
+      "name": "deltar",
+      "cat": 3
+    },
+    {
+      "name": "deltareturn",
+      "cat": 3
+    },
+    {
+      "name": "dirtpath",
+      "cat": 3
+    },
+    {
+      "name": "dogs1",
+      "cat": 3
+    },
+    {
+      "name": "dogs4",
+      "cat": 3
+    },
+    {
+      "name": "dogs5",
+      "cat": 3
+    },
+    {
+      "name": "dogs6",
+      "cat": 3
+    },
+    {
+      "name": "dreamstairs_v3",
+      "cat": 3
+    },
+    {
+      "name": "durga",
+      "cat": 3
+    },
+    {
+      "name": "eastbase1",
+      "cat": 3
+    },
+    {
+      "name": "end",
+      "cat": 3
+    },
+    {
+      "name": "escalator_up",
+      "cat": 3
+    },
+    {
+      "name": "escape_series",
+      "cat": 3
+    },
+    {
+      "name": "etc0c2",
+      "cat": 3
+    },
+    {
+      "name": "etc0e",
+      "cat": 3
+    },
+    {
+      "name": "etf_1",
+      "cat": 3
+    },
+    {
+      "name": "etf_2",
+      "cat": 3
+    },
+    {
+      "name": "etf_3",
+      "cat": 3
+    },
+    {
+      "name": "exhale1",
+      "cat": 3
+    },
+    {
+      "name": "exhale1platinum",
+      "cat": 3
+    },
+    {
+      "name": "exhale2platinum",
+      "cat": 3
+    },
+    {
+      "name": "exhale3platinum",
+      "cat": 3
+    },
+    {
+      "name": "exhale4a",
+      "cat": 3
+    },
+    {
+      "name": "exhale4b",
+      "cat": 3
+    },
+    {
+      "name": "exhale5a",
+      "cat": 3
+    },
+    {
+      "name": "exhale5b",
+      "cat": 3
+    },
+    {
+      "name": "exhale6",
+      "cat": 3
+    },
+    {
+      "name": "exhale_v2",
+      "cat": 3
+    },
+    {
+      "name": "exposedB1",
+      "cat": 3
+    },
+    {
+      "name": "extraction_a1",
+      "cat": 3
+    },
+    {
+      "name": "extraction_a2",
+      "cat": 3
+    },
+    {
+      "name": "finalfight",
+      "cat": 3
+    },
+    {
+      "name": "finalfightb",
+      "cat": 3
+    },
+    {
+      "name": "fired_01",
+      "cat": 3
+    },
+    {
+      "name": "fired_02",
+      "cat": 3
+    },
+    {
+      "name": "fired_03",
+      "cat": 3
+    },
+    {
+      "name": "fired_04",
+      "cat": 3
+    },
+    {
+      "name": "fired_05",
+      "cat": 3
+    },
+    {
+      "name": "fired_06",
+      "cat": 3
+    },
+    {
+      "name": "fired_07",
+      "cat": 3
+    },
+    {
+      "name": "fired_08",
+      "cat": 3
+    },
+    {
+      "name": "flee",
+      "cat": 3
+    },
+    {
+      "name": "fun_zone_sc",
+      "cat": 3
+    },
+    {
+      "name": "gamesof_megazone_6",
+      "cat": 3
+    },
+    {
+      "name": "garghnt3",
+      "cat": 3
+    },
+    {
+      "name": "gash",
+      "cat": 3
+    },
+    {
+      "name": "gearsofwar2",
+      "cat": 3
+    },
+    {
+      "name": "gearsofwar2_r",
+      "cat": 3
+    },
+    {
+      "name": "getout1",
+      "cat": 3
+    },
+    {
+      "name": "gitfest1a",
+      "cat": 3
+    },
+    {
+      "name": "gitfest1g",
+      "cat": 3
+    },
+    {
+      "name": "gitfest2g",
+      "cat": 3
+    },
+    {
+      "name": "gitfest3g",
+      "cat": 3
+    },
+    {
+      "name": "gitfest6g",
+      "cat": 3
+    },
+    {
+      "name": "gr_coremain",
+      "cat": 3
+    },
+    {
+      "name": "gr_corentry",
+      "cat": 3
+    },
+    {
+      "name": "gr_drainage",
+      "cat": 3
+    },
+    {
+      "name": "gr_finale",
+      "cat": 3
+    },
+    {
+      "name": "gr_generate",
+      "cat": 3
+    },
+    {
+      "name": "gr_lab",
+      "cat": 3
+    },
+    {
+      "name": "gr_tunnel3",
+      "cat": 3
+    },
+    {
+      "name": "grunts",
+      "cat": 3
+    },
+    {
+      "name": "gruntwar",
+      "cat": 3
+    },
+    {
+      "name": "gut_reaction",
+      "cat": 3
+    },
+    {
+      "name": "haunted1",
+      "cat": 3
+    },
+    {
+      "name": "haunted2",
+      "cat": 3
+    },
+    {
+      "name": "helebat3",
+      "cat": 3
+    },
+    {
+      "name": "hezusbday",
+      "cat": 3
+    },
+    {
+      "name": "high_rise_final1",
+      "cat": 3
+    },
+    {
+      "name": "hl_u12_a10",
+      "cat": 3
+    },
+    {
+      "name": "hl_u12_a11",
+      "cat": 3
+    },
+    {
+      "name": "hl_u12_a12",
+      "cat": 3
+    },
+    {
+      "name": "hl_u12_a13",
+      "cat": 3
+    },
+    {
+      "name": "hl_u12_a2",
+      "cat": 3
+    },
+    {
+      "name": "hl_u12_a3",
+      "cat": 3
+    },
+    {
+      "name": "hl_u12_a5",
+      "cat": 3
+    },
+    {
+      "name": "hl_u12_a7",
+      "cat": 3
+    },
+    {
+      "name": "hl_u12_a8",
+      "cat": 3
+    },
+    {
+      "name": "hl_u12_a9",
+      "cat": 3
+    },
+    {
+      "name": "horde",
+      "cat": 3
+    },
+    {
+      "name": "hostage",
+      "cat": 3
+    },
+    {
+      "name": "infiltracja1",
+      "cat": 3
+    },
+    {
+      "name": "inhuman",
+      "cat": 3
+    },
+    {
+      "name": "instinct_4",
+      "cat": 3
+    },
+    {
+      "name": "instinct_8",
+      "cat": 3
+    },
+    {
+      "name": "invasion",
+      "cat": 3
+    },
+    {
+      "name": "invasion2",
+      "cat": 3
+    },
+    {
+      "name": "invasion3",
+      "cat": 3
+    },
+    {
+      "name": "invasion4",
+      "cat": 3
+    },
+    {
+      "name": "it10",
+      "cat": 3
+    },
+    {
+      "name": "it3",
+      "cat": 3
+    },
+    {
+      "name": "it4",
+      "cat": 3
+    },
+    {
+      "name": "it5",
+      "cat": 3
+    },
+    {
+      "name": "it7",
+      "cat": 3
+    },
+    {
+      "name": "jail_escape_1",
+      "cat": 3
+    },
+    {
+      "name": "jail_escape_2",
+      "cat": 3
+    },
+    {
+      "name": "jailbreak",
+      "cat": 3
+    },
+    {
+      "name": "jailbreak2",
+      "cat": 3
+    },
+    {
+      "name": "little_mesa",
+      "cat": 3
+    },
+    {
+      "name": "llampyalto",
+      "cat": 3
+    },
+    {
+      "name": "mastamike",
+      "cat": 3
+    },
+    {
+      "name": "murks",
+      "cat": 3
+    },
+    {
+      "name": "nightmare-c1",
+      "cat": 3
+    },
+    {
+      "name": "nightmare-c2",
+      "cat": 3
+    },
+    {
+      "name": "nm_gruntwars_a",
+      "cat": 3
+    },
+    {
+      "name": "nm_gruntwars_b",
+      "cat": 3
+    },
+    {
+      "name": "nm_gruntwars_c",
+      "cat": 3
+    },
+    {
+      "name": "nm_gruntwars_d",
+      "cat": 3
+    },
+    {
+      "name": "normall",
+      "cat": 3
+    },
+    {
+      "name": "normall1",
+      "cat": 3
+    },
+    {
+      "name": "normall2",
+      "cat": 3
+    },
+    {
+      "name": "normall4",
+      "cat": 3
+    },
+    {
+      "name": "normall5",
+      "cat": 3
+    },
+    {
+      "name": "normall7",
+      "cat": 3
+    },
+    {
+      "name": "normall8",
+      "cat": 3
+    },
+    {
+      "name": "normall9",
+      "cat": 3
+    },
+    {
+      "name": "normall_extrastroke2",
+      "cat": 3
+    },
+    {
+      "name": "omg",
+      "cat": 3
+    },
+    {
+      "name": "op4_gasworks",
+      "cat": 3
+    },
+    {
+      "name": "opr1a1",
+      "cat": 3
+    },
+    {
+      "name": "opr1a2",
+      "cat": 3
+    },
+    {
+      "name": "opr1a3",
+      "cat": 3
+    },
+    {
+      "name": "opr1a4",
+      "cat": 3
+    },
+    {
+      "name": "opr1a5",
+      "cat": 3
+    },
+    {
+      "name": "opr1a6",
+      "cat": 3
+    },
+    {
+      "name": "opr1a7",
+      "cat": 3
+    },
+    {
+      "name": "opr1a8",
+      "cat": 3
+    },
+    {
+      "name": "phobia",
+      "cat": 3
+    },
+    {
+      "name": "piha",
+      "cat": 3
+    },
+    {
+      "name": "powernode1",
+      "cat": 3
+    },
+    {
+      "name": "powernode2",
+      "cat": 3
+    },
+    {
+      "name": "powernode3",
+      "cat": 3
+    },
+    {
+      "name": "prep_xy_v1",
+      "cat": 3
+    },
+    {
+      "name": "prisonriot_erosion",
+      "cat": 3
+    },
+    {
+      "name": "pvp_awpmap",
+      "cat": 3
+    },
+    {
+      "name": "radix",
+      "cat": 3
+    },
+    {
+      "name": "ragemap",
+      "cat": 3
+    },
+    {
+      "name": "recon3",
+      "cat": 3
+    },
+    {
+      "name": "recon5",
+      "cat": 3
+    },
+    {
+      "name": "recon7",
+      "cat": 3
+    },
+    {
+      "name": "recon8",
+      "cat": 3
+    },
+    {
+      "name": "recon9",
+      "cat": 3
+    },
+    {
+      "name": "res",
+      "cat": 3
+    },
+    {
+      "name": "revenge1",
+      "cat": 3
+    },
+    {
+      "name": "revenge2",
+      "cat": 3
+    },
+    {
+      "name": "revenge3",
+      "cat": 3
+    },
+    {
+      "name": "revenge4",
+      "cat": 3
+    },
+    {
+      "name": "revenge5",
+      "cat": 3
+    },
+    {
+      "name": "revenge6",
+      "cat": 3
+    },
+    {
+      "name": "revenge7",
+      "cat": 3
+    },
+    {
+      "name": "revenge8",
+      "cat": 3
+    },
+    {
+      "name": "rooms",
+      "cat": 3
+    },
+    {
+      "name": "rtk_v1",
+      "cat": 3
+    },
+    {
+      "name": "satanic_darkwrath_castle3",
+      "cat": 3
+    },
+    {
+      "name": "sc_S28",
+      "cat": 3
+    },
+    {
+      "name": "sc_building",
+      "cat": 3
+    },
+    {
+      "name": "sc_campfire",
+      "cat": 3
+    },
+    {
+      "name": "sc_complex",
+      "cat": 3
+    },
+    {
+      "name": "sc_crazylab_final",
+      "cat": 3
+    },
+    {
+      "name": "sc_dangerous_sector",
+      "cat": 3
+    },
+    {
+      "name": "sc_darknebula",
+      "cat": 3
+    },
+    {
+      "name": "sc_evermore",
+      "cat": 3
+    },
+    {
+      "name": "sc_fortress",
+      "cat": 3
+    },
+    {
+      "name": "sc_frontline",
+      "cat": 3
+    },
+    {
+      "name": "sc_fuga",
+      "cat": 3
+    },
+    {
+      "name": "sc_inlimbo",
+      "cat": 3
+    },
+    {
+      "name": "sc_mako",
+      "cat": 3
+    },
+    {
+      "name": "sc_nuclear_b01",
+      "cat": 3
+    },
+    {
+      "name": "sc_redfang",
+      "cat": 3
+    },
+    {
+      "name": "sc_severed",
+      "cat": 3
+    },
+    {
+      "name": "sc_spacewar",
+      "cat": 3
+    },
+    {
+      "name": "sc_straightreloaded",
+      "cat": 3
+    },
+    {
+      "name": "sc_subsurface",
+      "cat": 3
+    },
+    {
+      "name": "sc_tl_sky_fun_moon_final",
+      "cat": 3
+    },
+    {
+      "name": "shattered",
+      "cat": 3
+    },
+    {
+      "name": "shl3",
+      "cat": 3
+    },
+    {
+      "name": "shl5",
+      "cat": 3
+    },
+    {
+      "name": "shl8",
+      "cat": 3
+    },
+    {
+      "name": "shouse",
+      "cat": 3
+    },
+    {
+      "name": "soc_trainracingv4",
+      "cat": 3
+    },
+    {
+      "name": "spb_act1",
+      "cat": 3
+    },
+    {
+      "name": "stalkx",
+      "cat": 3
+    },
+    {
+      "name": "starcraft",
+      "cat": 3
+    },
+    {
+      "name": "starcraft2",
+      "cat": 3
+    },
+    {
+      "name": "storagearea2",
+      "cat": 3
+    },
+    {
+      "name": "sv_mountain",
+      "cat": 3
+    },
+    {
+      "name": "svencooprpg",
+      "cat": 3
+    },
+    {
+      "name": "t0a0a",
+      "cat": 3
+    },
+    {
+      "name": "t0a0b1",
+      "cat": 3
+    },
+    {
+      "name": "t0a0b2",
+      "cat": 3
+    },
+    {
+      "name": "t0a0c",
+      "cat": 3
+    },
+    {
+      "name": "t0a0d",
+      "cat": 3
+    },
+    {
+      "name": "tb_mesa5gold",
+      "cat": 3
+    },
+    {
+      "name": "tb_zombiesewer",
+      "cat": 3
+    },
+    {
+      "name": "th_lobby",
+      "cat": 3
+    },
+    {
+      "name": "the-climb",
+      "cat": 3
+    },
+    {
+      "name": "the-climb3",
+      "cat": 3
+    },
+    {
+      "name": "thebackdoor",
+      "cat": 3
+    },
+    {
+      "name": "toiletstore2",
+      "cat": 3
+    },
+    {
+      "name": "tox_office_beta",
+      "cat": 3
+    },
+    {
+      "name": "tues_sciguard_beta2",
+      "cat": 3
+    },
+    {
+      "name": "undeath",
+      "cat": 3
+    },
+    {
+      "name": "virtualreality",
+      "cat": 3
+    },
+    {
+      "name": "war",
+      "cat": 3
+    },
+    {
+      "name": "war2",
+      "cat": 3
+    },
+    {
+      "name": "warningc",
+      "cat": 3
+    },
+    {
+      "name": "warningcity2mulp",
+      "cat": 3
+    },
+    {
+      "name": "warningcity3mulp",
+      "cat": 3
+    },
+    {
+      "name": "warningcitymulp",
+      "cat": 3
+    },
+    {
+      "name": "wired",
+      "cat": 3
+    },
+    {
+      "name": "wtf_v2",
+      "cat": 3
+    },
+    {
+      "name": "xenia",
+      "cat": 3
+    },
+    {
+      "name": "xenwar1",
+      "cat": 3
+    },
+    {
+      "name": "ze_letonguesc_apocalypse_v2",
+      "cat": 3
+    },
+    {
+      "name": "zero",
+      "cat": 3
+    }
+  ]
+}

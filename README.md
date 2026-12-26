@@ -8,29 +8,34 @@
 
 ---
 
-## 核心特性（v2.1.0：统一主目录 + `!buy` + `!ult` + `!aw`）
+## 核心特性（v2.6.0：全 7 大模块齐备 + 完整 4 页 `!farm` 管理员控制台）
 
-- **统一 `O` 键图形化主目录**
-  - 按 `O` 键打开功能目录（已接入 **黑山商店 `!buy`**、**武器大招终端 `!ult`**、**觉醒进度与设置 `!aw`**，并预留武器专精 / 经验转生 / 常用工具与管理员命令卡片）。
-  - 所有子菜单左上角均提供 **`<- 返回目录`** 按钮，聊天框 `!buy` / `!ult` / `!aw` 也可直达对应子面板。
-  - **管理员命令卡片**仅在服务端通过 `HELLO` 下发管理员权限位后显示（所有危险操作均由服务端二次鉴权）。
+- **统一 `O` 键图形化主目录（7/7 卡片全部上线）**
+  - 按 `O` 键打开功能目录：**黑山商店 `!buy`**、**武器大招终端 `!ult`**、**觉醒进度与设置 `!aw`**、**武器专精与纪录 `!wm / !fx / !record`**、**经验值与转生 `!xp`**、**常用工具与玩法（含 371 张地图搜索提名）**，以及仅管理员可见的 **管理员控制台 `!farm / !event`**。
+  - 所有子菜单左上角均提供 **`<- 返回目录`** 按钮，聊天框 `!buy` / `!ult` / `!aw` / `!wm` / `!fx` / `!record` / `!xp` 也可直达对应子面板。
+  - 顶栏 **`桥接已连接 v6`** 右侧新增 **`切回原版菜单` / `启用图形菜单`** 一键开关，方便随时回退经典文字菜单。
+  - **管理员控制台卡片**仅在服务端通过 `HELLO` 下发管理员权限位后显示（全部危险操作均由服务端二次鉴权 `AdminOK`）。
 - **自适应分辨率与高分屏清晰缩放**
   - 面板统一按屏幕 **`82% 宽 × 80% 高`** 居中展开（兼容 **16:9 / 16:10 / 4:3**，带鱼屏 **21:9** 自动限宽防拉伸）。
   - 字号、卡片高度、间距与按钮宽度随分辨率等比缩放；启动时按分辨率自动以更高字号烘焙中文字库（上限 `28px`），2K / 2880×1800 / 4K 下依然锐利清晰。
-- **统一 SHD 战术半透明玻璃风 + 配置持久化**
+- **统一 SHD 战术半透明玻璃风 + 底栏贴边 + 配置持久化**
   - OpenGL3 GLSL 四遍 1/4 分辨率背景毛玻璃模糊（关闭态零开销）+ 单层 `0.60` 暗灰玻璃底色。
-  - 本地独立配置文件 `in4_ui.cfg` 自动记住 `毛玻璃: 开/关`、`透明度`（`0.35 ~ 0.90`）与自定义热键（硬保护禁止占用 `Home`）。
-  - 自动扫描 `shop_v1.json`、`ult_v1.json`、`aw_v1.json` 与全部 UI 文案动态构建紧凑中文字库，避免缺字变 `?`。
-- **黑山商店（`!buy`）**
-  - 28 件商品静态图鉴（`shop_v1.json`），支持分类筛选与搜索、`$3000` 核心套装 / `$10000` 全图鉴满配、一键重买、免费 `!rtd`、赏金猎人 8 折划线价与护甲上限显示。
-- **武器大招终端（`!ult`）**
-  - 28 把武器 × 3 种大招 = **84 项**静态图鉴（`ult_v1.json`），支持搜索、手持武器自动定位与绿色高亮、`1觉 / 3觉 / 5觉` 清晰标识、一键切换与 `自动装备最高档` 开关。
-- **觉醒进度与设置（`!aw`）**
-  - 28 把武器五阶觉醒进度与冠名称号图鉴（`aw_v1.json`），显示 **五觉收藏 X/28**、冠名 `+N`、筛选（全部 / 已觉醒 / 五觉）与 5 阶里程碑卡片。
-  - 支持直接切换 **觉醒面板 HUD 开/关**、**个人弹道特效 开/关**、**大招触发模式（单击R / 双击R / 长按R）**，并可一键跳转到对应武器的 `!ult` 大招终端。
+  - 全部面板底栏 **`毛玻璃: 开/关` + `透明度`** 统一锁死窗口右下角，本地独立配置文件 `in4_ui.cfg` 自动记住设置与自定义热键（硬保护禁止占用 `Home`）。
+  - 自动扫描全部 7 份本地 JSON 图鉴与 UI 文案动态构建紧凑中文字库，避免缺字变 `?`。
+- **黑山商店（`!buy`）**：28 件商品（`shop_v1.json`）、分类/搜索、`$3000` 核心套装 / `$10000` 全图鉴满配、一键重买、免费 `!rtd`、赏金 8 折划线价与护甲上限显示。
+- **武器大招终端（`!ult`）**：28 把武器 × 3 种大招 = **84 项**（`ult_v1.json`）、搜索、手持高亮、`1觉 / 3觉 / 5觉` 标识与 `自动装备最高档` 开关。
+- **觉醒进度与设置（`!aw`）**：28 把武器五阶觉醒进度与冠名（`aw_v1.json`）、五觉收藏 X/28、HUD/弹道特效/R 键模式切换与一键跳转对应 `!ult`。
+- **武器专精与纪录（`!wm / !fx / !record`）**：3 标签页（`wm_v1.json`）：18 组基础专精进度条、19 项个人特效/档位/外观皮肤/战斗反馈开关、最高战绩与 28 武器累计击杀。
+- **经验值与转生（`!xp`）**：3 标签页（`xp_v1.json`）：非线性升级进度条/一键转生/血甲上限分开强化至 300、11 大转生技能开关（不含战术闪现）、称号与光环开关。
+- **常用工具与地图提名**：`!rtd`、`!s`、`!p`、`!goto`、`!bhop`、`!nv`、`!sfx`、`!event`、`!hpbar`、`!xp top` 一键直达；**`nom` 可搜索 371 张地图池浏览器**（`maps_v1.json`，分官方精选/OF/BS/社区扩展），保留经典文字 `rtv` 投票。
+- **完整 4 标签页管理员控制台（`!farm / !event`）**：`farm_v1.json` + `In4Bridge.as` v6 + `LightFarm.as` 双重 `AdminOK` 鉴权：
+  1. **总览与事件**：5 格实时状态 KPI（活怪/上限、实体占用、世界 BOSS 进度、混沌/血月、峰值帧/负载）、怪潮模式切换（暂停/低负载/标准/狂潮）、4 个导演事件完整名称与效果说明（`#1 黄金狂潮` / `#2 闪电充能` / `#3 黑山空投` / `#4 双倍经验`）、两项清场按钮 5 秒二次确认。
+  2. **玩法开关（15 项）**：全部 `opt[]` 开关实时回显切换。
+  3. **难度调整**：动态难度总开关、恢复推荐、80%~120% 全局系数与 7 项细项开关。
+  4. **50 词条开关**：按基础/战斗/克制/死亡/神话/娱乐分类筛选与搜索（46~50 受 `玩法开关 → 娱乐词条` 总开关控制，未开启时显示 `[关娱乐]`）。
 - **严格隔离与服务端权威校验**
   - 独立协议前缀 `\x01IN4|`（绝不碰 `\x01SDIV|`）、独立握手 `.in4_hello`、独立默认热键 **`O` 键**、独立 `ImGuiContext*`（`IniFilename = nullptr`）。
-  - 全部校验与执行由服务端负责；保留 `!buy fallback` / `!ult fallback` / `!aw fallback` / `!in4 off` 经典回退。
+  - 全部校验与执行由服务端负责；保留 `!xxx fallback` / `!in4 off` 经典回退。
 
 <img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/65461c1b-d93f-4d51-857c-b3ecce57148c" />
 <img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/3891311d-b7c0-405b-a558-0e43154da53a" />
@@ -40,12 +45,11 @@
 
 ## 玩家安装方法
 
-1. 从本仓库 **Releases** 下载最新版压缩包，解压得到以下 **4 个必装文件**（请确保来自同一版本）：
+1. 从本仓库 **Releases** 下载最新版压缩包，解压得到以下 **8 个必装文件**（请确保来自同一版本）：
    - `In4Ui.dll`
-   - `shop_v1.json`
-   - `ult_v1.json`（v2.0 新增）
-   - `aw_v1.json`（v2.1 新增）
-2. 将上述 4 个文件复制到你的 Sven Co-op 客户端目录：
+   - `shop_v1.json`、`ult_v1.json`、`aw_v1.json`
+   - `wm_v1.json`、`xp_v1.json`、`maps_v1.json`、`farm_v1.json`
+2. 将上述 8 个文件复制到你的 Sven Co-op 客户端目录：
    ```text
    svencoop/metahook/plugins/
    ```
@@ -53,15 +57,15 @@
    ```text
    In4Ui.dll
    ```
-4. 通过 MetaHookSv 启动游戏进服即可（需服务端加载配套的 `In4Bridge.as` v3、`BuyMenu.as` 与 `WeaponMastery.as`）。
+4. 通过 MetaHookSv 启动游戏进服即可（需服务端加载配套的 `In4Bridge.as` v6、`BuyMenu.as`、`WeaponMastery.as`、`CombatFeedback.as`、`PlayerXP.as` 与 `LightFarm.as`）。
 
 ### 常用按键与指令
 
 | 操作 | 作用 |
 |---|---|
 | `O` / `Esc` | 打开统一图形化主目录或关闭面板（不抢 `Home`） |
-| `!buy` / `!ult` / `!aw` | 直达对应图形化子面板（左上角可「<- 返回目录」） |
-| `!buy / !ult / !aw fallback` | 临时强制回退经典文字菜单/信息 |
+| `!buy` / `!ult` / `!aw` / `!wm` / `!fx` / `!record` / `!xp` | 直达对应图形化子面板（左上角可「<- 返回目录」） |
+| `!xxx fallback` | 临时强制回退经典文字菜单/信息 |
 | `!in4 on / off / sync / status` | 开关、重新同步或查看图形 UI 桥接状态 |
 | `in4_ui_key <键名>` | 控制台改热键（如 `F7`，禁止 `HOME`，自动保存至 `in4_ui.cfg`） |
 | `in4_ui_status` | 客户端控制台查看图鉴、渲染后端、连接、管理员位与毛玻璃状态 |
@@ -78,43 +82,48 @@ in4-menu-ui/
 ├── catalog/
 │   ├── shop_v1.json             # 静态 28 件商品图鉴（与 BuyMenu.as 1:1 对齐）
 │   ├── ult_v1.json              # 静态 28 武器 × 3 大招图鉴（与 WeaponMastery.as 1:1 对齐）
-│   └── aw_v1.json               # 静态 28 武器五阶觉醒图鉴（与 WeaponMastery.as 1:1 对齐）
+│   ├── aw_v1.json               # 静态 28 武器五阶觉醒图鉴（与 WeaponMastery.as 1:1 对齐）
+│   ├── wm_v1.json               # 静态 18 组专精与 19 项特效图鉴
+│   ├── xp_v1.json               # 静态 11 转生技能与光环图鉴
+│   ├── maps_v1.json             # 静态 371 张可提名地图池（与 mapvote.cfg 同步）
+│   └── farm_v1.json             # 静态 15 玩法 / 7 难度 / 50 词条 / 4 导演事件图鉴
 ├── src/
 │   ├── plugin_main.cpp          # MetaHookSv IPluginsV4 入口、Hook 与 GL3 帧渲染
 │   ├── imgui_scope.h            # 独立 ImGuiContext* RAII 作用域保护
 │   ├── in4_config.h/.cpp        # 本地配置持久化 (in4_ui.cfg)
 │   ├── in4_input.h/.cpp         # O 键与边沿鼠标/光标切换、WndProc 透传
-│   ├── in4_net.h/.cpp           # \x01IN4| v3 协议解析与 ASCII 命令编码
-│   ├── in4_state.h              # 会话、商店/大招/觉醒快照、权限位与 Toast 状态
+│   ├── in4_net.h/.cpp           # \x01IN4| v6 协议解析与 ASCII 命令编码
+│   ├── in4_state.h              # 全模块状态快照、权限位与 Toast 状态
 │   ├── catalog_loader.h/.cpp    # 零依赖 UTF-8 JSON 图鉴加载器
 │   ├── shd_layout.h             # 跨比例自适应窗口与缩放倍率纯数学计算
 │   ├── shd_blur.h/.cpp          # OpenGL3 GLSL 四遍 1/4 分辨率毛玻璃模糊
-│   ├── shd_theme.h/.cpp         # 共享 SHD 玻璃主题、顶栏/返回目录与底栏控件
-│   ├── ui_home.h/.cpp           # 统一 O 键图形化主目录
+│   ├── shd_theme.h/.cpp         # 共享 SHD 玻璃主题、顶栏/返回目录与底栏贴边控件
+│   ├── ui_home.h/.cpp           # 统一 O 键图形化主目录（7/7 卡片）
 │   ├── ui_buy.h/.cpp            # !buy 黑山军火终端
 │   ├── ui_ult.h/.cpp            # !ult 武器大招终端
-│   └── ui_aw.h/.cpp             # !aw 觉醒进度与设置
+│   ├── ui_aw.h/.cpp             # !aw 觉醒进度与设置
+│   ├── ui_wm.h/.cpp             # !wm / !fx / !record 武器专精与战绩
+│   ├── ui_xp.h/.cpp             # !xp 经验值与转生
+│   ├── ui_tools.h/.cpp          # 常用工具与玩法快捷入口
+│   ├── ui_maps.h/.cpp           # 可搜索 371 图提名浏览器
+│   └── ui_farm.h/.cpp           # 完整 4 页管理员控制台 (!farm / !event)
 └── tests/
     └── test_protocol.cpp        # 纯 C++17 协议、图鉴、配置与自适应布局单元测试
 ```
 
 ---
 
-## 协议简述（`\x01IN4|` v3）
+## 协议简述（`\x01IN4|` v6）
 
 - 下行通道：`NetworkMessages::TextMsg`（`HUD_PRINTCONSOLE`），单包 payload `<= 168B`（UTF-8 安全截断），未激活者零发包。
-  - `HELLO|<protoVer>|<shopVer>|<caps>|<ultVer>|<permFlags>|<awVer>`（向后兼容 v1/v2）
-  - `OPEN|<home|buy|ult|aw>` / `CLOSE|<buy|ult|aw|*>`
-  - `BUY|<seq>|<money>|<flags>|<maxAp>|<lastIdx>`
-  - `ULT|<seq>|<curGun>|<flags>|<28-char lims>|<28-char picks>`（单包约 74B）
-  - `AWH|<seq>|<curGun>|<coll>|<flags>|<28-char ranks>` + 2× `AWX|<seq>|<0|1>|<14 comma ints>`（每包 `<= 125B`）
-  - `ACK|buy|...` / `ACK|ult|...` / `ACK|aw|<seq>|<code>|<val>`
+  - `HELLO|<protoVer>|<shopVer>|<caps>|<ultVer>|<permFlags>|<awVer>|<wmVer>|<xpVer>|<farmVer>`（向后兼容 v1~v5）
+  - `OPEN|<home|buy|ult|aw|wm|fx|rec|xp>` / `CLOSE|<*|...>`
+  - `BUY|...`、`ULT|...`、`AWH|...` + 2×`AWX|...`、`WMH|...` / `WML|...` / `WMP|...` / `WMR|...` / `WMK|...`、`XP1|...` / `XP2|...`、`FM1|...` / `FM2|...`（管理员专用）
+  - `ACK|<buy|ult|aw|wm|xp|farm>|...`
 - 上行命令：
   - `.in4_hello <0|1> [clientVer]`
-  - `.in4_cmd buy <1..28|98|99>`
-  - `.in4_cmd ult <0..27> <0|1|2|9>`
-  - `.in4_cmd aw <1|2|3> <0|1..3>`（`1=HUD开关`, `2=弹道特效`, `3=R键模式`）
-  - `.in4_cmd sync <buy|ult|aw|all>`
+  - `.in4_cmd <buy|ult|aw|wm|xp|farm> ...`（`farm` 每次执行经服务端 `AdminOK` 双重校验）
+  - `.in4_cmd sync <buy|ult|aw|wm|xp|farm|all>`
 
 ---
 
@@ -138,7 +147,7 @@ in4-menu-ui/
 
 ## 后续计划
 
-详见 [TODO.md](./TODO.md)（下一阶段：`!wm`/`!fx`/`!record`、`!xp` 经验转生、常用工具集合与服务端二次鉴权的管理员面板）。
+详见 [TODO.md](./TODO.md)（下一阶段：可选 `娱乐词条` 一键解锁提示、`!money`/`!wm`/`!aw`/`!ult` 调试指令集成、断线/换图与并发压测）。
 
 ---
 

@@ -402,4 +402,222 @@ bool LoadAwCatalogFromFile(const std::string& path, AwCatalog& out, std::string&
     return LoadAwCatalogFromJson(text, out, errOut);
 }
 
+bool LoadWmCatalogFromJson(const std::string& jsonText, WmCatalog& out, std::string& errOut) {
+    JsonValue root;
+    JsonParser parser(jsonText);
+    if (!parser.Parse(root, errOut)) return false;
+    if (!root.IsObject()) { errOut = "Wm catalog root must be JSON object"; return false; }
+
+    auto ReadStrArr = [&](const char* key, std::vector<std::string>& dst, size_t expected) -> bool {
+        const auto* v = root.Get(key);
+        if (!v || !v->IsArray() || v->AsArray().size() != expected) return false;
+        dst.clear();
+        for (const auto& el : v->AsArray()) {
+            if (!el.IsString()) return false;
+            dst.push_back(el.AsString());
+        }
+        return true;
+    };
+    auto ReadIntArr = [&](const char* key, std::vector<int>& dst, size_t expected) -> bool {
+        const auto* v = root.Get(key);
+        if (!v || !v->IsArray() || v->AsArray().size() != expected) return false;
+        dst.clear();
+        for (const auto& el : v->AsArray()) {
+            if (!el.IsInt()) return false;
+            dst.push_back(static_cast<int>(el.AsInt()));
+        }
+        return true;
+    };
+
+    const auto* vVer = root.Get("wm_ver");
+    const auto* vSkills = root.Get("skills");
+    if (!vVer || !vVer->IsInt() || !vSkills || !vSkills->IsArray() || vSkills->AsArray().size() != kWmSkillCount) {
+        errOut = "Missing or malformed wm_ver / skills";
+        return false;
+    }
+
+    WmCatalog cat;
+    cat.wmVer = static_cast<int>(vVer->AsInt());
+    for (const auto& s : vSkills->AsArray()) {
+        const auto* vi = s.Get("idx");
+        const auto* vn = s.Get("name");
+        const auto* vd = s.Get("detail");
+        const auto* vg = s.Get("guns");
+        if (!vi || !vi->IsInt() || !vn || !vn->IsString() || !vd || !vd->IsString() || !vg || !vg->IsArray()) {
+            errOut = "Malformed skill entry in wm catalog";
+            return false;
+        }
+        WmSkill sk;
+        sk.idx = static_cast<int>(vi->AsInt());
+        sk.name = vn->AsString();
+        sk.detail = vd->AsString();
+        for (const auto& g : vg->AsArray()) {
+            if (g.IsString()) sk.guns.push_back(g.AsString());
+        }
+        cat.skills.push_back(std::move(sk));
+    }
+
+    if (!ReadStrArr("fx_labels", cat.fxLabels, 19)
+        || !ReadStrArr("fx_presets", cat.fxPresets, 4)
+        || !ReadStrArr("fx_skins", cat.fxSkins, 6)
+        || !ReadIntArr("fx_unlock", cat.fxUnlock, 6)
+        || !ReadStrArr("milestones", cat.milestones, 6)
+        || !ReadIntArr("thresholds", cat.thresholds, 6)
+        || !ReadStrArr("gun_names", cat.gunNames, kAwGunCount)) {
+        errOut = "Missing or malformed fx/milestone arrays in wm catalog";
+        return false;
+    }
+
+    out = std::move(cat);
+    return true;
+}
+
+bool LoadWmCatalogFromFile(const std::string& path, WmCatalog& out, std::string& errOut) {
+    bool ok = false;
+    std::string text = ReadWholeFile(path, ok);
+    if (!ok) { errOut = "Cannot open wm catalog file: " + path; return false; }
+    return LoadWmCatalogFromJson(text, out, errOut);
+}
+
+bool LoadXpCatalogFromJson(const std::string& jsonText, XpCatalog& out, std::string& errOut) {
+    JsonValue root;
+    JsonParser parser(jsonText);
+    if (!parser.Parse(root, errOut)) return false;
+    if (!root.IsObject()) { errOut = "Xp catalog root must be JSON object"; return false; }
+
+    const auto* vVer = root.Get("xp_ver");
+    const auto* vSkills = root.Get("skills");
+    const auto* vAuras = root.Get("auras");
+    if (!vVer || !vVer->IsInt() || !vSkills || !vSkills->IsArray() || vSkills->AsArray().size() != kXpSkillCount
+        || !vAuras || !vAuras->IsArray() || vAuras->AsArray().size() != 7) {
+        errOut = "Missing or malformed xp_ver / skills / auras";
+        return false;
+    }
+
+    XpCatalog cat;
+    cat.xpVer = static_cast<int>(vVer->AsInt());
+    if (const auto* vp = root.Get("prestige_step"); vp && vp->IsInt()) cat.prestigeStep = static_cast<int>(vp->AsInt());
+    if (const auto* vm = root.Get("max_stat_tier"); vm && vm->IsInt()) cat.maxStatTier = static_cast<int>(vm->AsInt());
+    for (const auto& s : vSkills->AsArray()) {
+        const auto* vi = s.Get("idx");
+        const auto* vs = s.Get("short");
+        const auto* vb = s.Get("brief");
+        const auto* vn = s.Get("name");
+        if (!vi || !vi->IsInt() || !vs || !vs->IsString() || !vb || !vb->IsString() || !vn || !vn->IsString()) {
+            errOut = "Malformed skill entry in xp catalog";
+            return false;
+        }
+        cat.skills.push_back(XpSkill{ static_cast<int>(vi->AsInt()), vs->AsString(), vb->AsString(), vn->AsString() });
+    }
+    for (const auto& a : vAuras->AsArray()) {
+        if (!a.IsString()) { errOut = "Malformed aura name in xp catalog"; return false; }
+        cat.auras.push_back(a.AsString());
+    }
+    out = std::move(cat);
+    return true;
+}
+
+bool LoadXpCatalogFromFile(const std::string& path, XpCatalog& out, std::string& errOut) {
+    bool ok = false;
+    std::string text = ReadWholeFile(path, ok);
+    if (!ok) { errOut = "Cannot open xp catalog file: " + path; return false; }
+    return LoadXpCatalogFromJson(text, out, errOut);
+}
+
+bool LoadMapCatalogFromJson(const std::string& jsonText, MapCatalog& out, std::string& errOut) {
+    JsonValue root;
+    JsonParser parser(jsonText);
+    if (!parser.Parse(root, errOut)) return false;
+    if (!root.IsObject()) { errOut = "Map catalog root must be JSON object"; return false; }
+
+    const auto* vVer  = root.Get("maps_ver");
+    const auto* vMaps = root.Get("maps");
+    if (!vVer || !vVer->IsInt() || !vMaps || !vMaps->IsArray()) {
+        errOut = "Missing required fields: maps_ver / maps";
+        return false;
+    }
+
+    MapCatalog cat;
+    cat.mapsVer = static_cast<int>(vVer->AsInt());
+    if (const auto* vCats = root.Get("categories"); vCats && vCats->IsArray()) {
+        for (const auto& c : vCats->AsArray()) {
+            const auto* cid = c.Get("id");
+            const auto* cn  = c.Get("name");
+            if (cid && cid->IsInt() && cn && cn->IsString()) {
+                cat.categories.push_back(ShopCategory{ static_cast<int>(cid->AsInt()), cn->AsString() });
+            }
+        }
+    }
+    for (const auto& m : vMaps->AsArray()) {
+        const auto* mn = m.Get("name");
+        const auto* mc = m.Get("cat");
+        if (!mn || !mn->IsString() || !mc || !mc->IsInt()) continue;
+        cat.maps.push_back(MapEntry{ mn->AsString(), static_cast<int>(mc->AsInt()) });
+    }
+    if (cat.maps.empty()) {
+        errOut = "Map catalog is empty";
+        return false;
+    }
+    out = std::move(cat);
+    return true;
+}
+
+bool LoadMapCatalogFromFile(const std::string& path, MapCatalog& out, std::string& errOut) {
+    bool ok = false;
+    std::string text = ReadWholeFile(path, ok);
+    if (!ok) { errOut = "Cannot open map catalog file: " + path; return false; }
+    return LoadMapCatalogFromJson(text, out, errOut);
+}
+
+bool LoadFarmCatalogFromJson(const std::string& jsonText, FarmCatalog& out, std::string& errOut) {
+    JsonValue root;
+    JsonParser parser(jsonText);
+    if (!parser.Parse(root, errOut)) return false;
+    if (!root.IsObject()) { errOut = "Farm catalog root must be JSON object"; return false; }
+
+    auto ReadStrArr = [&](const char* key, std::vector<std::string>& dst, size_t expected) -> bool {
+        const auto* v = root.Get(key);
+        if (!v || !v->IsArray() || v->AsArray().size() != expected) return false;
+        dst.clear();
+        for (const auto& el : v->AsArray()) {
+            if (!el.IsString()) return false;
+            dst.push_back(el.AsString());
+        }
+        return true;
+    };
+
+    const auto* vVer = root.Get("farm_ver");
+    const auto* vEv  = root.Get("events");
+    if (!vVer || !vVer->IsInt() || !vEv || !vEv->IsArray()) {
+        errOut = "Missing farm_ver / events";
+        return false;
+    }
+
+    FarmCatalog cat;
+    cat.farmVer = static_cast<int>(vVer->AsInt());
+    if (!ReadStrArr("features", cat.features, 15)
+        || !ReadStrArr("tuning", cat.tuning, 7)
+        || !ReadStrArr("traits", cat.traits, 50)) {
+        errOut = "Malformed features/tuning/traits in farm catalog";
+        return false;
+    }
+    for (const auto& e : vEv->AsArray()) {
+        const auto* vid = e.Get("id");
+        const auto* vn  = e.Get("name");
+        const auto* vd  = e.Get("desc");
+        if (vid && vid->IsInt() && vn && vn->IsString() && vd && vd->IsString()) {
+            cat.events.push_back(FarmEventDef{ static_cast<int>(vid->AsInt()), vn->AsString(), vd->AsString() });
+        }
+    }
+    out = std::move(cat);
+    return true;
+}
+
+bool LoadFarmCatalogFromFile(const std::string& path, FarmCatalog& out, std::string& errOut) {
+    bool ok = false;
+    std::string text = ReadWholeFile(path, ok);
+    if (!ok) { errOut = "Cannot open farm catalog file: " + path; return false; }
+    return LoadFarmCatalogFromJson(text, out, errOut);
+}
+
 } // namespace in4

@@ -110,6 +110,45 @@ void SetAwToast(AppState& state, int code, double nowSec) {
     state.toast.expireAt = nowSec + 3.5;
 }
 
+void SetWmToast(AppState& state, int code, double nowSec) {
+    state.toast.active = true;
+    state.toast.isError = (code == kWmAckBadArgs);
+    state.toast.isWarn = (code == kWmAckRateLim);
+    state.toast.text = WmAckCodeToText(code);
+    state.toast.expireAt = nowSec + 3.5;
+}
+
+void SetXpToast(AppState& state, int code, double nowSec) {
+    state.toast.active = true;
+    state.toast.isError = (code == kXpAckNoCoins || code == kXpAckBadArgs);
+    state.toast.isWarn  = (code == kXpAckNeedLv || code == kXpAckMaxTier || code == kXpAckNeedP1 || code == kXpAckRateLim);
+    state.toast.text = XpAckCodeToText(code);
+    state.toast.expireAt = nowSec + 3.5;
+}
+
+void SetFarmToast(AppState& state, int code, double nowSec) {
+    state.toast.active = true;
+    state.toast.isError = (code == kFmAckBad);
+    state.toast.isWarn  = (code == kFmAckFunReq || code == kFmAckRL);
+    state.toast.text = FarmAckCodeToText(code);
+    state.toast.expireAt = nowSec + 3.5;
+}
+
+bool ParseCommaInts(std::string_view s, int* out, int expected, int minVal, int maxVal) noexcept {
+    int count = 0;
+    size_t start = 0;
+    while (start <= s.size()) {
+        size_t pos = s.find(',', start);
+        std::string_view tok = (pos == std::string_view::npos) ? s.substr(start) : s.substr(start, pos - start);
+        if (count >= expected) return false;
+        if (!ParseIntStrict(tok, out[count], minVal, maxVal)) return false;
+        ++count;
+        if (pos == std::string_view::npos) break;
+        start = pos + 1;
+    }
+    return count == expected;
+}
+
 } // namespace
 
 std::string TruncateUtf8(std::string_view input, size_t maxBytes) {
@@ -131,6 +170,8 @@ ParseResult HandleWireMessage(std::string_view raw,
                               const ShopCatalog& catalog,
                               const UltCatalog& ultCatalog,
                               const AwCatalog& awCatalog,
+                              const WmCatalog& wmCatalog,
+                              const XpCatalog& xpCatalog,
                               AppState& state,
                               double nowSec) {
     if (!IsIn4WireMessage(raw)) {
@@ -165,6 +206,8 @@ ParseResult HandleWireMessage(std::string_view raw,
         state.hasBuyCap = HasCap(f[3], "buy");
         state.hasUltCap = HasCap(f[3], "ult");
         state.hasAwCap  = HasCap(f[3], "aw");
+        state.hasWmCap  = HasCap(f[3], "wm");
+        state.hasXpCap  = HasCap(f[3], "xp");
         state.shopVerMismatch = (catalog.catalogVer > 0 && shopVer != catalog.catalogVer);
 
         if (f.size() >= 5) {
@@ -187,42 +230,47 @@ ParseResult HandleWireMessage(std::string_view raw,
                 state.awVerMismatch = (awCatalog.awVer > 0 && awVer != awCatalog.awVer);
             }
         }
+        if (f.size() >= 8) {
+            int wmVer = 0;
+            if (ParseIntStrict(f[7], wmVer, 1, 9999)) {
+                state.serverWmVer = wmVer;
+                state.wmVerMismatch = (wmCatalog.wmVer > 0 && wmVer != wmCatalog.wmVer);
+            }
+        }
+        if (f.size() >= 9) {
+            int xpVer = 0;
+            if (ParseIntStrict(f[8], xpVer, 1, 9999)) {
+                state.serverXpVer = xpVer;
+                state.xpVerMismatch = (xpCatalog.xpVer > 0 && xpVer != xpCatalog.xpVer);
+            }
+        }
         return ParseResult::Consumed;
     }
 
     if (type == "OPEN") {
         if (f.size() < 2) return ParseResult::ConsumedBad;
-        if (f[1] == "buy") {
+        if (f[1] == "buy") { state.openRequested = true; state.openTarget = PanelId::Buy; return ParseResult::Consumed; }
+        if (f[1] == "ult") { state.openRequested = true; state.openTarget = PanelId::Ult; return ParseResult::Consumed; }
+        if (f[1] == "aw")  { state.openRequested = true; state.openTarget = PanelId::Aw;  return ParseResult::Consumed; }
+        if (f[1] == "xp")  { state.openRequested = true; state.openTarget = PanelId::Xp;  return ParseResult::Consumed; }
+        if (f[1] == "wm" || f[1] == "fx" || f[1] == "record") {
             state.openRequested = true;
-            state.openTarget = PanelId::Buy;
+            state.openTarget = PanelId::Wm;
+            state.openWmTab = (f[1] == "fx") ? 1 : (f[1] == "record" ? 2 : 0);
             return ParseResult::Consumed;
         }
-        if (f[1] == "ult") {
-            state.openRequested = true;
-            state.openTarget = PanelId::Ult;
-            return ParseResult::Consumed;
-        }
-        if (f[1] == "aw") {
-            state.openRequested = true;
-            state.openTarget = PanelId::Aw;
-            return ParseResult::Consumed;
-        }
-        if (f[1] == "home") {
-            state.openRequested = true;
-            state.openTarget = PanelId::Home;
-            return ParseResult::Consumed;
-        }
+        if (f[1] == "home") { state.openRequested = true; state.openTarget = PanelId::Home; return ParseResult::Consumed; }
         return ParseResult::ConsumedBad;
     }
 
     if (type == "CLOSE") {
         if (f.size() < 2) return ParseResult::ConsumedBad;
-        if (f[1] == "*" || f[1] == "buy" || f[1] == "ult" || f[1] == "aw") {
+        if (f[1] == "*" || f[1] == "buy" || f[1] == "ult" || f[1] == "aw" || f[1] == "wm" || f[1] == "xp") {
             state.closeRequested = true;
             if (f[1] == "*") {
-                state.pendingBuyLock = false;
-                state.pendingUltLock = false;
-                state.pendingAwLock = false;
+                state.pendingBuyLock = false; state.pendingUltLock = false;
+                state.pendingAwLock = false; state.pendingWmLock = false;
+                state.pendingXpLock = false;
             }
             return ParseResult::Consumed;
         }
@@ -339,8 +387,175 @@ ParseResult HandleWireMessage(std::string_view raw,
         return ParseResult::Consumed;
     }
 
+    if (type == "WMH") {
+        // WMH|<seq>|<curGrp>|<flags>|<fxMode>|<fxCol>|<fxMask>|<modeFX>
+        if (f.size() < 8) return ParseResult::ConsumedBad;
+        int seq = 0, grp = -1, flags = 0, fxMode = 0, fxCol = 0, fxMask = 0, modeFx = 0;
+        if (!ParseIntStrict(f[1], seq, 1, 999999999)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[2], grp, -1, kWmSkillCount - 1)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[3], flags, 0, 255)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[4], fxMode, 0, 3)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[5], fxCol, 0, 5)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[6], fxMask, 0, 524287)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[7], modeFx, 0, 7)) return ParseResult::ConsumedBad;
+        state.wm.valid = true;
+        state.wm.seq = seq;
+        state.wm.curGroup = grp;
+        state.wm.flags = static_cast<uint32_t>(flags);
+        state.wm.fxMode = fxMode;
+        state.wm.fxColor = fxCol;
+        state.wm.fxMask = static_cast<uint32_t>(fxMask);
+        state.wm.modeFx = static_cast<uint32_t>(modeFx);
+        return ParseResult::Consumed;
+    }
+
+    if (type == "WML" || type == "WMP") {
+        if (f.size() < 3) return ParseResult::ConsumedBad;
+        int seq = 0;
+        if (!ParseIntStrict(f[1], seq, 1, 999999999)) return ParseResult::ConsumedBad;
+        int vals[kWmSkillCount];
+        if (!ParseCommaInts(f[2], vals, kWmSkillCount, 0, type == "WML" ? 100 : 99)) return ParseResult::ConsumedBad;
+        for (int i = 0; i < kWmSkillCount; ++i) {
+            if (type == "WML") state.wm.lv[i] = vals[i];
+            else state.wm.prog[i] = vals[i];
+        }
+        state.wm.seq = seq;
+        return ParseResult::Consumed;
+    }
+
+    if (type == "WMR") {
+        // WMR|<seq>|<total>|<cred>|<chain>|<best>|<multi>|<single>|<dps>|<fast>
+        if (f.size() < 10) return ParseResult::ConsumedBad;
+        int vals[9];
+        for (int i = 0; i < 9; ++i) {
+            if (!ParseIntStrict(f[1 + i], vals[i], 0, 999999999)) return ParseResult::ConsumedBad;
+        }
+        state.wm.seq = vals[0];
+        state.wm.total = vals[1]; state.wm.credited = vals[2]; state.wm.chain = vals[3];
+        state.wm.best = vals[4]; state.wm.topMulti = vals[5]; state.wm.single = vals[6];
+        state.wm.dps = vals[7]; state.wm.fastest = vals[8];
+        return ParseResult::Consumed;
+    }
+
+    if (type == "WMK") {
+        if (f.size() < 4) return ParseResult::ConsumedBad;
+        int seq = 0, part = 0, vals[14];
+        if (!ParseIntStrict(f[1], seq, 1, 999999999)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[2], part, 0, 1)) return ParseResult::ConsumedBad;
+        if (!ParseCommaInts(f[3], vals, 14, 0, 9999999)) return ParseResult::ConsumedBad;
+        for (int i = 0; i < 14; ++i) state.wm.kills[part * 14 + i] = vals[i];
+        state.wm.seq = seq;
+        return ParseResult::Consumed;
+    }
+
+    if (type == "XP1") {
+        // XP1|<seq>|<pres>|<lv>|<xp>|<need>|<pool>|<coins>|<kills>
+        if (f.size() < 9) return ParseResult::ConsumedBad;
+        int v[8];
+        for (int i = 0; i < 8; ++i) {
+            if (!ParseIntStrict(f[1 + i], v[i], 0, 999999999)) return ParseResult::ConsumedBad;
+        }
+        state.xp.valid = true;
+        state.xp.seq = v[0];
+        state.xp.prestige = v[1];
+        state.xp.level = v[2];
+        state.xp.xp = v[3];
+        state.xp.need = v[4] > 0 ? v[4] : 1;
+        state.xp.pool = v[5];
+        state.xp.coins = v[6];
+        state.xp.totalKills = v[7];
+        return ParseResult::Consumed;
+    }
+
+    if (type == "XP2") {
+        // XP2|<seq>|<umsk>|<emsk>|<hp>|<ap>|<flags>|<aura>|<gear>
+        if (f.size() < 9) return ParseResult::ConsumedBad;
+        int v[8];
+        for (int i = 0; i < 8; ++i) {
+            if (!ParseIntStrict(f[1 + i], v[i], 0, 999999999)) return ParseResult::ConsumedBad;
+        }
+        state.xp.valid = true;
+        state.xp.seq = v[0];
+        state.xp.unlockedMask = static_cast<uint32_t>(v[1]);
+        state.xp.enabledMask = static_cast<uint32_t>(v[2]);
+        state.xp.hpTier = v[3] > 8 ? 8 : v[3];
+        state.xp.apTier = v[4] > 8 ? 8 : v[4];
+        state.xp.flags = static_cast<uint32_t>(v[5]);
+        state.xp.auraStyle = v[6] > 6 ? 0 : v[6];
+        state.xp.gearStyle = v[7] > 2 ? 1 : v[7];
+        return ParseResult::Consumed;
+    }
+
+    if (type == "FM1") {
+        // FM1|<seq>|<mode>|<ready>|<tuned>|<pct>|<optMask>|<tuneMask>|<disLo>|<disHi>
+        if (f.size() < 10) return ParseResult::ConsumedBad;
+        int v[9];
+        for (int i = 0; i < 9; ++i) {
+            if (!ParseIntStrict(f[1 + i], v[i], 0, 999999999)) return ParseResult::ConsumedBad;
+        }
+        state.farm.valid = true;
+        state.farm.seq = v[0];
+        state.farm.mode = v[1] > 3 ? 0 : v[1];
+        state.farm.ready = v[2] != 0;
+        state.farm.tuned = v[3] != 0;
+        state.farm.farmPct = v[4];
+        state.farm.optMask = static_cast<uint32_t>(v[5]);
+        state.farm.tuneMask = static_cast<uint32_t>(v[6]);
+        state.farm.disLo = static_cast<uint32_t>(v[7]);
+        state.farm.disHi = static_cast<uint32_t>(v[8]);
+        return ParseResult::Consumed;
+    }
+
+    if (type == "FM2") {
+        // FM2|<seq>|<live>|<cap>|<tracked>|<world>|<bosses>|<chaos>|<blood>|<paused>|<pSp>|<pPr>|<pUp>|<pkMs>|<entCur>|<entMax>
+        if (f.size() < 16) return ParseResult::ConsumedBad;
+        int v[15];
+        for (int i = 0; i < 15; ++i) {
+            if (!ParseIntStrict(f[1 + i], v[i], 0, 999999999)) return ParseResult::ConsumedBad;
+        }
+        state.farm.valid = true;
+        state.farm.seq = v[0];
+        state.farm.live = v[1]; state.farm.cap = v[2]; state.farm.tracked = v[3];
+        state.farm.world = v[4]; state.farm.bosses = v[5]; state.farm.chaos = v[6];
+        state.farm.blood = v[7] != 0; state.farm.paused = v[8] != 0;
+        state.farm.perSpawn = v[9]; state.farm.perProbe = v[10]; state.farm.perUpdate = v[11];
+        state.farm.peakMs = v[12]; state.farm.entCur = v[13]; state.farm.entMax = v[14];
+        return ParseResult::Consumed;
+    }
+
     if (type == "ACK") {
         if (f.size() < 5) return ParseResult::ConsumedBad;
+        if (f[1] == "farm") {
+            int seq = 0, code = 0, val = 0;
+            if (!ParseIntStrict(f[2], seq, 0, 255)) return ParseResult::ConsumedBad;
+            if (!ParseIntStrict(f[3], code, 0, 255)) return ParseResult::ConsumedBad;
+            if (!ParseIntStrict(f[4], val, 0, 255)) return ParseResult::ConsumedBad;
+            state.pendingFarmLock = false;
+            SetFarmToast(state, code, nowSec);
+            return ParseResult::Consumed;
+        }
+        if (f[1] == "xp") {
+            int seq = 0, code = 0, val = 0;
+            if (!ParseIntStrict(f[2], seq, 0, 255)) return ParseResult::ConsumedBad;
+            if (!ParseIntStrict(f[3], code, 0, 255)) return ParseResult::ConsumedBad;
+            if (!ParseIntStrict(f[4], val, 0, 255)) return ParseResult::ConsumedBad;
+            state.pendingXpLock = false;
+            state.lastXpAckSeq = seq;
+            state.lastXpAckCode = code;
+            SetXpToast(state, code, nowSec);
+            return ParseResult::Consumed;
+        }
+        if (f[1] == "wm") {
+            int seq = 0, code = 0, val = 0;
+            if (!ParseIntStrict(f[2], seq, 0, 255)) return ParseResult::ConsumedBad;
+            if (!ParseIntStrict(f[3], code, 0, 255)) return ParseResult::ConsumedBad;
+            if (!ParseIntStrict(f[4], val, 0, 255)) return ParseResult::ConsumedBad;
+            state.pendingWmLock = false;
+            state.lastWmAckSeq = seq;
+            state.lastWmAckCode = code;
+            SetWmToast(state, code, nowSec);
+            return ParseResult::Consumed;
+        }
         if (f[1] == "aw") {
             int seq = 0, code = 0, val = 0;
             if (!ParseIntStrict(f[2], seq, 0, 255)) return ParseResult::ConsumedBad;
@@ -391,10 +606,34 @@ ParseResult HandleWireMessage(std::string_view raw,
 ParseResult HandleWireMessage(std::string_view raw,
                               const ShopCatalog& catalog,
                               const UltCatalog& ultCatalog,
+                              const AwCatalog& awCatalog,
+                              const WmCatalog& wmCatalog,
+                              AppState& state,
+                              double nowSec) {
+    static const XpCatalog kEmptyXp;
+    return HandleWireMessage(raw, catalog, ultCatalog, awCatalog, wmCatalog, kEmptyXp, state, nowSec);
+}
+
+ParseResult HandleWireMessage(std::string_view raw,
+                              const ShopCatalog& catalog,
+                              const UltCatalog& ultCatalog,
+                              const AwCatalog& awCatalog,
+                              AppState& state,
+                              double nowSec) {
+    static const WmCatalog kEmptyWm;
+    static const XpCatalog kEmptyXp;
+    return HandleWireMessage(raw, catalog, ultCatalog, awCatalog, kEmptyWm, kEmptyXp, state, nowSec);
+}
+
+ParseResult HandleWireMessage(std::string_view raw,
+                              const ShopCatalog& catalog,
+                              const UltCatalog& ultCatalog,
                               AppState& state,
                               double nowSec) {
     static const AwCatalog kEmptyAw;
-    return HandleWireMessage(raw, catalog, ultCatalog, kEmptyAw, state, nowSec);
+    static const WmCatalog kEmptyWm;
+    static const XpCatalog kEmptyXp;
+    return HandleWireMessage(raw, catalog, ultCatalog, kEmptyAw, kEmptyWm, kEmptyXp, state, nowSec);
 }
 
 ParseResult HandleWireMessage(std::string_view raw,
@@ -403,7 +642,9 @@ ParseResult HandleWireMessage(std::string_view raw,
                               double nowSec) {
     static const UltCatalog kEmptyUlt;
     static const AwCatalog kEmptyAw;
-    return HandleWireMessage(raw, catalog, kEmptyUlt, kEmptyAw, state, nowSec);
+    static const WmCatalog kEmptyWm;
+    static const XpCatalog kEmptyXp;
+    return HandleWireMessage(raw, catalog, kEmptyUlt, kEmptyAw, kEmptyWm, kEmptyXp, state, nowSec);
 }
 
 std::string EncodeHelloCmd(bool enable, int clientVer) {
@@ -438,8 +679,38 @@ std::string EncodeAwCmd(int action, int arg) {
     return {};
 }
 
+std::string EncodeWmCmd(int action, int arg) {
+    bool valid = (action >= 1 && action <= 3) || action == 8
+              || (action == 4 && arg >= 0 && arg <= 3)
+              || (action == 5 && arg >= 0 && arg <= 5)
+              || (action == 6 && arg >= 0 && arg <= 18)
+              || (action == 7 && arg >= 0 && arg <= 2);
+    if (!valid) return {};
+    return ".in4_cmd wm " + std::to_string(action) + " " + std::to_string(arg);
+}
+
+std::string EncodeXpCmd(int action, int arg) {
+    bool valid = (action >= 1 && action <= 3) || (action >= 6 && action <= 8)
+              || ((action == 4 || action == 5) && arg >= 0 && arg < kXpSkillCount)
+              || (action == 9 && arg >= 0 && arg <= 2)
+              || (action == 10 && arg >= 0 && arg <= 6);
+    if (!valid) return {};
+    return ".in4_cmd xp " + std::to_string(action) + " " + std::to_string(arg);
+}
+
+std::string EncodeFarmCmd(int action, int arg) {
+    bool valid = (action == 1 && arg >= 0 && arg <= 3)
+              || (action == 2 && arg >= 0 && arg < 15)
+              || (action == 3 && arg >= 0 && arg < 7)
+              || (action == 4 && arg >= 80 && arg <= 120)
+              || (action == 5 || action == 6 || action == 8 || action == 9)
+              || (action == 7 && arg >= 1 && arg <= 50);
+    if (!valid) return {};
+    return ".in4_cmd farm " + std::to_string(action) + " " + std::to_string(arg);
+}
+
 std::string EncodeSyncCmd(std::string_view scope) {
-    if (scope != "buy" && scope != "ult" && scope != "aw" && scope != "all") return {};
+    if (scope != "buy" && scope != "ult" && scope != "aw" && scope != "wm" && scope != "xp" && scope != "farm" && scope != "all") return {};
     return ".in4_cmd sync " + std::string(scope);
 }
 
@@ -482,6 +753,59 @@ const char* AwAckCodeToText(int code) noexcept {
         case kAwAckBadArgs: return "无效的觉醒设置参数";
         case kAwAckRateLim: return "操作过快，请稍后再试";
         default:            return "未知觉醒返回状态";
+    }
+}
+
+const char* WmAckCodeToText(int code) noexcept {
+    switch (code) {
+        case kWmAckPanelOn:  return "已开启武器专精面板 HUD";
+        case kWmAckPanelOff: return "已关闭武器专精面板 HUD";
+        case kWmAckFeedOn:   return "已开启击杀与连杀提示";
+        case kWmAckFeedOff:  return "已关闭击杀与连杀提示";
+        case kWmAckFxOn:     return "已开启个人特效总开关";
+        case kWmAckFxOff:    return "已关闭个人特效总开关";
+        case kWmAckModeSet:  return "已切换特效档位";
+        case kWmAckSkinSet:  return "已切换五觉光环外观";
+        case kWmAckMaskFlip: return "已更新特效显示项";
+        case kWmAckReset:    return "已恢复默认特效设置";
+        case kWmAckBadArgs:  return "无效的专精/特效参数";
+        case kWmAckRateLim:  return "操作过快，请稍后再试";
+        default:             return "未知专精返回状态";
+    }
+}
+
+const char* XpAckCodeToText(int code) noexcept {
+    switch (code) {
+        case kXpAckPrestiged: return "转生成功！已获得 1 枚转生币与永久 +15% 经验";
+        case kXpAckNeedLv:    return "需达到 301 级方可转生";
+        case kXpAckHpUp:      return "血量上限已强化 +25";
+        case kXpAckApUp:      return "护甲上限已强化 +25";
+        case kXpAckSkUnlock:  return "已永久解锁该转生技能";
+        case kXpAckSkToggle:  return "已切换转生技能开关";
+        case kXpAckNoCoins:   return "转生币不足（每转生 1 次获赠 1 枚）";
+        case kXpAckMaxTier:   return "已达最大强化上限 (300)";
+        case kXpAckNeedP1:    return "需先完成至少 1 次转生 (P1+)";
+        case kXpAckCosSet:    return "已更新外观/显示设置";
+        case kXpAckBadArgs:   return "无效的经验/转生参数";
+        case kXpAckRateLim:   return "操作过快，请稍后再试";
+        default:              return "未知经验返回状态";
+    }
+}
+
+const char* FarmAckCodeToText(int code) noexcept {
+    switch (code) {
+        case kFmAckMode:   return "已切换怪潮模式";
+        case kFmAckOpt:    return "已切换玩法开关（新刷怪生效）";
+        case kFmAckTune:   return "已切换难度参数";
+        case kFmAckPct:    return "已调整全局难度系数";
+        case kFmAckTuned:  return "已切换新版动态难度 / 旧版伤害";
+        case kFmAckReset:  return "已恢复推荐难度设置";
+        case kFmAckTrait:  return "已切换词条开关";
+        case kFmAckClear:  return "已执行清场操作";
+        case kFmAckFunReq: return "请先在玩法开关中启用「娱乐词条」";
+        case kFmAckBad:    return "无权限或无效的管理参数";
+        case kFmAckRL:     return "操作过快，请稍后再试";
+        default:           return "未知管理返回状态";
     }
 }
 
