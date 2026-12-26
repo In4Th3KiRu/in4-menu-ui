@@ -1,0 +1,164 @@
+#include "ui_home.h"
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <string>
+
+namespace in4 {
+
+namespace {
+
+struct DirCard {
+    const char* kicker;
+    const char* title;
+    const char* desc;
+    const char* cmdHint;
+    bool        ready;
+    PanelId     target;
+    bool        adminOnly;
+};
+
+} // namespace
+
+void RenderHomePanel(const ShopCatalog& shopCat,
+                     const UltCatalog& ultCat,
+                     AppState& state,
+                     double nowSec,
+                     bool* requestClose,
+                     unsigned int blurTexId) {
+    float wx = 0.0f, wy = 0.0f, ww = 0.0f, wh = 0.0f;
+    if (!BeginShdGlassWindow("##in4_home_dir", blurTexId, wx, wy, ww, wh)) {
+        ImGui::End();
+        return;
+    }
+
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float padX = ImGui::GetStyle().WindowPadding.x;
+    const float innerLeft = wx + padX;
+    const float innerRight = wx + ww - padX;
+    const float innerW = innerRight - innerLeft;
+
+    const char* pillTxt = state.connected ? "桥接已连接 v2" : "等待握手 (.in4_hello 1)";
+    ImU32 pillBg  = state.connected ? GlassCol(46, 204, 113, 0.90f) : GlassCol(245, 130, 31, 0.20f);
+    ImU32 pillBdr = state.connected ? theme::kGreen : theme::kOrange;
+    ImU32 pillCol = state.connected ? theme::kTextDark : theme::kAmber;
+
+    std::string rightBadge;
+    if (state.buy.valid) {
+        std::string raw = std::to_string(state.buy.money < 0 ? 0 : state.buy.money);
+        std::string fmt = "$";
+        int n = static_cast<int>(raw.size());
+        for (int i = 0; i < n; ++i) {
+            if (i > 0 && (n - i) % 3 == 0) fmt.push_back(',');
+            fmt.push_back(raw[i]);
+        }
+        rightBadge = fmt;
+    } else {
+        rightBadge = "$---";
+    }
+
+    DrawShdPanelHeader(dl, innerLeft, innerRight, ImGui::GetCursorScreenPos().y,
+                       "SHD // IN4 TERMINAL DIRECTORY", "主目录",
+                       false,
+                       pillTxt, pillBg, pillBdr, pillCol,
+                       rightBadge.c_str(), theme::kAmber,
+                       requestClose);
+
+    // Directory intro line
+    ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextMuted);
+    ImGui::TextUnformatted("选择要进入的功能模块（所有子菜单左上角均可「<- 返回目录」，聊天指令也可直达）：");
+    ImGui::PopStyleColor();
+    ImGui::Dummy(ImVec2(innerW, ShdS(6.0f)));
+
+    static const DirCard kCards[] = {
+        { "BLACK MESA ARMORY",   "黑山商店",         "28 件武器/补给、核心套装、全图鉴满配、重买与幸运骰子", "!buy",        true,  PanelId::Buy,  false },
+        { "ULTIMATE LOADOUT",    "武器大招终端",     "28 把武器 × 3 种大招可视化选择、手持高亮与自动装备开关", "!ult",        true,  PanelId::Ult,  false },
+        { "AWAKENING SHOP",      "觉醒商店",         "五阶觉醒进度查看、觉醒点与武器外观皮肤切换",           "!aw",         false, PanelId::Home, false },
+        { "WEAPON MASTERY",      "武器专精 & 纪录",  "18 组基础专精进度、个人战斗特效与战绩纪录",           "!wm / !fx",   false, PanelId::Home, false },
+        { "PRESTIGE & SKILLS",   "经验值与转生",     "等级进度、转生强化血甲上限（300）与 11 大转生技能",    "!xp",         false, PanelId::Home, false },
+        { "UTILITY & EVENTS",    "常用工具与玩法",   "幸运骰子、音效、夜视、血条、传送与存读点快捷控制",     "!rtd / !goto",false, PanelId::Home, false },
+        { "ADMIN CONSOLE",       "管理员命令",       "经济调整、专精/觉醒/大招调试与难度管理（服务端二次鉴权）", "ADMIN",   false, PanelId::Home, true  },
+    };
+
+    (void)shopCat;
+    (void)ultCat;
+
+    int visibleCount = 0;
+    for (const auto& c : kCards) {
+        if (c.adminOnly && !state.IsAdmin()) continue;
+        ++visibleCount;
+    }
+
+    const float footerH = ShdS(40.0f);
+    const float bodyH = std::max(ShdS(200.0f), ImGui::GetContentRegionAvail().y - footerH);
+    ImGui::BeginChild("##home_grid", ImVec2(innerW, bodyH), false);
+
+    const float gridW = ImGui::GetContentRegionAvail().x;
+    const float gap = ShdS(12.0f);
+    const int cols = 2;
+    const int rows = std::max(1, (visibleCount + cols - 1) / cols);
+    const float cardW = (gridW - gap * (cols - 1)) / cols;
+    const float fitCardH = std::floor((bodyH - gap * (rows - 1) - ShdS(4.0f)) / static_cast<float>(rows));
+    const float cardH = std::clamp(fitCardH, ShdS(102.0f), ShdS(146.0f));
+    const float padTop = std::max(ShdS(10.0f), std::floor((cardH - ShdS(92.0f)) * 0.5f));
+    const float padLeft = ShdS(16.0f);
+    const float barW = std::max(3.0f, ShdS(4.0f));
+
+    ImDrawList* cdl = ImGui::GetWindowDrawList();
+    int placed = 0;
+
+    for (const auto& c : kCards) {
+        if (c.adminOnly && !state.IsAdmin()) continue;
+
+        if (placed % cols != 0) ImGui::SameLine(0.0f, gap);
+        ImGui::PushID(c.title);
+
+        ImVec2 cp = ImGui::GetCursorScreenPos();
+        ImVec2 cMax(cp.x + cardW, cp.y + cardH);
+
+        if (!c.ready) ImGui::BeginDisabled();
+        bool clicked = ImGui::InvisibleButton("##card", ImVec2(cardW, cardH));
+        bool hovered = c.ready && ImGui::IsItemHovered();
+        if (!c.ready) ImGui::EndDisabled();
+
+        ImU32 bg = hovered
+            ? GlassCol(245, 130, 31, 0.16f)
+            : (c.ready ? GlassCol(245, 130, 31, 0.06f) : GlassCol(16, 20, 26, 0.22f));
+        ImU32 bdr = hovered ? theme::kOrange : (c.ready ? IM_COL32(245, 130, 31, 175) : theme::kHairline);
+        ImU32 bar = c.ready ? (c.adminOnly ? theme::kRed : theme::kOrange) : theme::kHairline;
+
+        cdl->AddRectFilled(cp, cMax, bg);
+        cdl->AddRectFilled(cp, ImVec2(cp.x + barW, cMax.y), bar);
+        cdl->AddRect(cp, cMax, bdr, 0.0f, 0, hovered ? std::max(1.5f, ShdS(1.5f)) : 1.0f);
+
+        cdl->AddText(ImVec2(cp.x + padLeft, cp.y + padTop), c.ready ? bar : theme::kTextMuted, c.kicker);
+
+        // Status badge top-right
+        const char* statusTxt = c.ready ? "可用" : "后续接入";
+        float sw = CalcPillWidth(statusTxt);
+        DrawAlignedPill(cdl, cMax.x - sw - ShdS(14.0f), cp.y + padTop + ShdS(10.0f), statusTxt,
+                        c.ready ? GlassCol(46, 204, 113, 0.85f) : GlassCol(24, 30, 38, 0.65f),
+                        c.ready ? theme::kGreen : theme::kHairline,
+                        c.ready ? theme::kTextDark : theme::kTextMuted);
+
+        cdl->AddText(ImVec2(cp.x + padLeft, cp.y + padTop + ShdS(24.0f)), c.ready ? theme::kTextMain : theme::kTextMuted, c.title);
+        cdl->AddText(ImVec2(cp.x + padLeft, cp.y + padTop + ShdS(48.0f)), theme::kTextMuted, c.desc);
+        cdl->AddText(ImVec2(cp.x + padLeft, cp.y + padTop + ShdS(70.0f)), c.ready ? theme::kAmber : theme::kTextMuted, c.cmdHint);
+
+        if (clicked && c.ready) {
+            state.activePanel = c.target;
+        }
+
+        ImGui::PopID();
+        ++placed;
+    }
+
+    ImGui::EndChild();
+
+    const float footY = ImGui::GetCursorScreenPos().y + ShdS(6.0f);
+    DrawShdPanelFooter(dl, innerLeft, innerRight, footY, state, nowSec,
+                       "[O]/[ESC] 关闭  |  !in4 off 切回经典菜单  |  仿 ProjectSvenDivision SHD 风格");
+    ImGui::End();
+}
+
+} // namespace in4

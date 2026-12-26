@@ -1,0 +1,846 @@
+{
+  "ult_ver": 1,
+  "proto_ver": 1,
+  "guns": [
+    {
+      "idx": 0,
+      "tag": "crowbar",
+      "name": "撬棍",
+      "group": 0,
+      "group_name": "近战",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "黑山剑圣",
+          "time": 18,
+          "wait": 60,
+          "brief": "移速x2伤害x2攻速x3"
+        },
+        {
+          "slot": 1,
+          "name": "拔刀斩",
+          "time": 20,
+          "wait": 65,
+          "brief": "5次冲刺斩x8 减伤90%"
+        },
+        {
+          "slot": 2,
+          "name": "万剑归宗",
+          "time": 25,
+          "wait": 80,
+          "brief": "移速250% 群斩12目标回血甲"
+        }
+      ]
+    },
+    {
+      "idx": 1,
+      "tag": "pipewrench",
+      "name": "管钳",
+      "group": 0,
+      "group_name": "近战",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "雷神降临",
+          "time": 18,
+          "wait": 60,
+          "brief": "范围128重击x6连锁5"
+        },
+        {
+          "slot": 1,
+          "name": "大地震颤",
+          "time": 20,
+          "wait": 65,
+          "brief": "500范围砸地冲击x8"
+        },
+        {
+          "slot": 2,
+          "name": "一拳超人",
+          "time": 20,
+          "wait": 90,
+          "brief": "减伤90% 重击x30+30%折命"
+        }
+      ]
+    },
+    {
+      "idx": 2,
+      "tag": "glock",
+      "name": "格洛克手枪",
+      "group": 1,
+      "group_name": "手枪",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "子弹时间",
+          "time": 12,
+          "wait": 50,
+          "brief": "自强:速x2射x4锁头减伤75%"
+        },
+        {
+          "slot": 1,
+          "name": "双枪完全体",
+          "time": 15,
+          "wait": 45,
+          "brief": "伤x3吸血100% 追5目标延秒"
+        },
+        {
+          "slot": 2,
+          "name": "永动机",
+          "time": 10,
+          "wait": 60,
+          "brief": "射x4打8目标 杀叠20%伤"
+        }
+      ]
+    },
+    {
+      "idx": 3,
+      "tag": "eagle",
+      "name": "沙漠之鹰",
+      "group": 1,
+      "group_name": "手枪",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "黑洞手炮",
+          "time": 15,
+          "wait": 50,
+          "brief": "伤x5 400范围聚怪2秒"
+        },
+        {
+          "slot": 1,
+          "name": "轨道轰炸已授权",
+          "time": 12,
+          "wait": 60,
+          "brief": "轰击450范围 3000+10%折命"
+        },
+        {
+          "slot": 2,
+          "name": "一枪一个小太阳",
+          "time": 20,
+          "wait": 65,
+          "brief": "伤x6爆x3射x2.5 每3发+1500"
+        }
+      ]
+    },
+    {
+      "idx": 4,
+      "tag": "357",
+      "name": "左轮手枪 (.357)",
+      "group": 1,
+      "group_name": "手枪",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "最后的六发",
+          "time": 30,
+          "wait": 45,
+          "brief": "6发特弹:连锁/爆/聚/处决"
+        },
+        {
+          "slot": 1,
+          "name": "弹射猎杀",
+          "time": 15,
+          "wait": 55,
+          "brief": "射速x4 最多弹射20目标"
+        },
+        {
+          "slot": 2,
+          "name": "死神之眼",
+          "time": 15,
+          "wait": 60,
+          "brief": "每0.2秒锁1600内3目标"
+        }
+      ]
+    },
+    {
+      "idx": 5,
+      "tag": "mp5",
+      "name": "MP5 冲锋枪",
+      "group": 2,
+      "group_name": "冲锋枪",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "超级瞄准已部署",
+          "time": 12,
+          "wait": 50,
+          "brief": "锁头主射x2 无扩散后坐"
+        },
+        {
+          "slot": 1,
+          "name": "智能追踪弹",
+          "time": 18,
+          "wait": 55,
+          "brief": "追加x1.5 周期追击3目标"
+        },
+        {
+          "slot": 2,
+          "name": "清除协议",
+          "time": 20,
+          "wait": 70,
+          "brief": "周期打10目标 每10杀爆"
+        }
+      ]
+    },
+    {
+      "idx": 6,
+      "tag": "uzi",
+      "name": "UZI 冲锋枪",
+      "group": 2,
+      "group_name": "冲锋枪",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "超级瞄准已部署",
+          "time": 12,
+          "wait": 50,
+          "brief": "锁头主射x2 无扩散后坐"
+        },
+        {
+          "slot": 1,
+          "name": "极速猎杀",
+          "time": 18,
+          "wait": 55,
+          "brief": "移速300% 移动射击x5"
+        },
+        {
+          "slot": 2,
+          "name": "闪电侠",
+          "time": 25,
+          "wait": 75,
+          "brief": "移速300% 减伤75%追6目标"
+        }
+      ]
+    },
+    {
+      "idx": 7,
+      "tag": "uziakimbo",
+      "name": "双持 UZI",
+      "group": 2,
+      "group_name": "冲锋枪",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "超级瞄准已部署",
+          "time": 12,
+          "wait": 50,
+          "brief": "锁头主射x2 无扩散后坐"
+        },
+        {
+          "slot": 1,
+          "name": "左右开弓",
+          "time": 18,
+          "wait": 55,
+          "brief": "命中追加3次攻击"
+        },
+        {
+          "slot": 2,
+          "name": "死亡华尔兹",
+          "time": 25,
+          "wait": 80,
+          "brief": "移速250% 扫射12目标"
+        }
+      ]
+    },
+    {
+      "idx": 8,
+      "tag": "m16",
+      "name": "M16 突击步枪",
+      "group": 3,
+      "group_name": "M16",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "超级瞄准已部署",
+          "time": 12,
+          "wait": 50,
+          "brief": "锁头主射x2 无扩散后坐"
+        },
+        {
+          "slot": 1,
+          "name": "榴弹齐射",
+          "time": 15,
+          "wait": 60,
+          "brief": "每0.15s免费榴弹 5发追加"
+        },
+        {
+          "slot": 2,
+          "name": "战争机器",
+          "time": 25,
+          "wait": 85,
+          "brief": "减伤50%x2.5 5发榴弹轰击"
+        }
+      ]
+    },
+    {
+      "idx": 9,
+      "tag": "shotgun",
+      "name": "SPAS-12 霰弹枪",
+      "group": 4,
+      "group_name": "霰弹枪",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "化身张维克",
+          "time": 15,
+          "wait": 8,
+          "brief": "速1.5射2伤3爆弹无限弹"
+        },
+        {
+          "slot": 1,
+          "name": "龙息弹",
+          "time": 20,
+          "wait": 45,
+          "brief": "射速x3 灼烧5次 杀引爆"
+        },
+        {
+          "slot": 2,
+          "name": "众生平等",
+          "time": 20,
+          "wait": 70,
+          "brief": "24丸双倍模拟 穿5回血甲"
+        }
+      ]
+    },
+    {
+      "idx": 10,
+      "tag": "m249",
+      "name": "M249 轻机枪",
+      "group": 5,
+      "group_name": "机枪",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "钢铁堡垒",
+          "time": 15,
+          "wait": 25,
+          "brief": "伤x2 减伤50% 杀回15甲"
+        },
+        {
+          "slot": 1,
+          "name": "火力全开",
+          "time": 20,
+          "wait": 50,
+          "brief": "补弹链强化穿透"
+        },
+        {
+          "slot": 2,
+          "name": "金属风暴",
+          "time": 25,
+          "wait": 75,
+          "brief": "扫射附加自动打5目标"
+        }
+      ]
+    },
+    {
+      "idx": 11,
+      "tag": "minigun",
+      "name": "加特林机枪",
+      "group": 5,
+      "group_name": "机枪",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "重装机兵",
+          "time": 20,
+          "wait": 70,
+          "brief": "移速x2伤x4减伤80%无限弹"
+        },
+        {
+          "slot": 1,
+          "name": "战争要塞",
+          "time": 25,
+          "wait": 75,
+          "brief": "1000内队友减伤50%"
+        },
+        {
+          "slot": 2,
+          "name": "毁灭机甲",
+          "time": 30,
+          "wait": 90,
+          "brief": "额外x6 周期打10目标"
+        }
+      ]
+    },
+    {
+      "idx": 12,
+      "tag": "sniperrifle",
+      "name": "M40A1 狙击枪",
+      "group": 6,
+      "group_name": "狙击枪",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "致命一击",
+          "time": 10,
+          "wait": 15,
+          "brief": "伤x4 击杀补满弹匣"
+        },
+        {
+          "slot": 1,
+          "name": "鹰眼",
+          "time": 18,
+          "wait": 55,
+          "brief": "自动瞄准 间隔0.1秒"
+        },
+        {
+          "slot": 2,
+          "name": "反物质狙击",
+          "time": 20,
+          "wait": 75,
+          "brief": "宽贯穿射线 附加5倍攻"
+        }
+      ]
+    },
+    {
+      "idx": 13,
+      "tag": "crossbow",
+      "name": "十字弩",
+      "group": 7,
+      "group_name": "弩",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "连发弩箭",
+          "time": 10,
+          "wait": 8,
+          "brief": "间隔0.15s 无限弹爆x2"
+        },
+        {
+          "slot": 1,
+          "name": "爆裂箭雨",
+          "time": 18,
+          "wait": 50,
+          "brief": "箭雨周期打5目标"
+        },
+        {
+          "slot": 2,
+          "name": "万箭齐发",
+          "time": 25,
+          "wait": 80,
+          "brief": "箭雨覆盖最多9目标"
+        }
+      ]
+    },
+    {
+      "idx": 14,
+      "tag": "rpg",
+      "name": "RPG 火箭筒",
+      "group": 8,
+      "group_name": "火箭/传送",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "火箭风暴",
+          "time": 10,
+          "wait": 30,
+          "brief": "无限弹 3发连射火箭"
+        },
+        {
+          "slot": 1,
+          "name": "蜂巢导弹",
+          "time": 15,
+          "wait": 60,
+          "brief": "追加5路模拟导弹"
+        },
+        {
+          "slot": 2,
+          "name": "末日审判",
+          "time": 20,
+          "wait": 90,
+          "brief": "伤x11 10次辐射 10杀爆"
+        }
+      ]
+    },
+    {
+      "idx": 15,
+      "tag": "displacer",
+      "name": "传送粒子炮",
+      "group": 8,
+      "group_name": "火箭/传送",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "传送枪风暴",
+          "time": 10,
+          "wait": 30,
+          "brief": "连发3枚原生能量球"
+        },
+        {
+          "slot": 1,
+          "name": "黑洞发生器",
+          "time": 18,
+          "wait": 60,
+          "brief": "600范围聚怪5秒"
+        },
+        {
+          "slot": 2,
+          "name": "虚空坍缩",
+          "time": 25,
+          "wait": 90,
+          "brief": "1000范围聚怪+4%折命"
+        }
+      ]
+    },
+    {
+      "idx": 16,
+      "tag": "gauss",
+      "name": "高斯粒子炮",
+      "group": 9,
+      "group_name": "能量武器",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "超电磁炮",
+          "time": 12,
+          "wait": 50,
+          "brief": "伤x5 强化宽光束"
+        },
+        {
+          "slot": 1,
+          "name": "电磁轨道炮",
+          "time": 18,
+          "wait": 60,
+          "brief": "强化贯穿+300范围冲击"
+        },
+        {
+          "slot": 2,
+          "name": "天基离子炮",
+          "time": 25,
+          "wait": 90,
+          "brief": "伤x11 追加480范围打击"
+        }
+      ]
+    },
+    {
+      "idx": 17,
+      "tag": "egon",
+      "name": "胶子光束炮",
+      "group": 9,
+      "group_name": "能量武器",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "物质分解",
+          "time": 15,
+          "wait": 60,
+          "brief": "分解5目标+2.5%折命"
+        },
+        {
+          "slot": 1,
+          "name": "等离子网络",
+          "time": 20,
+          "wait": 65,
+          "brief": "连接12目标 死亡引爆"
+        },
+        {
+          "slot": 2,
+          "name": "物质湮灭",
+          "time": 25,
+          "wait": 90,
+          "brief": "打20目标+10%折命递增"
+        }
+      ]
+    },
+    {
+      "idx": 18,
+      "tag": "shockrifle",
+      "name": "电击步枪",
+      "group": 9,
+      "group_name": "能量武器",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "十万伏特",
+          "time": 12,
+          "wait": 45,
+          "brief": "射速x4 每秒落雷"
+        },
+        {
+          "slot": 1,
+          "name": "雷云风暴",
+          "time": 20,
+          "wait": 65,
+          "brief": "雷云周期打5目标"
+        },
+        {
+          "slot": 2,
+          "name": "雷神领域",
+          "time": 25,
+          "wait": 90,
+          "brief": "移速200% 打25目标落雷"
+        }
+      ]
+    },
+    {
+      "idx": 19,
+      "tag": "hornetgun",
+      "name": "蜂巢枪",
+      "group": 9,
+      "group_name": "能量武器",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "蜂群天灾",
+          "time": 15,
+          "wait": 55,
+          "brief": "蜂群自动追击敌人"
+        },
+        {
+          "slot": 1,
+          "name": "蜂后降临",
+          "time": 25,
+          "wait": 65,
+          "brief": "打3目标 每秒回血甲"
+        },
+        {
+          "slot": 2,
+          "name": "虫群之心",
+          "time": 30,
+          "wait": 90,
+          "brief": "15目标传播蜂群攻击"
+        }
+      ]
+    },
+    {
+      "idx": 20,
+      "tag": "snark",
+      "name": "蛇鲨虫群",
+      "group": 10,
+      "group_name": "虫群",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "宝可梦大师",
+          "time": 10,
+          "wait": 30,
+          "brief": "强化投出的精英虫"
+        },
+        {
+          "slot": 1,
+          "name": "大师球",
+          "time": 20,
+          "wait": 65,
+          "brief": "召5只传说/神话虫30s"
+        },
+        {
+          "slot": 2,
+          "name": "神兽降临",
+          "time": 45,
+          "wait": 100,
+          "brief": "召1只8词条百血神兽45s"
+        }
+      ]
+    },
+    {
+      "idx": 21,
+      "tag": "grapple",
+      "name": "藤壶钩爪",
+      "group": 11,
+      "group_name": "抓钩",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "深渊巨口",
+          "time": 12,
+          "wait": 45,
+          "brief": "吸引500范围内敌人"
+        },
+        {
+          "slot": 1,
+          "name": "暴食",
+          "time": 25,
+          "wait": 60,
+          "brief": "吞噬小怪回血叠伤20%"
+        },
+        {
+          "slot": 2,
+          "name": "克苏鲁降临",
+          "time": 25,
+          "wait": 80,
+          "brief": "触手打800内8目标"
+        }
+      ]
+    },
+    {
+      "idx": 22,
+      "tag": "sporelauncher",
+      "name": "孢子发射器",
+      "group": 12,
+      "group_name": "孢子",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "T病毒泄漏",
+          "time": 15,
+          "wait": 50,
+          "brief": "范围x2 射速x4"
+        },
+        {
+          "slot": 1,
+          "name": "瘟疫传播",
+          "time": 20,
+          "wait": 65,
+          "brief": "染毒死亡传播毒素"
+        },
+        {
+          "slot": 2,
+          "name": "生化危机",
+          "time": 30,
+          "wait": 90,
+          "brief": "1000范围+4%折命毒伤"
+        }
+      ]
+    },
+    {
+      "idx": 23,
+      "tag": "handgrenade",
+      "name": "手雷",
+      "group": 13,
+      "group_name": "手雷",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "地毯式轰炸",
+          "time": 8,
+          "wait": 60,
+          "brief": "瞄准区投40次轰炸"
+        },
+        {
+          "slot": 1,
+          "name": "集束炸弹",
+          "time": 18,
+          "wait": 65,
+          "brief": "爆炸追加3路集束"
+        },
+        {
+          "slot": 2,
+          "name": "火力洗地",
+          "time": 25,
+          "wait": 90,
+          "brief": "周期轰击最多4目标"
+        }
+      ]
+    },
+    {
+      "idx": 24,
+      "tag": "satchel",
+      "name": "遥控炸药",
+      "group": 14,
+      "group_name": "炸药",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "炸弹已安放",
+          "time": 15,
+          "wait": 50,
+          "brief": "标记15目标 3秒/右键爆"
+        },
+        {
+          "slot": 1,
+          "name": "人体炸弹",
+          "time": 20,
+          "wait": 65,
+          "brief": "靠近触发感应爆炸"
+        },
+        {
+          "slot": 2,
+          "name": "连锁反应",
+          "time": 25,
+          "wait": 85,
+          "brief": "连锁5目标 杀叠50%直伤"
+        }
+      ]
+    },
+    {
+      "idx": 25,
+      "tag": "tripmine",
+      "name": "激光绊雷",
+      "group": 15,
+      "group_name": "绊雷",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "红色警戒",
+          "time": 20,
+          "wait": 60,
+          "brief": "部署旋转扫射激光"
+        },
+        {
+          "slot": 1,
+          "name": "自动防御炮台",
+          "time": 30,
+          "wait": 75,
+          "brief": "部署定点炮台打2目标"
+        },
+        {
+          "slot": 2,
+          "name": "激光切割室",
+          "time": 35,
+          "wait": 100,
+          "brief": "800范围减速70%激光"
+        }
+      ]
+    },
+    {
+      "idx": 26,
+      "tag": "medkit",
+      "name": "医疗包",
+      "group": 16,
+      "group_name": "医疗",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "英雄不朽",
+          "time": 10,
+          "wait": 90,
+          "brief": "救1000内队友+5s保护"
+        },
+        {
+          "slot": 1,
+          "name": "纳米激素",
+          "time": 25,
+          "wait": 90,
+          "brief": "队友血甲+25 伤x2.5减伤60%"
+        },
+        {
+          "slot": 2,
+          "name": "天使降临",
+          "time": 30,
+          "wait": 120,
+          "brief": "群复血甲+50 伤x3减伤80%"
+        }
+      ]
+    },
+    {
+      "idx": 27,
+      "tag": "flamethrower",
+      "name": "火焰喷射器",
+      "group": 17,
+      "group_name": "火焰",
+      "ults": [
+        {
+          "slot": 0,
+          "name": "炼狱降临",
+          "time": 12,
+          "wait": 50,
+          "brief": "伤x4 射速x2"
+        },
+        {
+          "slot": 1,
+          "name": "不灭之火",
+          "time": 20,
+          "wait": 65,
+          "brief": "追加6次持续灼烧"
+        },
+        {
+          "slot": 2,
+          "name": "太阳神",
+          "time": 30,
+          "wait": 90,
+          "brief": "750范围持续火焰伤害"
+        }
+      ]
+    }
+  ]
+}

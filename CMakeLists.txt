@@ -7,10 +7,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 option(IN4_BUILD_TESTS "Build pure protocol/catalog unit tests" ON)
 option(IN4_BUILD_PLUGIN "Build MetaHookSv client DLL (Win32 x86)" ON)
 
-# Pure, dependency-free core library (protocol parser, UTF-8 helpers, state, catalog JSON loader)
 add_library(in4_core STATIC
     src/in4_net.cpp
     src/catalog_loader.cpp
+    src/in4_config.cpp
 )
 target_include_directories(in4_core PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
 if(MSVC)
@@ -25,6 +25,7 @@ if(IN4_BUILD_TESTS)
     target_link_libraries(in4_protocol_tests PRIVATE in4_core)
     target_compile_definitions(in4_protocol_tests PRIVATE
         IN4_CATALOG_PATH="${CMAKE_CURRENT_SOURCE_DIR}/catalog/shop_v1.json"
+        IN4_ULT_CATALOG_PATH="${CMAKE_CURRENT_SOURCE_DIR}/catalog/ult_v1.json"
     )
     add_test(NAME in4_protocol_tests COMMAND in4_protocol_tests)
 endif()
@@ -43,7 +44,6 @@ if(IN4_BUILD_PLUGIN)
         message(FATAL_ERROR "MetaHook core SDK not found at ${MH_DIR}.")
     endif()
 
-    # Compile Dear ImGui statically inside In4Ui.dll so ImGuiContext* never collides with other plugins.
     add_library(in4_imgui STATIC
         ${IMGUI_DIR}/imgui.cpp
         ${IMGUI_DIR}/imgui_draw.cpp
@@ -58,7 +58,10 @@ if(IN4_BUILD_PLUGIN)
         src/plugin_main.cpp
         src/in4_input.cpp
         src/shd_blur.cpp
+        src/shd_theme.cpp
+        src/ui_home.cpp
         src/ui_buy.cpp
+        src/ui_ult.cpp
         ${MH_DIR}/include/HLSDK/common/interface.cpp
     )
     target_link_libraries(in4_ui PRIVATE in4_core in4_imgui opengl32 user32 gdi32)
@@ -73,6 +76,7 @@ if(IN4_BUILD_PLUGIN)
         ${MH_DIR}/include/HLSDK/pm_shared
     )
     target_compile_definitions(in4_ui PRIVATE
+        WIN32
         WIN32_LEAN_AND_MEAN
         NOMINMAX
         _CRT_SECURE_NO_WARNINGS

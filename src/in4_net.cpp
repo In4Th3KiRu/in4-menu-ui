@@ -46,7 +46,7 @@ bool HasCap(std::string_view caps, std::string_view wanted) noexcept {
     return false;
 }
 
-void SetToast(AppState& state, int code, int itemIdx, const ShopCatalog& catalog, double nowSec) {
+void SetBuyToast(AppState& state, int code, int itemIdx, const ShopCatalog& catalog, double nowSec) {
     std::string text;
     bool isError = false;
     bool isWarn = false;
@@ -62,6 +62,35 @@ void SetToast(AppState& state, int code, int itemIdx, const ShopCatalog& catalog
     } else {
         isError = true;
         text = AckCodeToText(code);
+    }
+
+    state.toast.active = true;
+    state.toast.isError = isError;
+    state.toast.isWarn = isWarn;
+    state.toast.text = std::move(text);
+    state.toast.expireAt = nowSec + 3.5;
+}
+
+void SetUltToast(AppState& state, int code, int gunIdx, int slot, const UltCatalog& ultCatalog, double nowSec) {
+    std::string text;
+    bool isError = false;
+    bool isWarn = false;
+
+    if (code == kUltAckOk) {
+        const UltGun* g = ultCatalog.FindByIdx(gunIdx);
+        if (g && slot >= 0 && slot <= 2) {
+            text = "已装备 " + g->name + " 大招: " + g->ults[slot].name;
+        } else {
+            text = "大招已装备";
+        }
+    } else if (code == kUltAckAutoOn || code == kUltAckAutoOff) {
+        text = UltAckCodeToText(code);
+    } else if (code == kUltAckRateLim || code == kUltAckBusy) {
+        isWarn = true;
+        text = UltAckCodeToText(code);
+    } else {
+        isError = true;
+        text = UltAckCodeToText(code);
     }
 
     state.toast.active = true;
@@ -90,6 +119,7 @@ bool IsIn4WireMessage(std::string_view raw) noexcept {
 
 ParseResult HandleWireMessage(std::string_view raw,
                               const ShopCatalog& catalog,
+                              const UltCatalog& ultCatalog,
                               AppState& state,
                               double nowSec) {
     if (!IsIn4WireMessage(raw)) {
@@ -101,7 +131,6 @@ ParseResult HandleWireMessage(std::string_view raw,
         return ParseResult::ConsumedBad;
     }
 
-    // Strip optional trailing newline added by some GoldSrc relays
     while (!payload.empty() && (payload.back() == '\n' || payload.back() == '\r')) {
         payload.remove_suffix(1);
     }
@@ -112,6 +141,8 @@ ParseResult HandleWireMessage(std::string_view raw,
     const std::string_view type = f[0];
 
     if (type == "HELLO") {
+        // v1: HELLO|proto|shopVer|caps
+        // v2: HELLO|proto|shopVer|caps|ultVer|permFlags
         if (f.size() < 4) return ParseResult::ConsumedBad;
         int proto = 0, shopVer = 0;
         if (!ParseIntStrict(f[1], proto, 1, 999)) return ParseResult::ConsumedBad;
@@ -120,7 +151,22 @@ ParseResult HandleWireMessage(std::string_view raw,
         state.serverProtoVer = proto;
         state.serverShopVer = shopVer;
         state.hasBuyCap = HasCap(f[3], "buy");
+        state.hasUltCap = HasCap(f[3], "ult");
         state.shopVerMismatch = (catalog.catalogVer > 0 && shopVer != catalog.catalogVer);
+
+        if (f.size() >= 5) {
+            int ultVer = 0;
+            if (ParseIntStrict(f[4], ultVer, 1, 9999)) {
+                state.serverUltVer = ultVer;
+                state.ultVerMismatch = (ultCatalog.ultVer > 0 && ultVer != ultCatalog.ultVer);
+            }
+        }
+        if (f.size() >= 6) {
+            int perms = 0;
+            if (ParseIntStrict(f[5], perms, 0, 65535)) {
+                state.permFlags = static_cast<uint32_t>(perms);
+            }
+        }
         return ParseResult::Consumed;
     }
 
@@ -128,6 +174,17 @@ ParseResult HandleWireMessage(std::string_view raw,
         if (f.size() < 2) return ParseResult::ConsumedBad;
         if (f[1] == "buy") {
             state.openRequested = true;
+            state.openTarget = PanelId::Buy;
+            return ParseResult::Consumed;
+        }
+        if (f[1] == "ult") {
+            state.openRequested = true;
+            state.openTarget = PanelId::Ult;
+            return ParseResult::Consumed;
+        }
+        if (f[1] == "home") {
+            state.openRequested = true;
+            state.openTarget = PanelId::Home;
             return ParseResult::Consumed;
         }
         return ParseResult::ConsumedBad;
@@ -135,9 +192,12 @@ ParseResult HandleWireMessage(std::string_view raw,
 
     if (type == "CLOSE") {
         if (f.size() < 2) return ParseResult::ConsumedBad;
-        if (f[1] == "*" || f[1] == "buy") {
+        if (f[1] == "*" || f[1] == "buy" || f[1] == "ult") {
             state.closeRequested = true;
-            if (f[1] == "*") state.pendingBuyLock = false;
+            if (f[1] == "*") {
+                state.pendingBuyLock = false;
+                state.pendingUltLock = false;
+            }
             return ParseResult::Consumed;
         }
         return ParseResult::ConsumedBad;
@@ -162,27 +222,78 @@ ParseResult HandleWireMessage(std::string_view raw,
         return ParseResult::Consumed;
     }
 
-    if (type == "ACK") {
-        // ACK|buy|<seq>|<code>|<itemIdx>|<money>
-        if (f.size() < 6 || f[1] != "buy") return ParseResult::ConsumedBad;
-        int seq = 0, code = 0, itemIdx = 0, money = 0;
-        if (!ParseIntStrict(f[2], seq, 0, 255)) return ParseResult::ConsumedBad;
-        if (!ParseIntStrict(f[3], code, 0, 255)) return ParseResult::ConsumedBad;
-        if (!ParseIntStrict(f[4], itemIdx, 0, 99)) return ParseResult::ConsumedBad;
-        if (!ParseIntStrict(f[5], money, 0, 999999999)) return ParseResult::ConsumedBad;
+    if (type == "ULT") {
+        // ULT|<seq>|<curGun>|<flags>|<28-char lims 0..3>|<28-char picks 0..2>
+        if (f.size() < 6) return ParseResult::ConsumedBad;
+        int seq = 0, curGun = -1, flags = 0;
+        if (!ParseIntStrict(f[1], seq, 1, 999999999)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[2], curGun, -1, kUltGunCount - 1)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[3], flags, 0, 255)) return ParseResult::ConsumedBad;
+        if (f[4].size() != kUltGunCount || f[5].size() != kUltGunCount) return ParseResult::ConsumedBad;
 
-        state.pendingBuyLock = false;
-        state.lastAckSeq = seq;
-        state.lastAckCode = code;
-        state.lastAckIdx = itemIdx;
-        if (state.buy.valid) {
-            state.buy.money = money;
+        int lims[kUltGunCount];
+        int piks[kUltGunCount];
+        for (int i = 0; i < kUltGunCount; ++i) {
+            char lc = f[4][i];
+            char pc = f[5][i];
+            if (lc < '0' || lc > '3' || pc < '0' || pc > '2') return ParseResult::ConsumedBad;
+            lims[i] = static_cast<int>(lc - '0') - 1; // '0'->-1, '1'->0, '2'->1, '3'->2
+            piks[i] = static_cast<int>(pc - '0');
         }
-        SetToast(state, code, itemIdx, catalog, nowSec);
+
+        state.ult.valid = true;
+        state.ult.seq = seq;
+        state.ult.curGun = curGun;
+        state.ult.flags = static_cast<uint32_t>(flags);
+        for (int i = 0; i < kUltGunCount; ++i) {
+            state.ult.limits[i] = lims[i];
+            state.ult.picks[i] = piks[i];
+        }
         return ParseResult::Consumed;
     }
 
+    if (type == "ACK") {
+        if (f.size() < 6) return ParseResult::ConsumedBad;
+        if (f[1] == "buy") {
+            int seq = 0, code = 0, itemIdx = 0, money = 0;
+            if (!ParseIntStrict(f[2], seq, 0, 255)) return ParseResult::ConsumedBad;
+            if (!ParseIntStrict(f[3], code, 0, 255)) return ParseResult::ConsumedBad;
+            if (!ParseIntStrict(f[4], itemIdx, 0, 99)) return ParseResult::ConsumedBad;
+            if (!ParseIntStrict(f[5], money, 0, 999999999)) return ParseResult::ConsumedBad;
+
+            state.pendingBuyLock = false;
+            state.lastAckSeq = seq;
+            state.lastAckCode = code;
+            state.lastAckIdx = itemIdx;
+            if (state.buy.valid) state.buy.money = money;
+            SetBuyToast(state, code, itemIdx, catalog, nowSec);
+            return ParseResult::Consumed;
+        }
+        if (f[1] == "ult") {
+            int seq = 0, code = 0, gunIdx = 0, slot = 0;
+            if (!ParseIntStrict(f[2], seq, 0, 255)) return ParseResult::ConsumedBad;
+            if (!ParseIntStrict(f[3], code, 0, 255)) return ParseResult::ConsumedBad;
+            if (!ParseIntStrict(f[4], gunIdx, 0, kUltGunCount)) return ParseResult::ConsumedBad;
+            if (!ParseIntStrict(f[5], slot, 0, 9)) return ParseResult::ConsumedBad;
+
+            state.pendingUltLock = false;
+            state.lastUltAckSeq = seq;
+            state.lastUltAckCode = code;
+            SetUltToast(state, code, gunIdx, slot, ultCatalog, nowSec);
+            return ParseResult::Consumed;
+        }
+        return ParseResult::ConsumedBad;
+    }
+
     return ParseResult::ConsumedBad;
+}
+
+ParseResult HandleWireMessage(std::string_view raw,
+                              const ShopCatalog& catalog,
+                              AppState& state,
+                              double nowSec) {
+    static const UltCatalog kEmptyUlt;
+    return HandleWireMessage(raw, catalog, kEmptyUlt, state, nowSec);
 }
 
 std::string EncodeHelloCmd(bool enable, int clientVer) {
@@ -200,8 +311,15 @@ std::string EncodeBuyCmd(int itemIdx, int clientSeq) {
     return ".in4_cmd buy " + std::to_string(itemIdx);
 }
 
+std::string EncodeUltCmd(int gunIdx, int slot) {
+    if (gunIdx < 0 || gunIdx >= kUltGunCount) return {};
+    bool validSlot = (slot >= 0 && slot <= 2) || slot == kUltSlotAuto;
+    if (!validSlot) return {};
+    return ".in4_cmd ult " + std::to_string(gunIdx) + " " + std::to_string(slot);
+}
+
 std::string EncodeSyncCmd(std::string_view scope) {
-    if (scope != "buy") return {};
+    if (scope != "buy" && scope != "ult" && scope != "all") return {};
     return ".in4_cmd sync " + std::string(scope);
 }
 
@@ -216,6 +334,19 @@ const char* AckCodeToText(int code) noexcept {
         case kAckRtdSent:     return "已触发免费幸运骰子 (!rtd)";
         case kAckNoLastBuy:   return "暂无上次购买记录";
         default:              return "未知返回状态";
+    }
+}
+
+const char* UltAckCodeToText(int code) noexcept {
+    switch (code) {
+        case kUltAckOk:      return "大招已装备";
+        case kUltAckLocked:  return "尚未解锁该大招（需要 1觉 / 3觉 / 5觉）";
+        case kUltAckBusy:    return "大招释放期间不可切换";
+        case kUltAckBadArgs: return "无效的大招参数";
+        case kUltAckAutoOn:  return "已开启自动装备最高档大招";
+        case kUltAckAutoOff: return "已关闭自动装备最高档大招";
+        case kUltAckRateLim: return "操作过快，请稍后再试";
+        default:             return "未知大招返回状态";
     }
 }
 

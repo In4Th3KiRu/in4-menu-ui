@@ -24,15 +24,16 @@
 ## 阶段拆解
 
 ### 阶段 A — 公共底座与配置持久化（P0）
-- [ ] **本地配置持久化 `in4_ui.cfg`**（独立文件，不碰 `ProjectSvenDivision`）：保存 `blurEnabled`、`glassAlpha`（默认 `0.60`）与自定义热键（禁 `Home`）。
-- [ ] **抽取公共视觉模块 `src/shd_theme.h/.cpp`**：统一 SHD 橙/琥珀/绿/红配色、毛玻璃底板、统一顶栏对齐、**`← 返回目录` 导航头**、底线页签与 Toast。
-- [ ] **多面板路由与主目录骨架 `src/ui_home.h/.cpp`**：`PanelId` 枚举路由（`Home` / `Buy` / `Ult` / `Awaken` / `Mastery` / `XP` / `Tools` / `Admin`），后续每做一个面板只需挂载一个入口卡片和渲染函数。
-- [ ] **中文字库自动扫描所有 `catalog/*.json` 与全部 UI 模块文案**，确保新增面板零 `?` 缺字。
-- [ ] **`build.bat` 自动化收尾**：自动清理 `dist/*.exp` 与 `dist/*.lib` 并校验 `CreateInterface` 导出。
+- [x] **本地配置持久化 `in4_ui.cfg`**（独立文件，不碰 `ProjectSvenDivision`）：保存 `blurEnabled`、`glassAlpha`（默认 `0.60`）与自定义热键（禁 `Home`）。
+- [x] **抽取公共视觉模块 `src/shd_theme.h/.cpp`**：统一 SHD 橙/琥珀/绿/红配色、毛玻璃底板、统一顶栏对齐、**`<- 返回目录` 导航头**、底线页签与 Toast。
+- [x] **多面板路由与主目录骨架 `src/ui_home.h/.cpp`**：`PanelId` 枚举路由，已挂载 `!buy`、`!ult` 与管理员权限可见卡片骨架。
+- [x] **自适应分辨率与高分屏缩放 `src/shd_layout.h`**：16:9 / 16:10 / 4:3 / 21:9 统一 `82%×80%` 居中展开，字体按分辨率清晰烘焙。
+- [x] **中文字库自动扫描所有 `catalog/*.json` 与全部 UI 模块文案**，确保新增面板零 `?` 缺字。
+- [x] **`build.bat` 自动化收尾**：自动清理 `dist/*.exp` 与 `dist/*.lib` 并校验 `CreateInterface` 导出。
 
 ### 阶段 B — 逐个实现各 `!` 功能面板（P1，先做功能实现）
 - [x] **黑山商店 `!buy`**（Phase 1 已完成：28 商品、分类/搜索、`$3000 all` / `$10000 full`、`!rebuy`、`!rtd`、赏金 8 折、真毛玻璃）
-- [ ] **武器大招 `!ult`**：`catalog/ult_v1.json`（28 武器 × 3 大招 = 84 项）+ `\x01IN4|` `ULT|` 分片 diff + 纯 `$i_*` IPC 接入 `WeaponMastery.as`（不碰伤害链）。
+- [x] **武器大招 `!ult`**（v2.0.2 已完成：`catalog/ult_v1.json` 28 武器 × 3 大招 = 84 项 + 单包 `ULT|` diff + 纯 `$i_*` IPC 接入 `WeaponMastery.as` + `1觉/3觉/5觉` 文案与自适应卡片）
 - [ ] **觉醒商店 `!aw`**：28 武器五阶觉醒进度、觉醒点/皮肤查看与切换、快捷操作。
 - [ ] **武器专精 `!wm` / `!fx` / `!record`**：18 组基础专精进度条、个人战斗特效开关与档位、最高纪录面板。
 - [ ] **经验值与转生 `!xp`**：非线性升级进度、一键转生、血甲上限强化（分开强化至 300）、11 大转生技能开关（不含已排除的战术闪现）。

@@ -2,58 +2,66 @@
 
 面向 **Sven Co-op 5.26** 的独立 **MetaHookSv + Dear ImGui（OpenGL3）** 鼠标交互可视化菜单插件。
 
-> **美术风格说明**：本项目图形界面**仿照 ProjectSvenDivision 的战术 HUD 美术风格设计**（SHD 橙细框、半透明毛玻璃模糊背景、锐利直角与底线分类页签），用于在保持视觉统一的同时，增强服务器玩家的交互式菜单体验（如快捷商店、分类筛选、实时状态反馈等）。
+> **美术风格说明**：本项目图形界面**仿照 ProjectSvenDivision 的战术 HUD 美术风格设计**（SHD 橙细框、半透明毛玻璃模糊背景、锐利直角与底线分类页签），用于在保持视觉统一的同时，增强服务器玩家的交互式菜单体验。
 >
-> **完全独立实现**：未 fork 或修改 `ProjectSvenDivision` 源码；网络协议、握手指令、持久化状态、`ImGuiContext*` 与快捷键均完全隔离，可与 `ProjectSvenDivision` 安全共存。
+> **完全独立实现**：未 fork 或修改 `ProjectSvenDivision` 源码；网络协议、握手指令、配置文件、`ImGuiContext*` 与快捷键均完全隔离，可与 `ProjectSvenDivision` 安全共存。
 
 ---
 
-## 核心特性（Phase 1：`!buy` 黑山军火终端）
+## 核心特性（v2.0.2：统一主目录 + `!buy` + `!ult`）
 
-- **统一 SHD 战术半透明玻璃风**
-  - 基于 OpenGL3 GLSL 四遍 1/4 分辨率背景毛玻璃模糊（仅面板打开时运行，关闭态零开销）+ 单层 `0.60` 暗灰玻璃底色。
-  - 内置 `毛玻璃: 开/关` 切换与 `透明度` 实时滑条（`0.35 ~ 0.90`）。
-  - 自动按常用汉字 + 图鉴/文案字符集动态构建紧凑字库，避免中文缺字变 `?`。
-- **完整鼠标交互 `!buy` 商店**
-  - 28 件商品静态图鉴放本地 `shop_v1.json`，支持 **全部 / 主战枪械 / 重火力特殊 / 补给装备** 分类页签与关键字搜索。
+- **统一 `O` 键图形化主目录**
+  - 按 `O` 键打开统一功能目录（黑山商店、武器大招终端，并预留觉醒商店 / 武器专精 / 经验转生 / 常用工具与管理员命令卡片）。
+  - 所有子菜单左上角均提供 **`<- 返回目录`** 按钮，聊天框 `!buy` / `!ult` 也可直达对应子面板。
+  - **管理员命令卡片**仅在服务端通过 `HELLO` 下发管理员权限位后显示（所有危险操作均由服务端二次鉴权）。
+- **自适应分辨率与高分屏清晰缩放**
+  - 面板统一按屏幕 **`82% 宽 × 80% 高`** 居中展开（兼容 **16:9 / 16:10 / 4:3**，带鱼屏 **21:9** 自动限宽防拉伸）。
+  - 字号、卡片高度、间距与按钮宽度随分辨率等比缩放；启动时按分辨率自动以更高字号烘焙中文字库（上限 `28px`），2K / 2880×1800 / 4K 下依然锐利清晰。
+- **统一 SHD 战术半透明玻璃风 + 配置持久化**
+  - OpenGL3 GLSL 四遍 1/4 分辨率背景毛玻璃模糊（关闭态零开销）+ 单层 `0.60` 暗灰玻璃底色。
+  - 本地独立配置文件 `in4_ui.cfg` 自动记住 `毛玻璃: 开/关`、`透明度`（`0.35 ~ 0.90`）与自定义热键（硬保护禁止占用 `Home`）。
+  - 自动扫描 `shop_v1.json`、`ult_v1.json` 与全部 UI 文案动态构建紧凑中文字库，避免缺字变 `?`。
+- **黑山商店（`!buy`）**
+  - 28 件商品静态图鉴（`shop_v1.json`），支持 **全部 / 主战枪械 / 重火力特殊 / 补给装备** 分类页签与关键字搜索。
   - 置顶快捷栏：`$3000` 核心套装（`all`）、`$10000` 全图鉴满配（`full`）、一键重买（`!rebuy`）、免费幸运骰子（`!rtd`）。
-  - 实时联动赏金猎人 8 折划线价、护甲上限（`AP`）、存活状态禁买与购买结果 Toast 回执。
-  - **服务端权威校验**：客户端点击只回发 `.in4_cmd` 指令，全部余额/存活/限频/发枪均由服务端插件判定，并完整保留经典 `CTextMenu` 双轨回退（`!buy fallback` / `!in4 off`）。
-- **与 `ProjectSvenDivision` 严格隔离**
-  - 独立协议前缀：`\x01IN4|`（非匹配 `TextMsg` 原样透传，绝不碰 `\x01SDIV|`）
-  - 独立握手命令：`.in4_hello <0|1> [ver]`
-  - 独立默认热键：**`O` 键**（可通过 `in4_ui_key` 改键，硬保护禁止占用 `Home` 键）
-  - 独立 `ImGuiContext*`：静态编译 Dear ImGui，`IniFilename = nullptr`
-  - **安全输入与光标管理**：打开由 `HUD_Key_Event` 驱动（聊天框/控制台打字不误触）；仅在开/关边沿切换一次鼠标/光标并精确恢复 `ShowCursor` 引用计数（不破坏游戏自带 `I` 背包光标）；关闭态零每帧锁光标、全部 Win32 消息透传原链。
-<img width="1920" height="1080" alt="829ce4e8133cddb6f6176d5e8254ed0a" src="https://github.com/user-attachments/assets/f8db3484-8ced-466e-a107-ef228cc55b88" />
+  - 实时联动赏金猎人 8 折划线价、护甲上限（`AP`）、存活状态禁买与 Toast 回执。
+- **武器大招终端（`!ult`）**
+  - 28 把武器 × 3 种大招 = **84 项**静态图鉴（`ult_v1.json`），支持搜索、手持武器自动定位与绿色高亮。
+  - 清晰标注 **`1觉 / 3觉 / 5觉`** 解锁要求与持续/冷却时间，支持一键切换大招与 **`自动装备最高档`** 开关。
+- **严格隔离与服务端权威校验**
+  - 独立协议前缀 `\x01IN4|`（绝不碰 `\x01SDIV|`）、独立握手 `.in4_hello`、独立默认热键 **`O` 键**、独立 `ImGuiContext*`（`IniFilename = nullptr`）。
+  - 客户端点击按钮只回发 `.in4_cmd`，全部校验与执行由服务端负责；保留 `!buy fallback` / `!ult fallback` / `!in4 off` 经典 `CTextMenu` 双轨回退。
 
+<img width="1920" height="1080" alt="in4-menu-ui preview" src="https://github.com/user-attachments/assets/f8db3484-8ced-466e-a107-ef228cc55b88" />
 
 ---
 
 ## 玩家安装方法
 
-1. 从本仓库 **Releases** 下载 `In4Ui.dll` 与 `shop_v1.json`（请确保两者来自同一版本）。
-2. 复制到你的 Sven Co-op 客户端目录：
+1. 从本仓库 **Releases** 下载最新版压缩包，解压得到以下 3 个必装文件（请确保来自同一版本）：
+   - `In4Ui.dll`
+   - `shop_v1.json`
+   - `ult_v1.json`（v2.0 新增）
+2. 将上述 3 个文件复制到你的 Sven Co-op 客户端目录：
    ```text
-   svencoop/metahook/plugins/In4Ui.dll
-   svencoop/metahook/plugins/shop_v1.json
+   svencoop/metahook/plugins/
    ```
-3. 在 `svencoop/metahook/plugins/plugins.lst` 末尾追加一行：
+3. 打开 **`svencoop/metahook/configs/plugins.lst`**，确认末尾包含一行（勿重复填写同一插件）：
    ```text
    In4Ui.dll
    ```
-4. 通过 MetaHookSv 启动游戏进服即可（需服务端加载配套的 `In4Bridge.as` 与 `BuyMenu.as`）。
+4. 通过 MetaHookSv 启动游戏进服即可（需服务端加载配套的 `In4Bridge.as`、`BuyMenu.as` 与 `WeaponMastery.as`）。
 
 ### 常用按键与指令
 
 | 操作 | 作用 |
 |---|---|
-| `O` / `Esc` | 开关图形化 `!buy` 商店（不抢 `Home`） |
-| `!buy` | 激活桥接后直接打开图形化商店；未激活时打开经典菜单 |
-| `!buy fallback` | 临时强制回退经典文字 `CTextMenu` |
+| `O` / `Esc` | 打开统一图形化主目录或关闭面板（不抢 `Home`） |
+| `!buy` / `!ult` | 直达图形化黑山商店 / 武器大招终端（左上角可「<- 返回目录」） |
+| `!buy fallback` / `!ult fallback` | 临时强制回退经典文字 `CTextMenu` |
 | `!in4 on / off / sync / status` | 开关、重新同步或查看图形 UI 桥接状态 |
-| `in4_ui_key <键名>` | 控制台改热键（如 `F7`，禁止 `HOME`） |
-| `in4_ui_status` | 客户端控制台查看图鉴、渲染后端、连接与热键状态 |
+| `in4_ui_key <键名>` | 控制台改热键（如 `F7`，禁止 `HOME`，自动保存至 `in4_ui.cfg`） |
+| `in4_ui_status` | 客户端控制台查看图鉴、渲染后端、连接、管理员位与毛玻璃状态 |
 
 ---
 
@@ -65,33 +73,41 @@ in4-menu-ui/
 ├── build.bat                    # Windows x86 MSVC 一键编译脚本（静态 CRT /MT）
 ├── LICENSE                      # MIT License
 ├── catalog/
-│   └── shop_v1.json             # 静态 28 件商品图鉴（与服务端 BuyMenu.as 1:1 对齐）
+│   ├── shop_v1.json             # 静态 28 件商品图鉴（与 BuyMenu.as 1:1 对齐）
+│   └── ult_v1.json              # 静态 28 武器 × 3 大招图鉴（与 WeaponMastery.as 1:1 对齐）
 ├── src/
 │   ├── plugin_main.cpp          # MetaHookSv IPluginsV4 入口、Hook 与 GL3 帧渲染
 │   ├── imgui_scope.h            # 独立 ImGuiContext* RAII 作用域保护
+│   ├── in4_config.h/.cpp        # 本地配置持久化 (in4_ui.cfg)
 │   ├── in4_input.h/.cpp         # O 键与边沿鼠标/光标切换、WndProc 透传
-│   ├── in4_net.h/.cpp           # \x01IN4| 精简协议解析与 ASCII 命令编码
-│   ├── in4_state.h              # 会话、商店快照与 Toast 状态结构
+│   ├── in4_net.h/.cpp           # \x01IN4| v2 协议解析与 ASCII 命令编码
+│   ├── in4_state.h              # 会话、商店/大招快照、权限位与 Toast 状态
 │   ├── catalog_loader.h/.cpp    # 零依赖 UTF-8 JSON 图鉴加载器
+│   ├── shd_layout.h             # 跨比例自适应窗口与缩放倍率纯数学计算
 │   ├── shd_blur.h/.cpp          # OpenGL3 GLSL 四遍 1/4 分辨率毛玻璃模糊
-│   └── ui_buy.h/.cpp            # 仿 ProjectSvenDivision 美术风格的 !buy 终端界面
+│   ├── shd_theme.h/.cpp         # 共享 SHD 玻璃主题、顶栏/返回目录与底栏控件
+│   ├── ui_home.h/.cpp           # 统一 O 键图形化主目录
+│   ├── ui_buy.h/.cpp            # !buy 黑山军火终端
+│   └── ui_ult.h/.cpp            # !ult 武器大招终端
 └── tests/
-    └── test_protocol.cpp        # 纯 C++17 协议与图鉴单元测试
+    └── test_protocol.cpp        # 纯 C++17 协议、图鉴、配置与自适应布局单元测试
 ```
 
 ---
 
-## 协议简述（`\x01IN4|` v1）
+## 协议简述（`\x01IN4|` v2）
 
 - 下行通道：`NetworkMessages::TextMsg`（`HUD_PRINTCONSOLE`），单包 payload `<= 168B`（UTF-8 安全截断），未激活者零发包。
-  - `HELLO|<protoVer>|<shopVer>|<caps>`
-  - `OPEN|buy` / `CLOSE|<buy|*>`
+  - `HELLO|<protoVer>|<shopVer>|<caps>|<ultVer>|<permFlags>`（向后兼容 v1 4 字段）
+  - `OPEN|<home|buy|ult>` / `CLOSE|<buy|ult|*>`
   - `BUY|<seq>|<money>|<flags>|<maxAp>|<lastIdx>`
-  - `ACK|buy|<seq>|<code>|<itemIdx>|<money>`
+  - `ULT|<seq>|<curGun>|<flags>|<28-char lims>|<28-char picks>`（单包约 74B）
+  - `ACK|buy|<seq>|<code>|<itemIdx>|<money>` / `ACK|ult|<seq>|<code>|<gunIdx>|<slot>`
 - 上行命令：
   - `.in4_hello <0|1> [clientVer]`
   - `.in4_cmd buy <1..28|98|99>`（`98=rebuy`，`99=rtd`）
-  - `.in4_cmd sync buy`
+  - `.in4_cmd ult <0..27> <0|1|2|9>`（`9=切换自动装备最高档`）
+  - `.in4_cmd sync <buy|ult|all>`
 
 ---
 
@@ -103,7 +119,7 @@ in4-menu-ui/
 - Visual Studio Build Tools（MSVC x86 + Windows SDK）
 
 ### 编译
-- 直接运行 `build.bat`（自动跑 `in4_protocol_tests.exe` 单测并产出 `dist/In4Ui.dll` 与 `dist/shop_v1.json`，使用 `/MT` 静态运行库，玩家电脑无需额外安装 VC++ 运行库）。
+- 直接运行 `build.bat`（自动运行 `in4_protocol_tests.exe` 单测、编译 `/MT` 静态运行库 `dist/In4Ui.dll`、清理 `.exp`/`.lib`、校验 `CreateInterface` 导出并拷贝 `shop_v1.json` / `ult_v1.json`）。
 - 或使用 CMake：
   ```bash
   cmake -S . -B build -DIN4_BUILD_TESTS=ON -DIN4_BUILD_PLUGIN=OFF
@@ -115,7 +131,7 @@ in4-menu-ui/
 
 ## 后续计划
 
-详见 [TODO.md](./TODO.md)（Phase 2：主题抽取与配置持久化、`!ult` 28 武器大招可视化选择器、统一多面板导航，后续扩展 `!xp` / `!wm` / `!aw`）。
+详见 [TODO.md](./TODO.md)（下一阶段：`!aw` 觉醒商店、`!wm`/`!fx`/`!record`、`!xp` 经验转生、常用工具集合与服务端二次鉴权的管理员面板）。
 
 ---
 

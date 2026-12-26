@@ -1,12 +1,11 @@
-// plugin_main.cpp — MetaHookSv IPluginsV4 Client Plugin for In4 UI (Phase 1: !buy)
+// plugin_main.cpp — MetaHookSv IPluginsV4 Client Plugin for In4 UI (v2.0.0: Home + !buy + !ult)
 // Completely isolated from ProjectSvenDivision:
 //   - Independent protocol prefix: \x01IN4| (passes \x01SDIV| and all other TextMsg straight through)
 //   - Independent handshake cmd:   .in4_hello 1
 //   - Independent ImGuiContext*    (statically compiled Dear ImGui, IniFilename = nullptr)
+//   - Independent local config:    in4_ui.cfg (blurEnabled, glassAlpha, hotkey)
 //   - Default hotkey:              O (0x4F), configurable via cvar `in4_ui_key` (never steals Home)
-//   - Render backend:              Dear ImGui OpenGL3 (GLSL shader + own VAO/VBO, safe with Renderer.dll)
-//   - Render hooks:                gdi32!SwapBuffers primary + opengl32!wglSwapBuffers fallback + HUD_Redraw fallback
-//   - Ref-count-safe cursor release/capture on open/close edge ONLY; NEVER corrupts ShowCursor count!
+//   - Render backend:              Dear ImGui OpenGL3 + ShdBackdropBlur (SvenDivision SHD glass style)
 
 #include <metahook.h>
 #include <cvardef.h>
@@ -25,13 +24,16 @@
 
 #include "catalog_loader.h"
 #include "imgui_scope.h"
+#include "in4_config.h"
 #include "in4_input.h"
 #include "in4_net.h"
 #include "in4_state.h"
 #include "shd_blur.h"
+#include "shd_theme.h"
 #include "ui_buy.h"
+#include "ui_home.h"
+#include "ui_ult.h"
 
-// Required globals declared extern in metahook.h
 mh_interface_t*  g_pInterface   = nullptr;
 cl_enginefunc_t  gEngfuncs      = {};
 metahook_api_t*  g_pMetaHookAPI = nullptr;
@@ -42,7 +44,7 @@ namespace {
 
 constexpr int    kHudPrintConsole             = 2;
 constexpr int    kKeyEscape                   = 27;
-constexpr int    kKeyF1                       = 135; // GoldSrc K_F1..K_F12
+constexpr int    kKeyF1                       = 135;
 constexpr GLenum kGL_DRAW_FRAMEBUFFER         = 0x8CA9;
 constexpr GLenum kGL_DRAW_FRAMEBUFFER_BINDING = 0x8CA6;
 
@@ -68,27 +70,28 @@ bool              g_savedRelMouse   = false;
 int               g_cursorAdded     = 0;
 
 in4::ShopCatalog      g_catalog;
+in4::UltCatalog       g_ultCatalog;
+in4::UiConfig         g_uiConfig;
 in4::AppState         g_state;
 in4::ShdBackdropBlur  g_backdropBlur;
 ImGuiContext*         g_in4Ctx           = nullptr;
-HWND             g_gameHwnd         = nullptr;
-WNDPROC          g_origWndProc      = nullptr;
-bool             g_imguiReady       = false;
-bool             g_catalogLoaded    = false;
-bool             g_userMsgHooked    = false;
-bool             g_gdiSwapSeen      = false;
-bool             g_wglSwapSeen      = false;
-bool             g_hudRedrawSeen    = false;
-bool             g_loggedRenderPath = false;
-bool             g_loggedOpenFrame  = false;
-bool             g_loggedWireHello  = false;
-bool             g_loggedWireBuy    = false;
-int              g_textMsgLogCount  = 0;
-int              g_txLogCount       = 0;
-int              g_hudRedrawSkip    = 0;
-int              g_toggleHlKey      = 'o';
-std::string      g_catalogPathUsed;
-std::string      g_bootLogPath;
+HWND                  g_gameHwnd         = nullptr;
+WNDPROC               g_origWndProc      = nullptr;
+bool                  g_imguiReady       = false;
+bool                  g_catalogLoaded    = false;
+bool                  g_ultLoaded        = false;
+bool                  g_userMsgHooked    = false;
+bool                  g_gdiSwapSeen      = false;
+bool                  g_wglSwapSeen      = false;
+bool                  g_hudRedrawSeen    = false;
+int                   g_hudRedrawSkip    = 0;
+int                   g_toggleHlKey      = 'o';
+float                 g_bakedFontPx      = 16.0f;
+std::string           g_dllDir;
+std::string           g_catalogPathUsed;
+std::string           g_ultPathUsed;
+std::string           g_configPath;
+std::string           g_bootLogPath;
 
 double NowSec() {
     using clock = std::chrono::steady_clock;
@@ -96,19 +99,21 @@ double NowSec() {
     return std::chrono::duration<double>(clock::now() - t0).count();
 }
 
-void InitBootLogPath() {
-    if (!g_bootLogPath.empty() || !g_selfModule) return;
+void EnsureDllDir() {
+    if (!g_dllDir.empty() || !g_selfModule) return;
     char dllPath[MAX_PATH] = {};
     if (GetModuleFileNameA(g_selfModule, dllPath, MAX_PATH) > 0) {
         std::string dir(dllPath);
         size_t slash = dir.find_last_of("\\/");
         if (slash != std::string::npos) dir.resize(slash + 1);
-        g_bootLogPath = dir + "in4_ui_boot.log";
+        g_dllDir = dir;
+        g_configPath = g_dllDir + "in4_ui.cfg";
+        g_bootLogPath = g_dllDir + "in4_ui_boot.log";
     }
 }
 
 void BootLog(const char* msg) {
-    InitBootLogPath();
+    EnsureDllDir();
     if (g_bootLogPath.empty() || !msg) return;
     FILE* f = std::fopen(g_bootLogPath.c_str(), "ab");
     if (!f) return;
@@ -119,7 +124,7 @@ void BootLog(const char* msg) {
 }
 
 void ResetBootLog() {
-    InitBootLogPath();
+    EnsureDllDir();
     if (g_bootLogPath.empty()) return;
     FILE* f = std::fopen(g_bootLogPath.c_str(), "wb");
     if (f) std::fclose(f);
@@ -131,6 +136,15 @@ void ConPrint(const char* msg) {
     }
 }
 
+void SaveConfigIfDirty() {
+    auto& prefs = in4::GetShdThemePrefs();
+    if (!prefs.dirty || g_configPath.empty()) return;
+    prefs.dirty = false;
+    g_uiConfig.blurEnabled = prefs.blurEnabled;
+    g_uiConfig.glassAlpha = prefs.glassAlpha;
+    in4::SaveUiConfig(g_configPath, g_uiConfig);
+}
+
 void ResolveSdlProcsOnce() {
     if (g_sdlChecked) return;
     g_sdlChecked = true;
@@ -138,7 +152,6 @@ void ResolveSdlProcsOnce() {
     if (!hSdl) return;
     g_sdlSetRelMouse = reinterpret_cast<SdlSetRelMouseFn>(GetProcAddress(hSdl, "SDL_SetRelativeMouseMode"));
     g_sdlGetRelMouse = reinterpret_cast<SdlGetRelMouseFn>(GetProcAddress(hSdl, "SDL_GetRelativeMouseMode"));
-    BootLog(g_sdlSetRelMouse ? "SDL2 relative mouse API found" : "SDL2 loaded without relative mouse API");
 }
 
 void ResolveGlProcsOnce() {
@@ -149,12 +162,6 @@ void ResolveGlProcsOnce() {
 
 void EngineSendClientCmd(const char* cmd) {
     if (!cmd || !cmd[0] || !gEngfuncs.pfnClientCmd) return;
-    if (g_txLogCount < 10) {
-        ++g_txLogCount;
-        char logBuf[160];
-        std::snprintf(logBuf, sizeof(logBuf), "Wire TX: %s", cmd);
-        BootLog(logBuf);
-    }
     char buf[192];
     std::snprintf(buf, sizeof(buf), "%s\n", cmd);
     gEngfuncs.pfnClientCmd(buf);
@@ -164,9 +171,7 @@ void EngineReleaseMouseOnce() {
     ResolveSdlProcsOnce();
     if (g_sdlGetRelMouse && g_sdlSetRelMouse) {
         g_savedRelMouse = (g_sdlGetRelMouse() != 0);
-        if (g_savedRelMouse) {
-            g_sdlSetRelMouse(0);
-        }
+        if (g_savedRelMouse) g_sdlSetRelMouse(0);
     }
     if (gExportfuncs.IN_DeactivateMouse) {
         gExportfuncs.IN_DeactivateMouse();
@@ -183,7 +188,6 @@ void EngineReleaseMouseOnce() {
         ++g_cursorAdded;
     }
     SetCursor(LoadCursorA(nullptr, IDC_ARROW));
-    BootLog("Panel opened: mouse released");
 }
 
 void EngineCaptureMouseOnce() {
@@ -206,12 +210,12 @@ void EngineCaptureMouseOnce() {
     if (gExportfuncs.IN_ActivateMouse) {
         gExportfuncs.IN_ActivateMouse();
     }
-    BootLog("Panel closed: mouse restored");
+    SaveConfigIfDirty();
 }
 
 void OnPanelOpenEdge() {
     if (g_state.connected) {
-        const std::string cmd = in4::EncodeSyncCmd("buy");
+        const std::string cmd = in4::EncodeSyncCmd("all");
         EngineSendClientCmd(cmd.c_str());
     } else {
         const std::string hello = in4::EncodeHelloCmd(true);
@@ -219,58 +223,79 @@ void OnPanelOpenEdge() {
     }
 }
 
-void RefreshHotkeyFromCvar() {
+void ApplyHotkeyString(const std::string& raw) {
     uint32_t vk = in4::kDefaultHotkey;
     int hlKey = 'o';
-
-    if (g_cvHotkey && g_cvHotkey->string && g_cvHotkey->string[0]) {
-        std::string k(g_cvHotkey->string);
-        std::transform(k.begin(), k.end(), k.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-        if (k == "HOME") {
-            ConPrint("[In4UI] Hotkey HOME is reserved; keeping O.\n");
-        } else if (k.size() == 1 && ((k[0] >= 'A' && k[0] <= 'Z') || (k[0] >= '0' && k[0] <= '9'))) {
-            vk = static_cast<uint32_t>(k[0]);
-            hlKey = static_cast<int>(std::tolower(static_cast<unsigned char>(k[0])));
-        } else if (k.size() >= 2 && k[0] == 'F') {
-            int fn = std::atoi(k.c_str() + 1);
-            if (fn >= 1 && fn <= 12) {
-                vk = static_cast<uint32_t>(VK_F1 + (fn - 1));
-                hlKey = kKeyF1 + (fn - 1);
-            }
+    std::string k = raw;
+    std::transform(k.begin(), k.end(), k.begin(), [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+    if (k == "HOME") {
+        ConPrint("[In4UI] Hotkey HOME is reserved; keeping O.\n");
+        k = "O";
+    } else if (k.size() == 1 && ((k[0] >= 'A' && k[0] <= 'Z') || (k[0] >= '0' && k[0] <= '9'))) {
+        vk = static_cast<uint32_t>(k[0]);
+        hlKey = static_cast<int>(std::tolower(static_cast<unsigned char>(k[0])));
+    } else if (k.size() >= 2 && k[0] == 'F') {
+        int fn = std::atoi(k.c_str() + 1);
+        if (fn >= 1 && fn <= 12) {
+            vk = static_cast<uint32_t>(VK_F1 + (fn - 1));
+            hlKey = kKeyF1 + (fn - 1);
         }
     }
-
     g_toggleHlKey = hlKey;
     in4::SetToggleVk(vk);
+    g_uiConfig.hotkey = k;
 }
 
-void LoadCatalogNextToDll() {
-    char dllPath[MAX_PATH] = {};
-    if (g_selfModule && GetModuleFileNameA(g_selfModule, dllPath, MAX_PATH) > 0) {
-        std::string dir(dllPath);
-        size_t slash = dir.find_last_of("\\/");
-        if (slash != std::string::npos) dir.resize(slash + 1);
-
-        const std::string candidates[] = {
-            dir + "shop_v1.json",
-            dir + "catalog\\shop_v1.json",
-            dir + "in4_ui\\shop_v1.json",
-            dir + "in4_ui\\catalog\\shop_v1.json",
-        };
-        for (const auto& path : candidates) {
-            std::string err;
-            if (in4::LoadShopCatalogFromFile(path, g_catalog, err)) {
-                g_catalogLoaded = true;
-                g_catalogPathUsed = path;
-                return;
-            }
+void RefreshHotkeyFromCvar() {
+    if (g_cvHotkey && g_cvHotkey->string && g_cvHotkey->string[0]) {
+        std::string next(g_cvHotkey->string);
+        if (next != g_uiConfig.hotkey) {
+            ApplyHotkeyString(next);
+            if (!g_configPath.empty()) in4::SaveUiConfig(g_configPath, g_uiConfig);
         }
     }
-    g_catalogLoaded = false;
-    g_catalogPathUsed.clear();
 }
 
-void LoadCjkFontLocked() {
+void LoadCatalogsNextToDll() {
+    EnsureDllDir();
+    if (g_dllDir.empty()) return;
+
+    const std::string shopCandidates[] = {
+        g_dllDir + "shop_v1.json",
+        g_dllDir + "catalog\\shop_v1.json",
+        g_dllDir + "in4_ui\\shop_v1.json",
+        g_dllDir + "in4_ui\\catalog\\shop_v1.json",
+    };
+    g_catalogLoaded = false;
+    g_catalogPathUsed.clear();
+    for (const auto& path : shopCandidates) {
+        std::string err;
+        if (in4::LoadShopCatalogFromFile(path, g_catalog, err)) {
+            g_catalogLoaded = true;
+            g_catalogPathUsed = path;
+            break;
+        }
+    }
+
+    const std::string ultCandidates[] = {
+        g_dllDir + "ult_v1.json",
+        g_dllDir + "catalog\\ult_v1.json",
+        g_dllDir + "in4_ui\\ult_v1.json",
+        g_dllDir + "in4_ui\\catalog\\ult_v1.json",
+    };
+    g_ultLoaded = false;
+    g_ultPathUsed.clear();
+    for (const auto& path : ultCandidates) {
+        std::string err;
+        if (in4::LoadUltCatalogFromFile(path, g_ultCatalog, err)) {
+            g_ultLoaded = true;
+            g_ultPathUsed = path;
+            break;
+        }
+    }
+}
+
+void LoadCjkFontLocked(float bakeFontPx) {
     ImGuiIO& io = ImGui::GetIO();
     const char* candidates[] = {
         "C:\\Windows\\Fonts\\msyh.ttc",
@@ -278,80 +303,94 @@ void LoadCjkFontLocked() {
         "C:\\Windows\\Fonts\\arialuni.ttf",
     };
 
-    // Build compact custom glyph set: SimplifiedCommon + EVERY character in shop_v1.json + UI strings.
-    // Fixes missing '?' glyphs (骰/洛/霰/狙/弩 etc.) while keeping the atlas tiny and crisp!
     static ImVector<ImWchar> s_customRanges;
     s_customRanges.clear();
     ImFontGlyphRangesBuilder builder;
     builder.AddRanges(io.Fonts->GetGlyphRangesChineseSimplifiedCommon());
 
-    for (const auto& c : g_catalog.categories) {
-        builder.AddText(c.name.c_str());
-    }
+    for (const auto& c : g_catalog.categories) builder.AddText(c.name.c_str());
     for (const auto& it : g_catalog.items) {
         builder.AddText(it.name.c_str());
         builder.AddText(it.ammo.c_str());
         builder.AddText(it.tag.c_str());
     }
+    for (const auto& g : g_ultCatalog.guns) {
+        builder.AddText(g.name.c_str());
+        builder.AddText(g.groupName.c_str());
+        for (int s = 0; s < 3; ++s) {
+            builder.AddText(g.ults[s].name.c_str());
+            builder.AddText(g.ults[s].brief.c_str());
+        }
+    }
     builder.AddText(
+        "主目录返回目录黑山商店武器大招终端觉醒商店武器专精纪录经验值与转生常用工具与玩法管理员命令"
+        "可用后续接入仅管理员可见双击释放手持未识别定位当前未满级满级解锁三觉五觉全解要求此招已装备"
+        "自动装备最高档技能结束后切换继承原冷却持续冷却"
         "黑山军火终端等待握手图鉴版本不匹配请回退桥接已连接赏金折关闭"
         "当前处于阵亡状态复活后方可购买装备可正常浏览筛选"
         "高火力神装核心套装含满弹血甲全图鉴满配全部武器一键重买暂无购买记录"
-        "幸运骰子免费冷却主战枪械重火力特殊补给装备搜索标签"
+        "幸运骰子免费主战枪械重火力特殊补给装备搜索武器分组标签"
         "格洛克手枪左轮沙漠之鹰冲锋枪双持霰弹枪突击步枪榴弹连发狙击枪爆炸十字弩"
         "轻机枪转轮加特林火箭筒高斯粒子炮胶子光束炮蜂巢枪电击步枪孢子发射器传送蛇鲨虫群"
         "医疗包瞬间护甲适配觉醒上限长跳模块藤壶钩爪手雷炸弹绊雷撬棍管钳近战"
-        "热键经典开关客户端仅发送指令全部扣款与发枪由服务端校验"
-        "购买成功金币不足未取得有效暂时无法消费无效的商品编号操作过快稍后再试"
-        "已触发未知返回状态毛玻璃透明度开关"
+        "热键经典开关毛玻璃透明度仿风格选择要进入的功能模块所有子菜单左上角均可聊天指令也可直达"
+        "购买成功金币不足未取得有效暂时无法消费无效的商品编号操作过快稍后再试已触发未知返回状态"
+        "尚未解锁该大招大招释放期间不可切换无效的大招参数已开启已关闭"
+        "经济调整调试与难度管理服务端二次鉴权外观皮肤切换个人战斗特效战绩等级强化血甲常用快捷键"
     );
     builder.BuildRanges(&s_customRanges);
 
     for (const char* path : candidates) {
         DWORD attr = GetFileAttributesA(path);
         if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
-            if (io.Fonts->AddFontFromFileTTF(path, 16.0f, nullptr, s_customRanges.Data)) {
-                BootLog("Loaded CJK font (SimplifiedCommon + catalog glyphs) OK");
+            if (io.Fonts->AddFontFromFileTTF(path, bakeFontPx, nullptr, s_customRanges.Data)) {
+                g_bakedFontPx = bakeFontPx;
+                char msg[128];
+                std::snprintf(msg, sizeof(msg), "Loaded CJK font OK (baked=%.0fpx)", bakeFontPx);
+                BootLog(msg);
                 return;
             }
         }
     }
+    g_bakedFontPx = 13.0f;
     io.Fonts->AddFontDefault();
-    BootLog("Fallback to default ImGui font");
 }
 
 void EnsureImGuiInit(HWND hwnd) {
     if (g_imguiReady || !hwnd) return;
     g_gameHwnd = hwnd;
 
+    RECT initRc{};
+    GetClientRect(hwnd, &initRc);
+    const float initW = static_cast<float>(std::max<LONG>(640, initRc.right - initRc.left));
+    const float initH = static_cast<float>(std::max<LONG>(480, initRc.bottom - initRc.top));
+    float ipx = 0.0f, ipy = 0.0f, ipw = 0.0f, iph = 0.0f;
+    in4::GetMainPanelRect(initW, initH, ipx, ipy, ipw, iph);
+    const float initScale = in4::ComputeUiScale(ipw, iph);
+    const float bakeFontPx = std::clamp(std::floor(16.0f * initScale + 0.5f), 16.0f, 28.0f);
+
     const char* glVer = reinterpret_cast<const char*>(glGetString(GL_VERSION));
     const char* glRen = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
     {
         char info[256];
-        std::snprintf(info, sizeof(info), "GL: ver='%s' renderer='%s'", glVer ? glVer : "NULL", glRen ? glRen : "NULL");
+        std::snprintf(info, sizeof(info), "GL: ver='%s' renderer='%s' vp=%.0fx%.0f panel=%.0fx%.0f scale=%.2f",
+                      glVer ? glVer : "NULL", glRen ? glRen : "NULL", initW, initH, ipw, iph, initScale);
         BootLog(info);
     }
 
-    BootLog("EnsureImGuiInit: creating isolated ImGuiContext (OpenGL3 backend)");
     g_in4Ctx = ImGui::CreateContext(nullptr);
     bool gl3Ok = false;
     {
         in4::ScopedImGuiContext scope(g_in4Ctx);
         ImGuiIO& io = ImGui::GetIO();
-        io.IniFilename = nullptr; // zero config collision with ProjectSvenDivision
+        io.IniFilename = nullptr;
         io.LogFilename = nullptr;
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
         in4::ApplySdivTacticalTheme();
-        LoadCjkFontLocked();
+        LoadCjkFontLocked(bakeFontPx);
+        in4::SyncShdUiScale(ipw, iph, g_bakedFontPx);
         ImGui_ImplWin32_Init(hwnd);
-        // Auto-select #version 130 (desktop OpenGL 3.0+) compatible with both GL 3.x/4.x compat and core
         gl3Ok = ImGui_ImplOpenGL3_Init(nullptr);
-    }
-
-    {
-        char b[96];
-        std::snprintf(b, sizeof(b), "ImGui_ImplOpenGL3_Init: %s", gl3Ok ? "OK" : "FAILED");
-        BootLog(b);
     }
 
     g_origWndProc = reinterpret_cast<WNDPROC>(
@@ -364,13 +403,14 @@ void EnsureImGuiInit(HWND hwnd) {
     cb.captureMouse    = &EngineCaptureMouseOnce;
     cb.onOpenEdge      = &OnPanelOpenEdge;
     in4::InitInput(hwnd, g_origWndProc, g_in4Ctx, in4::kDefaultHotkey, cb);
-    RefreshHotkeyFromCvar();
+    ApplyHotkeyString(g_uiConfig.hotkey);
     g_imguiReady = true;
-    BootLog("EnsureImGuiInit: READY");
+    BootLog(gl3Ok ? "EnsureImGuiInit: READY (v2.0 GL3)" : "EnsureImGuiInit: GL3 FAILED");
 }
 
 void ShutdownImGui() {
     if (!g_imguiReady) return;
+    SaveConfigIfDirty();
     in4::ShutdownInput();
     g_backdropBlur.Shutdown();
     if (g_gameHwnd && g_origWndProc) {
@@ -391,29 +431,24 @@ void ShutdownImGui() {
 }
 
 bool CanSafelyOpenPanel() {
-    return g_catalogLoaded && g_imguiReady;
+    return (g_catalogLoaded || g_ultLoaded) && g_imguiReady;
 }
 
-void SafeSetPanelOpen(bool open) {
-    if (open && !CanSafelyOpenPanel()) {
-        ConPrint("[In4UI] Render context not ready yet; refusing to lock input. Check in4_ui_boot.log.\n");
-        BootLog("SafeSetPanelOpen(true) blocked: render context not ready");
+void SafeOpenPanel(in4::PanelId target) {
+    if (!CanSafelyOpenPanel()) {
+        ConPrint("[In4UI] Render context not ready yet; check in4_ui_boot.log.\n");
         return;
     }
-    in4::SetPanelOpen(open);
+    if (target == in4::PanelId::Buy && !g_catalogLoaded) target = in4::PanelId::Home;
+    if (target == in4::PanelId::Ult && !g_ultLoaded) target = in4::PanelId::Home;
+    g_state.activePanel = target;
+    in4::SetPanelOpen(true);
 }
 
-void RenderOverlayFrame(HDC hdc, const char* sourceTag) {
-    if (!hdc || !g_catalogLoaded || wglGetCurrentContext() == nullptr) return;
+void RenderOverlayFrame(HDC hdc) {
+    if (!hdc || !(g_catalogLoaded || g_ultLoaded) || wglGetCurrentContext() == nullptr) return;
     HWND hwnd = WindowFromDC(hdc);
     if (!hwnd) return;
-
-    if (!g_loggedRenderPath) {
-        g_loggedRenderPath = true;
-        char b[160];
-        std::snprintf(b, sizeof(b), "First render frame via %s (hwnd=%p)", sourceTag, static_cast<void*>(hwnd));
-        BootLog(b);
-    }
 
     EnsureImGuiInit(hwnd);
     if (!in4::IsPanelOpen()) return;
@@ -425,79 +460,57 @@ void RenderOverlayFrame(HDC hdc, const char* sourceTag) {
         if (prevFbo != 0) g_glBindFramebuffer(kGL_DRAW_FRAMEBUFFER, 0);
     }
 
-    // Clear stale GL errors before diagnosing our first open frame
-    if (!g_loggedOpenFrame) {
-        while (glGetError() != GL_NO_ERROR) {}
-    }
-
-    bool closeReq = false;
-    int vtxCount = 0;
-    int cmdLists = 0;
-    int atlasW = 0, atlasH = 0;
-    unsigned long long fontTexId = 0;
-    float dispW = 0.0f, dispH = 0.0f;
-    GLenum glErrNewFrame = 0;
-    GLenum glErrRender = 0;
-
     RECT rc{};
     GetClientRect(hwnd, &rc);
     const int fbW = rc.right - rc.left;
     const int fbH = rc.bottom - rc.top;
 
-    // Capture & blur the backbuffer behind our !buy window (ONLY when open & blur enabled)
     unsigned int blurTexId = 0;
     if (in4::GetShdThemePrefs().blurEnabled && fbW > 8 && fbH > 8) {
         float px = 0.0f, py = 0.0f, pw = 0.0f, ph = 0.0f;
-        in4::GetBuyPanelRect(static_cast<float>(fbW), static_cast<float>(fbH), px, py, pw, ph);
+        in4::GetMainPanelRect(static_cast<float>(fbW), static_cast<float>(fbH), px, py, pw, ph);
         blurTexId = g_backdropBlur.CaptureAndBlur(static_cast<int>(px), static_cast<int>(py),
                                                   static_cast<int>(pw), static_cast<int>(ph),
                                                   fbW, fbH);
     }
 
+    bool closeReq = false;
     {
         in4::ScopedImGuiContext scope(g_in4Ctx);
         ImGuiIO& io = ImGui::GetIO();
         io.MouseDrawCursor = true;
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplWin32_NewFrame();
-        if (!g_loggedOpenFrame) glErrNewFrame = glGetError();
-
         if (io.DisplaySize.x <= 1.0f || io.DisplaySize.y <= 1.0f) {
             io.DisplaySize = ImVec2(static_cast<float>(fbW), static_cast<float>(fbH));
         }
-        dispW = io.DisplaySize.x;
-        dispH = io.DisplaySize.y;
-        atlasW = io.Fonts->TexWidth;
-        atlasH = io.Fonts->TexHeight;
-        fontTexId = static_cast<unsigned long long>(io.Fonts->TexID);
+        {
+            float px = 0.0f, py = 0.0f, pw = 0.0f, ph = 0.0f;
+            in4::GetMainPanelRect(io.DisplaySize.x, io.DisplaySize.y, px, py, pw, ph);
+            in4::SyncShdUiScale(pw, ph, g_bakedFontPx);
+        }
 
         ImGui::NewFrame();
-        in4::RenderBuyPanel(g_catalog, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId);
+        if (g_state.activePanel == in4::PanelId::Buy && g_catalogLoaded) {
+            if (in4::RenderBuyPanel(g_catalog, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId)) {
+                g_state.activePanel = in4::PanelId::Home;
+            }
+        } else if (g_state.activePanel == in4::PanelId::Ult && g_ultLoaded) {
+            if (in4::RenderUltPanel(g_ultCatalog, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId)) {
+                g_state.activePanel = in4::PanelId::Home;
+            }
+        } else {
+            in4::RenderHomePanel(g_catalog, g_ultCatalog, g_state, NowSec(), &closeReq, blurTexId);
+        }
         ImGui::Render();
 
-        ImDrawData* dd = ImGui::GetDrawData();
-        if (dd) {
-            vtxCount = dd->TotalVtxCount;
-            cmdLists = dd->CmdListsCount;
+        if (ImDrawData* dd = ImGui::GetDrawData()) {
             ImGui_ImplOpenGL3_RenderDrawData(dd);
         }
-        if (!g_loggedOpenFrame) glErrRender = glGetError();
     }
 
     if (g_glBindFramebuffer && prevFbo != 0) {
         g_glBindFramebuffer(kGL_DRAW_FRAMEBUFFER, static_cast<GLuint>(prevFbo));
-    }
-
-    if (!g_loggedOpenFrame) {
-        g_loggedOpenFrame = true;
-        char b[256];
-        std::snprintf(b, sizeof(b),
-            "OpenFrameGL3[%s]: disp=%.0fx%.0f vtx=%d lists=%d atlas=%dx%d tex=%llu "
-            "prevFbo=%d errNF=0x%X errRD=0x%X conn=%d buy=%d",
-            sourceTag, dispW, dispH, vtxCount, cmdLists, atlasW, atlasH, fontTexId,
-            prevFbo, static_cast<unsigned>(glErrNewFrame), static_cast<unsigned>(glErrRender),
-            g_state.connected ? 1 : 0, g_state.buy.valid ? 1 : 0);
-        BootLog(b);
     }
 
     if (closeReq) {
@@ -511,51 +524,24 @@ int __MsgFunc_TextMsg(const char* pszName, int iSize, void* pbuf) {
     if (pbuf && iSize >= 2) {
         const auto* bytes = static_cast<const uint8_t*>(pbuf);
         const int dest = bytes[0];
-        const char* text = reinterpret_cast<const char*>(bytes + 1);
-        const size_t maxLen = static_cast<size_t>(iSize - 1);
-        const size_t len = strnlen(text, maxLen);
-        std::string_view sv(text, len);
+        if (dest == kHudPrintConsole) {
+            const char* text = reinterpret_cast<const char*>(bytes + 1);
+            const size_t maxLen = static_cast<size_t>(iSize - 1);
+            const size_t len = strnlen(text, maxLen);
+            std::string_view sv(text, len);
 
-        // Log any message mentioning IN4 (regardless of dest) or the first 5 TextMsg packets for diagnostics
-        const bool mentionsIn4 = (sv.find("IN4") != std::string_view::npos);
-        if (mentionsIn4 || g_textMsgLogCount < 5) {
-            if (!mentionsIn4) ++g_textMsgLogCount;
-            char hexBuf[64] = {};
-            size_t dumpN = (len < 12) ? len : 12;
-            char* p = hexBuf;
-            for (size_t i = 0; i < dumpN; ++i) {
-                p += std::snprintf(p, 4, "%02X ", static_cast<unsigned>(bytes[1 + i]));
+            if (in4::IsIn4WireMessage(sv)) {
+                in4::HandleWireMessage(sv, g_catalog, g_ultCatalog, g_state, NowSec());
+                if (g_state.openRequested) {
+                    g_state.openRequested = false;
+                    SafeOpenPanel(g_state.openTarget);
+                }
+                if (g_state.closeRequested) {
+                    g_state.closeRequested = false;
+                    in4::SetPanelOpen(false);
+                }
+                return 1;
             }
-            char line[200];
-            std::snprintf(line, sizeof(line), "TextMsgRX dest=%d len=%u hex=[%s] txt='%.40s'",
-                          dest, static_cast<unsigned>(len), hexBuf, text);
-            BootLog(line);
-        }
-
-        if (dest == kHudPrintConsole && in4::IsIn4WireMessage(sv)) {
-            in4::HandleWireMessage(sv, g_catalog, g_state, NowSec());
-            if (g_state.connected && !g_loggedWireHello) {
-                g_loggedWireHello = true;
-                BootLog("Wire RX: HELLO received");
-            }
-            if (g_state.buy.valid && !g_loggedWireBuy) {
-                g_loggedWireBuy = true;
-                char b[96];
-                std::snprintf(b, sizeof(b), "Wire RX: BUY money=%d flags=%u ap=%d",
-                              g_state.buy.money, g_state.buy.flags, g_state.buy.maxAp);
-                BootLog(b);
-            }
-            if (g_state.openRequested) {
-                g_state.openRequested = false;
-                BootLog("Wire RX: OPEN|buy");
-                SafeSetPanelOpen(true);
-            }
-            if (g_state.closeRequested) {
-                g_state.closeRequested = false;
-                BootLog("Wire RX: CLOSE");
-                in4::SetPanelOpen(false);
-            }
-            return 1; // consumed: do not print raw \x01IN4| line to console
         }
     }
     return g_origTextMsg ? g_origTextMsg(pszName, iSize, pbuf) : 0;
@@ -563,70 +549,50 @@ int __MsgFunc_TextMsg(const char* pszName, int iSize, void* pbuf) {
 
 BOOL WINAPI Hooked_GdiSwapBuffers(HDC hdc) {
     g_gdiSwapSeen = true;
-    RenderOverlayFrame(hdc, "gdi32!SwapBuffers");
+    RenderOverlayFrame(hdc);
     return g_origGdiSwap ? g_origGdiSwap(hdc) : FALSE;
 }
 
 BOOL WINAPI Hooked_WglSwapBuffers(HDC hdc) {
     g_wglSwapSeen = true;
     if (!g_gdiSwapSeen) {
-        RenderOverlayFrame(hdc, "opengl32!wglSwapBuffers");
+        RenderOverlayFrame(hdc);
     }
     return g_origWglSwap ? g_origWglSwap(hdc) : FALSE;
 }
 
 void HookTextMsgIfReady() {
     if (g_userMsgHooked || !g_pMetaHookAPI || !g_pMetaHookAPI->HookUserMsg) return;
-    BootLog("HookTextMsgIfReady: calling HookUserMsg(TextMsg)");
     pfnUserMsgHook orig = g_pMetaHookAPI->HookUserMsg("TextMsg", &__MsgFunc_TextMsg);
     if (orig) {
         g_origTextMsg = orig;
         g_userMsgHooked = true;
-        BootLog("HookTextMsgIfReady: OK");
-    } else {
-        BootLog("HookTextMsgIfReady: returned NULL (will retry in VidInit)");
     }
 }
 
 void HookSwapBuffersIfReady() {
     if (!g_pMetaHookAPI || !g_pMetaHookAPI->InlineHook) return;
-
     if (!g_gdiSwapHook) {
-        HMODULE hGdi = GetModuleHandleA("gdi32.dll");
-        if (hGdi) {
-            void* pfn = reinterpret_cast<void*>(GetProcAddress(hGdi, "SwapBuffers"));
-            if (pfn) {
-                BootLog("HookSwapBuffers: InlineHook(gdi32!SwapBuffers)");
+        if (HMODULE hGdi = GetModuleHandleA("gdi32.dll")) {
+            if (void* pfn = reinterpret_cast<void*>(GetProcAddress(hGdi, "SwapBuffers"))) {
                 g_gdiSwapHook = g_pMetaHookAPI->InlineHook(pfn, reinterpret_cast<void*>(&Hooked_GdiSwapBuffers),
                                                            reinterpret_cast<void**>(&g_origGdiSwap));
-                BootLog(g_gdiSwapHook ? "HookSwapBuffers: gdi32 OK" : "HookSwapBuffers: gdi32 failed");
             }
         }
     }
-
     if (!g_wglSwapHook) {
-        HMODULE hGL = GetModuleHandleA("opengl32.dll");
-        if (hGL) {
-            void* pfn = reinterpret_cast<void*>(GetProcAddress(hGL, "wglSwapBuffers"));
-            if (pfn) {
-                BootLog("HookSwapBuffers: InlineHook(opengl32!wglSwapBuffers)");
+        if (HMODULE hGL = GetModuleHandleA("opengl32.dll")) {
+            if (void* pfn = reinterpret_cast<void*>(GetProcAddress(hGL, "wglSwapBuffers"))) {
                 g_wglSwapHook = g_pMetaHookAPI->InlineHook(pfn, reinterpret_cast<void*>(&Hooked_WglSwapBuffers),
                                                            reinterpret_cast<void**>(&g_origWglSwap));
-                BootLog(g_wglSwapHook ? "HookSwapBuffers: opengl32 OK" : "HookSwapBuffers: opengl32 failed");
             }
         }
     }
 }
 
 void Cmd_Toggle(void) {
-    if (!g_catalogLoaded) {
-        LoadCatalogNextToDll();
-        if (!g_catalogLoaded) {
-            ConPrint("[In4UI] shop_v1.json not found next to In4Ui.dll!\n");
-            return;
-        }
-    }
-    SafeSetPanelOpen(!in4::IsPanelOpen());
+    if (in4::IsPanelOpen()) in4::SetPanelOpen(false);
+    else SafeOpenPanel(in4::PanelId::Home);
 }
 
 void Cmd_Hello(void) {
@@ -637,67 +603,65 @@ void Cmd_Hello(void) {
 void Cmd_Status(void) {
     if (!gEngfuncs.Con_Printf) return;
     gEngfuncs.Con_Printf(
-        "[In4UI] v1.3 GL3 | catalog=%s (%u) | imgui=%d | gdi=%d wgl=%d hud=%d | conn=%d buy=%d mis=%d open=%d key=%s\n",
-        g_catalogLoaded ? g_catalogPathUsed.c_str() : "MISSING",
-        static_cast<unsigned>(g_catalog.items.size()),
+        "[In4UI] v2.0 | shop=%d(%u) ult=%d(%u) | imgui=%d | conn=%d buyCap=%d ultCap=%d admin=%d | key=%s blur=%d alpha=%.2f\n",
+        g_catalogLoaded ? 1 : 0, static_cast<unsigned>(g_catalog.items.size()),
+        g_ultLoaded ? 1 : 0, static_cast<unsigned>(g_ultCatalog.guns.size()),
         g_imguiReady ? 1 : 0,
-        g_gdiSwapSeen ? 1 : 0,
-        g_wglSwapSeen ? 1 : 0,
-        g_hudRedrawSeen ? 1 : 0,
         g_state.connected ? 1 : 0,
         g_state.hasBuyCap ? 1 : 0,
-        g_state.shopVerMismatch ? 1 : 0,
-        in4::IsPanelOpen() ? 1 : 0,
-        (g_cvHotkey && g_cvHotkey->string) ? g_cvHotkey->string : "O");
+        g_state.hasUltCap ? 1 : 0,
+        g_state.IsAdmin() ? 1 : 0,
+        g_uiConfig.hotkey.c_str(),
+        in4::GetShdThemePrefs().blurEnabled ? 1 : 0,
+        in4::GetShdThemePrefs().glassAlpha);
 }
 
 // ==================== Client Export Hooks ====================
 
 void HUD_Init(void) {
-    BootLog("HUD_Init: enter");
+    BootLog("HUD_Init: v2.0 enter");
     if (gExportfuncs.HUD_Init) gExportfuncs.HUD_Init();
-    BootLog("HUD_Init: after orig HUD_Init");
 
-    LoadCatalogNextToDll();
-    BootLog(g_catalogLoaded ? "HUD_Init: catalog loaded OK" : "HUD_Init: catalog MISSING");
+    EnsureDllDir();
+    if (!g_configPath.empty() && in4::LoadUiConfig(g_configPath, g_uiConfig)) {
+        in4::GetShdThemePrefs().blurEnabled = g_uiConfig.blurEnabled;
+        in4::GetShdThemePrefs().glassAlpha  = g_uiConfig.glassAlpha;
+        BootLog("HUD_Init: loaded in4_ui.cfg");
+    }
+
+    LoadCatalogsNextToDll();
+    BootLog(g_catalogLoaded ? "HUD_Init: shop_v1.json OK" : "HUD_Init: shop_v1.json MISSING");
+    BootLog(g_ultLoaded ? "HUD_Init: ult_v1.json OK" : "HUD_Init: ult_v1.json MISSING");
 
     if (gEngfuncs.pfnRegisterVariable) {
-        g_cvHotkey = gEngfuncs.pfnRegisterVariable("in4_ui_key", "O", FCVAR_CLIENTDLL | FCVAR_ARCHIVE);
-        RefreshHotkeyFromCvar();
-        BootLog("HUD_Init: cvar registered");
+        g_cvHotkey = gEngfuncs.pfnRegisterVariable("in4_ui_key", g_uiConfig.hotkey.c_str(), FCVAR_CLIENTDLL | FCVAR_ARCHIVE);
+        ApplyHotkeyString(g_uiConfig.hotkey);
     }
     if (gEngfuncs.pfnAddCommand) {
         gEngfuncs.pfnAddCommand("in4_ui_toggle", &Cmd_Toggle);
         gEngfuncs.pfnAddCommand("in4_ui_hello",  &Cmd_Hello);
         gEngfuncs.pfnAddCommand("in4_ui_status", &Cmd_Status);
-        BootLog("HUD_Init: commands registered");
     }
 
     HookTextMsgIfReady();
     HookSwapBuffersIfReady();
-    BootLog("HUD_Init: exit");
+    BootLog("HUD_Init: v2.0 exit");
 }
 
 int HUD_VidInit(void) {
-    BootLog("HUD_VidInit: enter");
     in4::SetPanelOpen(false);
-    // Do NOT wipe g_state here: Sven Co-op often fires a second HUD_VidInit right after
-    // In4Bridge's RestorePrefDelayed sends HELLO|1|1|buy on connect.
     RefreshHotkeyFromCvar();
     int ret = gExportfuncs.HUD_VidInit ? gExportfuncs.HUD_VidInit() : 1;
     HookTextMsgIfReady();
     HookSwapBuffersIfReady();
-    BootLog("HUD_VidInit: exit");
     return ret;
 }
 
 int HUD_Redraw(float time, int intermission) {
     int ret = gExportfuncs.HUD_Redraw ? gExportfuncs.HUD_Redraw(time, intermission) : 1;
     g_hudRedrawSeen = true;
-    if (!g_gdiSwapSeen && !g_wglSwapSeen) {
-        if (++g_hudRedrawSkip >= 30) {
-            RenderOverlayFrame(wglGetCurrentDC(), "HUD_Redraw fallback");
-        }
+    if (!g_gdiSwapSeen && !g_wglSwapSeen && ++g_hudRedrawSkip >= 30) {
+        RenderOverlayFrame(wglGetCurrentDC());
     }
     return ret;
 }
@@ -708,6 +672,7 @@ void HUD_Reset(void) {
 }
 
 void HUD_Shutdown(void) {
+    SaveConfigIfDirty();
     in4::SetPanelOpen(false);
     g_state.ResetSession();
     if (gExportfuncs.HUD_Shutdown) gExportfuncs.HUD_Shutdown();
@@ -723,7 +688,7 @@ int HUD_Key_Event(int down, int keynum, const char* pszCurrentBinding) {
     if (down && keynum == g_toggleHlKey && (!gEngfuncs.Con_IsVisible || !gEngfuncs.Con_IsVisible())) {
         RefreshHotkeyFromCvar();
         if (CanSafelyOpenPanel()) {
-            SafeSetPanelOpen(true);
+            SafeOpenPanel(in4::PanelId::Home);
             return 0;
         }
     }
@@ -740,7 +705,7 @@ void IPluginsV4::Init(metahook_api_t* pAPI, mh_interface_t* pInterface, mh_engin
     g_pMetaSave    = pSave;
     ResetBootLog();
     char buf[160];
-    std::snprintf(buf, sizeof(buf), "Init: mhApiVer=%d engType=%d build=%lu",
+    std::snprintf(buf, sizeof(buf), "Init v2.0: mhApiVer=%d engType=%d build=%lu",
                   pInterface ? pInterface->MetaHookAPIVersion : -1,
                   (pAPI && pAPI->GetEngineType) ? pAPI->GetEngineType() : -1,
                   (pAPI && pAPI->GetEngineBuildnum) ? static_cast<unsigned long>(pAPI->GetEngineBuildnum()) : 0UL);
@@ -748,7 +713,7 @@ void IPluginsV4::Init(metahook_api_t* pAPI, mh_interface_t* pInterface, mh_engin
 }
 
 void IPluginsV4::Shutdown(void) {
-    BootLog("Shutdown: enter");
+    SaveConfigIfDirty();
     in4::SetPanelOpen(false);
     g_state.ResetSession();
     if (g_gdiSwapHook && g_pMetaHookAPI && g_pMetaHookAPI->UnHook) {
@@ -760,19 +725,13 @@ void IPluginsV4::Shutdown(void) {
         g_wglSwapHook = nullptr;
     }
     ShutdownImGui();
-    BootLog("Shutdown: exit");
 }
 
 void IPluginsV4::LoadEngine(cl_enginefunc_t* pEngfuncs) {
-    BootLog("LoadEngine: enter");
-    if (pEngfuncs) {
-        std::memcpy(&gEngfuncs, pEngfuncs, sizeof(gEngfuncs));
-    }
-    BootLog("LoadEngine: exit");
+    if (pEngfuncs) std::memcpy(&gEngfuncs, pEngfuncs, sizeof(gEngfuncs));
 }
 
 void IPluginsV4::LoadClient(cl_exportfuncs_t* pExportFuncs) {
-    BootLog("LoadClient: enter");
     if (!pExportFuncs) return;
     std::memcpy(&gExportfuncs, pExportFuncs, sizeof(gExportfuncs));
     pExportFuncs->HUD_Init      = &HUD_Init;
@@ -781,7 +740,6 @@ void IPluginsV4::LoadClient(cl_exportfuncs_t* pExportFuncs) {
     pExportFuncs->HUD_Reset     = &HUD_Reset;
     pExportFuncs->HUD_Shutdown  = &HUD_Shutdown;
     pExportFuncs->HUD_Key_Event = &HUD_Key_Event;
-    BootLog("LoadClient: exit");
 }
 
 void IPluginsV4::ExitGame(int) {
@@ -789,7 +747,7 @@ void IPluginsV4::ExitGame(int) {
 }
 
 const char* IPluginsV4::GetVersion(void) {
-    return "In4UI v1.4.2 (phase1: !buy SHD Glass)";
+    return "In4UI v2.0.1 (phase2: Home + !buy + !ult)";
 }
 
 EXPOSE_SINGLE_INTERFACE(IPluginsV4, IPluginsV4, METAHOOK_PLUGIN_API_VERSION_V4);

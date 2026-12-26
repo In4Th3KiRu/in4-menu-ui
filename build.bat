@@ -18,17 +18,18 @@ if not exist build-obj mkdir build-obj
 set "IMGUI=third_party\imgui"
 set "MH=third_party\metahooksv\MetaHook"
 
-echo [1/3] Compiling and running C++ protocol unit tests...
+echo [1/4] Compiling and running C++ protocol unit tests...
 cl /nologo /std:c++17 /utf-8 /EHsc /W4 /O2 /MT ^
     /Isrc ^
     /DIN4_CATALOG_PATH=\"catalog/shop_v1.json\" ^
-    src\in4_net.cpp src\catalog_loader.cpp tests\test_protocol.cpp ^
+    /DIN4_ULT_CATALOG_PATH=\"catalog/ult_v1.json\" ^
+    src\in4_net.cpp src\catalog_loader.cpp src\in4_config.cpp tests\test_protocol.cpp ^
     /Fe:build-obj\in4_protocol_tests.exe /Fo:build-obj\
 if errorlevel 1 goto :fail
 build-obj\in4_protocol_tests.exe
 if errorlevel 1 goto :fail
 
-echo [2/3] Compiling In4Ui.dll (Win32 x86, Release, static CRT)...
+echo [2/4] Compiling In4Ui.dll (Win32 x86, Release, static CRT)...
 cl /nologo /std:c++17 /utf-8 /EHsc /W3 /wd4828 /O2 /MT /LD ^
     /DWIN32 /DWIN32_LEAN_AND_MEAN /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS ^
     /Isrc /I"%IMGUI%" /I"%IMGUI%\backends" ^
@@ -36,7 +37,8 @@ cl /nologo /std:c++17 /utf-8 /EHsc /W3 /wd4828 /O2 /MT /LD ^
     /I"%MH%\include\HLSDK\common" /I"%MH%\include\HLSDK\engine" ^
     /I"%MH%\include\HLSDK\cl_dll" /I"%MH%\include\HLSDK\public" ^
     /I"%MH%\include\HLSDK\pm_shared" ^
-    src\in4_net.cpp src\catalog_loader.cpp src\in4_input.cpp src\shd_blur.cpp src\ui_buy.cpp src\plugin_main.cpp ^
+    src\in4_net.cpp src\catalog_loader.cpp src\in4_config.cpp src\in4_input.cpp ^
+    src\shd_blur.cpp src\shd_theme.cpp src\ui_home.cpp src\ui_buy.cpp src\ui_ult.cpp src\plugin_main.cpp ^
     "%MH%\include\HLSDK\common\interface.cpp" ^
     "%IMGUI%\imgui.cpp" "%IMGUI%\imgui_draw.cpp" "%IMGUI%\imgui_tables.cpp" "%IMGUI%\imgui_widgets.cpp" ^
     "%IMGUI%\backends\imgui_impl_win32.cpp" "%IMGUI%\backends\imgui_impl_opengl3.cpp" ^
@@ -44,8 +46,17 @@ cl /nologo /std:c++17 /utf-8 /EHsc /W3 /wd4828 /O2 /MT /LD ^
     /link opengl32.lib user32.lib gdi32.lib
 if errorlevel 1 goto :fail
 
-echo [3/3] Copying shop_v1.json to dist\...
+echo [3/4] Cleaning link artifacts and verifying CreateInterface export...
+del /Q dist\In4Ui.exp dist\In4Ui.lib 2>nul
+dumpbin /exports dist\In4Ui.dll | findstr /C:"CreateInterface" >nul
+if errorlevel 1 (
+    echo [ERROR] CreateInterface export missing!
+    goto :fail
+)
+
+echo [4/4] Copying catalogs to dist\...
 copy /Y catalog\shop_v1.json dist\shop_v1.json >nul
+copy /Y catalog\ult_v1.json dist\ult_v1.json >nul
 
 echo.
 echo === SUCCESS! Output files in dist\ ===

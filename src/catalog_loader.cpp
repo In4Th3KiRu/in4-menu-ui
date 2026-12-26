@@ -25,7 +25,7 @@ struct JsonValue {
     const Array&  AsArray()  const { return std::get<Array>(data); }
     const std::string& AsString() const { return std::get<std::string>(data); }
     int64_t AsInt() const { return std::get<int64_t>(data); }
-    bool AsBool()   const { return std::get<bool>(data); }
+    bool AsBool()   const noexcept { return std::get<bool>(data); }
 
     const JsonValue* Get(const char* key) const noexcept {
         if (!IsObject()) return nullptr;
@@ -180,6 +180,15 @@ private:
     }
 };
 
+std::string ReadWholeFile(const std::string& path, bool& ok) {
+    std::ifstream ifs(path, std::ios::binary);
+    if (!ifs.is_open()) { ok = false; return {}; }
+    std::ostringstream oss;
+    oss << ifs.rdbuf();
+    ok = true;
+    return oss.str();
+}
+
 } // namespace
 
 bool LoadShopCatalogFromJson(const std::string& jsonText, ShopCatalog& out, std::string& errOut) {
@@ -245,14 +254,82 @@ bool LoadShopCatalogFromJson(const std::string& jsonText, ShopCatalog& out, std:
 }
 
 bool LoadShopCatalogFromFile(const std::string& path, ShopCatalog& out, std::string& errOut) {
-    std::ifstream ifs(path, std::ios::binary);
-    if (!ifs.is_open()) {
-        errOut = "Cannot open catalog file: " + path;
+    bool ok = false;
+    std::string text = ReadWholeFile(path, ok);
+    if (!ok) { errOut = "Cannot open catalog file: " + path; return false; }
+    return LoadShopCatalogFromJson(text, out, errOut);
+}
+
+bool LoadUltCatalogFromJson(const std::string& jsonText, UltCatalog& out, std::string& errOut) {
+    JsonValue root;
+    JsonParser parser(jsonText);
+    if (!parser.Parse(root, errOut)) return false;
+    if (!root.IsObject()) { errOut = "Ult catalog root must be JSON object"; return false; }
+
+    const auto* vVer = root.Get("ult_ver");
+    const auto* vProto = root.Get("proto_ver");
+    const auto* vGuns = root.Get("guns");
+    if (!vVer || !vVer->IsInt() || !vProto || !vProto->IsInt() || !vGuns || !vGuns->IsArray()) {
+        errOut = "Missing required fields: ult_ver / proto_ver / guns";
         return false;
     }
-    std::ostringstream oss;
-    oss << ifs.rdbuf();
-    return LoadShopCatalogFromJson(oss.str(), out, errOut);
+
+    UltCatalog cat;
+    cat.ultVer = static_cast<int>(vVer->AsInt());
+    cat.protoVer = static_cast<int>(vProto->AsInt());
+
+    for (const auto& entry : vGuns->AsArray()) {
+        const auto* vIdx   = entry.Get("idx");
+        const auto* vTag   = entry.Get("tag");
+        const auto* vName  = entry.Get("name");
+        const auto* vGrp   = entry.Get("group");
+        const auto* vGrpN  = entry.Get("group_name");
+        const auto* vUlts  = entry.Get("ults");
+        if (!vIdx || !vIdx->IsInt() || !vTag || !vTag->IsString() || !vName || !vName->IsString()
+            || !vGrp || !vGrp->IsInt() || !vGrpN || !vGrpN->IsString() || !vUlts || !vUlts->IsArray()
+            || vUlts->AsArray().size() != 3) {
+            errOut = "Malformed gun entry in ult catalog";
+            return false;
+        }
+        UltGun g;
+        g.idx = static_cast<int>(vIdx->AsInt());
+        g.tag = vTag->AsString();
+        g.name = vName->AsString();
+        g.group = static_cast<int>(vGrp->AsInt());
+        g.groupName = vGrpN->AsString();
+        for (size_t s = 0; s < 3; ++s) {
+            const auto& u = vUlts->AsArray()[s];
+            const auto* un = u.Get("name");
+            const auto* ut = u.Get("time");
+            const auto* uw = u.Get("wait");
+            const auto* ub = u.Get("brief");
+            if (!un || !un->IsString() || !ut || !ut->IsInt() || !uw || !uw->IsInt() || !ub || !ub->IsString()) {
+                errOut = "Malformed ult entry in ult catalog";
+                return false;
+            }
+            g.ults[s].slot = static_cast<int>(s);
+            g.ults[s].name = un->AsString();
+            g.ults[s].timeSec = static_cast<int>(ut->AsInt());
+            g.ults[s].waitSec = static_cast<int>(uw->AsInt());
+            g.ults[s].brief = ub->AsString();
+        }
+        cat.guns.push_back(std::move(g));
+    }
+
+    if (static_cast<int>(cat.guns.size()) != kUltGunCount) {
+        errOut = "Ult catalog must contain exactly 28 guns";
+        return false;
+    }
+
+    out = std::move(cat);
+    return true;
+}
+
+bool LoadUltCatalogFromFile(const std::string& path, UltCatalog& out, std::string& errOut) {
+    bool ok = false;
+    std::string text = ReadWholeFile(path, ok);
+    if (!ok) { errOut = "Cannot open ult catalog file: " + path; return false; }
+    return LoadUltCatalogFromJson(text, out, errOut);
 }
 
 } // namespace in4

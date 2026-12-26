@@ -18,7 +18,13 @@ std::string TruncateUtf8(std::string_view input, size_t maxBytes);
 bool IsIn4WireMessage(std::string_view raw) noexcept;
 
 // Parses one incoming TextMsg string and updates AppState.
-// `nowSec` is monotonic seconds for toast expiry / pending lock handling.
+ParseResult HandleWireMessage(std::string_view raw,
+                              const ShopCatalog& catalog,
+                              const UltCatalog& ultCatalog,
+                              AppState& state,
+                              double nowSec);
+
+// Convenience overload when caller only holds ShopCatalog (e.g. legacy tests).
 ParseResult HandleWireMessage(std::string_view raw,
                               const ShopCatalog& catalog,
                               AppState& state,
@@ -27,9 +33,11 @@ ParseResult HandleWireMessage(std::string_view raw,
 // Encodes client-to-server console commands (ASCII only, safe with CCommand).
 std::string EncodeHelloCmd(bool enable, int clientVer = kExpectedProto);
 std::string EncodeBuyCmd(int itemIdx, int clientSeq = 0);
+std::string EncodeUltCmd(int gunIdx, int slot);
 std::string EncodeSyncCmd(std::string_view scope);
 
-// Maps ACK code to concise Chinese status text for the UI toast bar.
+// Maps ACK codes to concise Chinese status text for the UI toast bar.
 const char* AckCodeToText(int code) noexcept;
+const char* UltAckCodeToText(int code) noexcept;
 
 } // namespace in4
