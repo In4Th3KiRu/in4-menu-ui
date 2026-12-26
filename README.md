@@ -60,7 +60,7 @@
    ```text
    svencoop/metahook/plugins/
    ```
-3. 打开 **`svencoop/metahook/configs/plugins.lst`**，确认末尾包含一行（勿重复填写同一插件）：
+3. 打开 **`svencoop/metahook/configs/plugins.lst`**，确认末尾包含一行（勿重复填写同一插件，**不要把 `.json` 图鉴文件写进 `plugins.lst`**，否则启动会报 `Could not load "*.json.dll", Win32Error = 126`）：
    ```text
    In4Ui.dll
    ```
