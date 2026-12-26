@@ -37,9 +37,14 @@
   - 独立协议前缀 `\x01IN4|`（绝不碰 `\x01SDIV|`）、独立握手 `.in4_hello`、独立默认热键 **`O` 键**、独立 `ImGuiContext*`（`IniFilename = nullptr`）。
   - 全部校验与执行由服务端负责；保留 `!xxx fallback` / `!in4 off` 经典回退。
 
-<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/65461c1b-d93f-4d51-857c-b3ecce57148c" />
-<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/3891311d-b7c0-405b-a558-0e43154da53a" />
-<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/85727a37-8719-4bad-90d5-d282019f8126" />
+<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/47789ecc-79bb-40a2-a7df-ffc3a0eaae55" />
+<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/139c637a-a067-46ba-bee2-8ebf8ee9dce5" />
+<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/f06498f4-c767-4904-b0d1-eeb070898ae2" />
+<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/ec3300b1-ebd8-4876-86cd-7e6525d4e9cf" />
+<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/8b473c73-6331-46cd-9d91-13cd31c0b4fd" />
+<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/390c66d7-3ead-4e5f-9df3-95bd5d1fb828" />
+<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/dc6a4515-fc09-48f6-9bdf-f01e60c262be" />
+<img width="2880" height="1800" alt="image" src="https://github.com/user-attachments/assets/75b55041-b597-4f29-852a-4e8dd934ddee" />
 
 ---
 
