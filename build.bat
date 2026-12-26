@@ -23,6 +23,7 @@ cl /nologo /std:c++17 /utf-8 /EHsc /W4 /O2 /MT ^
     /Isrc ^
     /DIN4_CATALOG_PATH=\"catalog/shop_v1.json\" ^
     /DIN4_ULT_CATALOG_PATH=\"catalog/ult_v1.json\" ^
+    /DIN4_AW_CATALOG_PATH=\"catalog/aw_v1.json\" ^
     src\in4_net.cpp src\catalog_loader.cpp src\in4_config.cpp tests\test_protocol.cpp ^
     /Fe:build-obj\in4_protocol_tests.exe /Fo:build-obj\
 if errorlevel 1 goto :fail
@@ -38,7 +39,7 @@ cl /nologo /std:c++17 /utf-8 /EHsc /W3 /wd4828 /O2 /MT /LD ^
     /I"%MH%\include\HLSDK\cl_dll" /I"%MH%\include\HLSDK\public" ^
     /I"%MH%\include\HLSDK\pm_shared" ^
     src\in4_net.cpp src\catalog_loader.cpp src\in4_config.cpp src\in4_input.cpp ^
-    src\shd_blur.cpp src\shd_theme.cpp src\ui_home.cpp src\ui_buy.cpp src\ui_ult.cpp src\plugin_main.cpp ^
+    src\shd_blur.cpp src\shd_theme.cpp src\ui_home.cpp src\ui_buy.cpp src\ui_ult.cpp src\ui_aw.cpp src\plugin_main.cpp ^
     "%MH%\include\HLSDK\common\interface.cpp" ^
     "%IMGUI%\imgui.cpp" "%IMGUI%\imgui_draw.cpp" "%IMGUI%\imgui_tables.cpp" "%IMGUI%\imgui_widgets.cpp" ^
     "%IMGUI%\backends\imgui_impl_win32.cpp" "%IMGUI%\backends\imgui_impl_opengl3.cpp" ^
@@ -57,6 +58,7 @@ if errorlevel 1 (
 echo [4/4] Copying catalogs to dist\...
 copy /Y catalog\shop_v1.json dist\shop_v1.json >nul
 copy /Y catalog\ult_v1.json dist\ult_v1.json >nul
+copy /Y catalog\aw_v1.json dist\aw_v1.json >nul
 
 echo.
 echo === SUCCESS! Output files in dist\ ===

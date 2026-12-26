@@ -30,6 +30,7 @@
 #include "in4_state.h"
 #include "shd_blur.h"
 #include "shd_theme.h"
+#include "ui_aw.h"
 #include "ui_buy.h"
 #include "ui_home.h"
 #include "ui_ult.h"
@@ -71,6 +72,7 @@ int               g_cursorAdded     = 0;
 
 in4::ShopCatalog      g_catalog;
 in4::UltCatalog       g_ultCatalog;
+in4::AwCatalog        g_awCatalog;
 in4::UiConfig         g_uiConfig;
 in4::AppState         g_state;
 in4::ShdBackdropBlur  g_backdropBlur;
@@ -80,6 +82,7 @@ WNDPROC               g_origWndProc      = nullptr;
 bool                  g_imguiReady       = false;
 bool                  g_catalogLoaded    = false;
 bool                  g_ultLoaded        = false;
+bool                  g_awLoaded         = false;
 bool                  g_userMsgHooked    = false;
 bool                  g_gdiSwapSeen      = false;
 bool                  g_wglSwapSeen      = false;
@@ -90,6 +93,7 @@ float                 g_bakedFontPx      = 16.0f;
 std::string           g_dllDir;
 std::string           g_catalogPathUsed;
 std::string           g_ultPathUsed;
+std::string           g_awPathUsed;
 std::string           g_configPath;
 std::string           g_bootLogPath;
 
@@ -293,6 +297,23 @@ void LoadCatalogsNextToDll() {
             break;
         }
     }
+
+    const std::string awCandidates[] = {
+        g_dllDir + "aw_v1.json",
+        g_dllDir + "catalog\\aw_v1.json",
+        g_dllDir + "in4_ui\\aw_v1.json",
+        g_dllDir + "in4_ui\\catalog\\aw_v1.json",
+    };
+    g_awLoaded = false;
+    g_awPathUsed.clear();
+    for (const auto& path : awCandidates) {
+        std::string err;
+        if (in4::LoadAwCatalogFromFile(path, g_awCatalog, err)) {
+            g_awLoaded = true;
+            g_awPathUsed = path;
+            break;
+        }
+    }
 }
 
 void LoadCjkFontLocked(float bakeFontPx) {
@@ -322,8 +343,16 @@ void LoadCjkFontLocked(float bakeFontPx) {
             builder.AddText(g.ults[s].brief.c_str());
         }
     }
+    for (const auto& g : g_awCatalog.guns) {
+        builder.AddText(g.name.c_str());
+        builder.AddText(g.crown.c_str());
+        for (int s = 0; s < 5; ++s) {
+            builder.AddText(g.stages[s].c_str());
+        }
+    }
     builder.AddText(
-        "主目录返回目录黑山商店武器大招终端觉醒商店武器专精纪录经验值与转生常用工具与玩法管理员命令"
+        "主目录返回目录黑山商店武器大招终端觉醒商店进度与设置武器专精纪录经验值与转生常用工具与玩法管理员命令"
+        "觉醒面板弹道特效单击双击长按定位手持全部已觉醒五觉收藏未觉冠名终极分距已达成进行中未达成前往该武器晋升"
         "可用后续接入仅管理员可见双击释放手持未识别定位当前未满级满级解锁三觉五觉全解要求此招已装备"
         "自动装备最高档技能结束后切换继承原冷却持续冷却"
         "黑山军火终端等待握手图鉴版本不匹配请回退桥接已连接赏金折关闭"
@@ -431,7 +460,7 @@ void ShutdownImGui() {
 }
 
 bool CanSafelyOpenPanel() {
-    return (g_catalogLoaded || g_ultLoaded) && g_imguiReady;
+    return (g_catalogLoaded || g_ultLoaded || g_awLoaded) && g_imguiReady;
 }
 
 void SafeOpenPanel(in4::PanelId target) {
@@ -441,12 +470,13 @@ void SafeOpenPanel(in4::PanelId target) {
     }
     if (target == in4::PanelId::Buy && !g_catalogLoaded) target = in4::PanelId::Home;
     if (target == in4::PanelId::Ult && !g_ultLoaded) target = in4::PanelId::Home;
+    if (target == in4::PanelId::Aw  && !g_awLoaded)  target = in4::PanelId::Home;
     g_state.activePanel = target;
     in4::SetPanelOpen(true);
 }
 
 void RenderOverlayFrame(HDC hdc) {
-    if (!hdc || !(g_catalogLoaded || g_ultLoaded) || wglGetCurrentContext() == nullptr) return;
+    if (!hdc || !(g_catalogLoaded || g_ultLoaded || g_awLoaded) || wglGetCurrentContext() == nullptr) return;
     HWND hwnd = WindowFromDC(hdc);
     if (!hwnd) return;
 
@@ -499,6 +529,15 @@ void RenderOverlayFrame(HDC hdc) {
             if (in4::RenderUltPanel(g_ultCatalog, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId)) {
                 g_state.activePanel = in4::PanelId::Home;
             }
+        } else if (g_state.activePanel == in4::PanelId::Aw && g_awLoaded) {
+            int jumpGun = -1;
+            auto nav = in4::RenderAwPanel(g_awCatalog, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId, &jumpGun);
+            if (nav == in4::AwNavAction::BackToHome) {
+                g_state.activePanel = in4::PanelId::Home;
+            } else if (nav == in4::AwNavAction::OpenUlt && g_ultLoaded) {
+                in4::SetUltSelectedGun(jumpGun);
+                g_state.activePanel = in4::PanelId::Ult;
+            }
         } else {
             in4::RenderHomePanel(g_catalog, g_ultCatalog, g_state, NowSec(), &closeReq, blurTexId);
         }
@@ -531,7 +570,7 @@ int __MsgFunc_TextMsg(const char* pszName, int iSize, void* pbuf) {
             std::string_view sv(text, len);
 
             if (in4::IsIn4WireMessage(sv)) {
-                in4::HandleWireMessage(sv, g_catalog, g_ultCatalog, g_state, NowSec());
+                in4::HandleWireMessage(sv, g_catalog, g_ultCatalog, g_awCatalog, g_state, NowSec());
                 if (g_state.openRequested) {
                     g_state.openRequested = false;
                     SafeOpenPanel(g_state.openTarget);
@@ -603,13 +642,15 @@ void Cmd_Hello(void) {
 void Cmd_Status(void) {
     if (!gEngfuncs.Con_Printf) return;
     gEngfuncs.Con_Printf(
-        "[In4UI] v2.0 | shop=%d(%u) ult=%d(%u) | imgui=%d | conn=%d buyCap=%d ultCap=%d admin=%d | key=%s blur=%d alpha=%.2f\n",
+        "[In4UI] v2.1 | shop=%d(%u) ult=%d(%u) aw=%d(%u) | imgui=%d | conn=%d caps=%d%d%d admin=%d | key=%s blur=%d alpha=%.2f\n",
         g_catalogLoaded ? 1 : 0, static_cast<unsigned>(g_catalog.items.size()),
         g_ultLoaded ? 1 : 0, static_cast<unsigned>(g_ultCatalog.guns.size()),
+        g_awLoaded ? 1 : 0, static_cast<unsigned>(g_awCatalog.guns.size()),
         g_imguiReady ? 1 : 0,
         g_state.connected ? 1 : 0,
         g_state.hasBuyCap ? 1 : 0,
         g_state.hasUltCap ? 1 : 0,
+        g_state.hasAwCap ? 1 : 0,
         g_state.IsAdmin() ? 1 : 0,
         g_uiConfig.hotkey.c_str(),
         in4::GetShdThemePrefs().blurEnabled ? 1 : 0,
@@ -619,7 +660,7 @@ void Cmd_Status(void) {
 // ==================== Client Export Hooks ====================
 
 void HUD_Init(void) {
-    BootLog("HUD_Init: v2.0 enter");
+    BootLog("HUD_Init: v2.1 enter");
     if (gExportfuncs.HUD_Init) gExportfuncs.HUD_Init();
 
     EnsureDllDir();
@@ -632,6 +673,7 @@ void HUD_Init(void) {
     LoadCatalogsNextToDll();
     BootLog(g_catalogLoaded ? "HUD_Init: shop_v1.json OK" : "HUD_Init: shop_v1.json MISSING");
     BootLog(g_ultLoaded ? "HUD_Init: ult_v1.json OK" : "HUD_Init: ult_v1.json MISSING");
+    BootLog(g_awLoaded ? "HUD_Init: aw_v1.json OK" : "HUD_Init: aw_v1.json MISSING");
 
     if (gEngfuncs.pfnRegisterVariable) {
         g_cvHotkey = gEngfuncs.pfnRegisterVariable("in4_ui_key", g_uiConfig.hotkey.c_str(), FCVAR_CLIENTDLL | FCVAR_ARCHIVE);
@@ -645,7 +687,7 @@ void HUD_Init(void) {
 
     HookTextMsgIfReady();
     HookSwapBuffersIfReady();
-    BootLog("HUD_Init: v2.0 exit");
+    BootLog("HUD_Init: v2.1 exit");
 }
 
 int HUD_VidInit(void) {

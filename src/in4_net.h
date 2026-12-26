@@ -21,10 +21,17 @@ bool IsIn4WireMessage(std::string_view raw) noexcept;
 ParseResult HandleWireMessage(std::string_view raw,
                               const ShopCatalog& catalog,
                               const UltCatalog& ultCatalog,
+                              const AwCatalog& awCatalog,
                               AppState& state,
                               double nowSec);
 
-// Convenience overload when caller only holds ShopCatalog (e.g. legacy tests).
+// Convenience overloads for callers/tests without full catalogs.
+ParseResult HandleWireMessage(std::string_view raw,
+                              const ShopCatalog& catalog,
+                              const UltCatalog& ultCatalog,
+                              AppState& state,
+                              double nowSec);
+
 ParseResult HandleWireMessage(std::string_view raw,
                               const ShopCatalog& catalog,
                               AppState& state,
@@ -34,10 +41,12 @@ ParseResult HandleWireMessage(std::string_view raw,
 std::string EncodeHelloCmd(bool enable, int clientVer = kExpectedProto);
 std::string EncodeBuyCmd(int itemIdx, int clientSeq = 0);
 std::string EncodeUltCmd(int gunIdx, int slot);
+std::string EncodeAwCmd(int action, int arg = 0);
 std::string EncodeSyncCmd(std::string_view scope);
 
 // Maps ACK codes to concise Chinese status text for the UI toast bar.
 const char* AckCodeToText(int code) noexcept;
 const char* UltAckCodeToText(int code) noexcept;
+const char* AwAckCodeToText(int code) noexcept;
 
 } // namespace in4

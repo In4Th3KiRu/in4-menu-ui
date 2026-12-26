@@ -10,4 +10,7 @@ bool LoadShopCatalogFromFile(const std::string& path, ShopCatalog& out, std::str
 bool LoadUltCatalogFromJson(const std::string& jsonText, UltCatalog& out, std::string& errOut);
 bool LoadUltCatalogFromFile(const std::string& path, UltCatalog& out, std::string& errOut);
 
+bool LoadAwCatalogFromJson(const std::string& jsonText, AwCatalog& out, std::string& errOut);
+bool LoadAwCatalogFromFile(const std::string& path, AwCatalog& out, std::string& errOut);
+
 } // namespace in4

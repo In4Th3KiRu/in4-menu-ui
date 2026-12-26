@@ -332,4 +332,74 @@ bool LoadUltCatalogFromFile(const std::string& path, UltCatalog& out, std::strin
     return LoadUltCatalogFromJson(text, out, errOut);
 }
 
+bool LoadAwCatalogFromJson(const std::string& jsonText, AwCatalog& out, std::string& errOut) {
+    JsonValue root;
+    JsonParser parser(jsonText);
+    if (!parser.Parse(root, errOut)) return false;
+    if (!root.IsObject()) { errOut = "Aw catalog root must be JSON object"; return false; }
+
+    const auto* vVer   = root.Get("aw_ver");
+    const auto* vGates = root.Get("gates");
+    const auto* vGuns  = root.Get("guns");
+    if (!vVer || !vVer->IsInt() || !vGates || !vGates->IsArray() || vGates->AsArray().size() != 6
+        || !vGuns || !vGuns->IsArray()) {
+        errOut = "Missing required fields: aw_ver / gates / guns";
+        return false;
+    }
+
+    AwCatalog cat;
+    cat.awVer = static_cast<int>(vVer->AsInt());
+    for (size_t i = 0; i < 6; ++i) {
+        if (!vGates->AsArray()[i].IsInt()) {
+            errOut = "Invalid gate value in aw catalog";
+            return false;
+        }
+        cat.gates[i] = static_cast<int>(vGates->AsArray()[i].AsInt());
+    }
+
+    for (const auto& entry : vGuns->AsArray()) {
+        const auto* vIdx    = entry.Get("idx");
+        const auto* vTag    = entry.Get("tag");
+        const auto* vName   = entry.Get("name");
+        const auto* vGrp    = entry.Get("group");
+        const auto* vCrown  = entry.Get("crown");
+        const auto* vStages = entry.Get("stages");
+        if (!vIdx || !vIdx->IsInt() || !vTag || !vTag->IsString() || !vName || !vName->IsString()
+            || !vGrp || !vGrp->IsInt() || !vCrown || !vCrown->IsString()
+            || !vStages || !vStages->IsArray() || vStages->AsArray().size() != 5) {
+            errOut = "Malformed gun entry in aw catalog";
+            return false;
+        }
+        AwGun g;
+        g.idx   = static_cast<int>(vIdx->AsInt());
+        g.tag   = vTag->AsString();
+        g.name  = vName->AsString();
+        g.group = static_cast<int>(vGrp->AsInt());
+        g.crown = vCrown->AsString();
+        for (size_t s = 0; s < 5; ++s) {
+            if (!vStages->AsArray()[s].IsString()) {
+                errOut = "Invalid stage name in aw catalog";
+                return false;
+            }
+            g.stages[s] = vStages->AsArray()[s].AsString();
+        }
+        cat.guns.push_back(std::move(g));
+    }
+
+    if (static_cast<int>(cat.guns.size()) != kAwGunCount) {
+        errOut = "Aw catalog must contain exactly 28 guns";
+        return false;
+    }
+
+    out = std::move(cat);
+    return true;
+}
+
+bool LoadAwCatalogFromFile(const std::string& path, AwCatalog& out, std::string& errOut) {
+    bool ok = false;
+    std::string text = ReadWholeFile(path, ok);
+    if (!ok) { errOut = "Cannot open aw catalog file: " + path; return false; }
+    return LoadAwCatalogFromJson(text, out, errOut);
+}
+
 } // namespace in4

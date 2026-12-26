@@ -48,6 +48,13 @@ void SendUltAction(AppState& state, double nowSec, SendCmdFn sendCmd, int gunIdx
 
 } // namespace
 
+void SetUltSelectedGun(int gunIdx) {
+    if (gunIdx >= 0 && gunIdx < kUltGunCount) {
+        g_selectedGun = gunIdx;
+        g_autoPickedHeld = true;
+    }
+}
+
 bool RenderUltPanel(const UltCatalog& catalog,
                     AppState& state,
                     double nowSec,

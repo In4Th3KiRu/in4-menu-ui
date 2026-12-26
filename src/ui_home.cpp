@@ -38,7 +38,7 @@ void RenderHomePanel(const ShopCatalog& shopCat,
     const float innerRight = wx + ww - padX;
     const float innerW = innerRight - innerLeft;
 
-    const char* pillTxt = state.connected ? "桥接已连接 v2" : "等待握手 (.in4_hello 1)";
+    const char* pillTxt = state.connected ? "桥接已连接 v3" : "等待握手 (.in4_hello 1)";
     ImU32 pillBg  = state.connected ? GlassCol(46, 204, 113, 0.90f) : GlassCol(245, 130, 31, 0.20f);
     ImU32 pillBdr = state.connected ? theme::kGreen : theme::kOrange;
     ImU32 pillCol = state.connected ? theme::kTextDark : theme::kAmber;
@@ -73,7 +73,7 @@ void RenderHomePanel(const ShopCatalog& shopCat,
     static const DirCard kCards[] = {
         { "BLACK MESA ARMORY",   "黑山商店",         "28 件武器/补给、核心套装、全图鉴满配、重买与幸运骰子", "!buy",        true,  PanelId::Buy,  false },
         { "ULTIMATE LOADOUT",    "武器大招终端",     "28 把武器 × 3 种大招可视化选择、手持高亮与自动装备开关", "!ult",        true,  PanelId::Ult,  false },
-        { "AWAKENING SHOP",      "觉醒商店",         "五阶觉醒进度查看、觉醒点与武器外观皮肤切换",           "!aw",         false, PanelId::Home, false },
+        { "AWAKENING TERMINAL",  "觉醒进度与设置",   "28 把武器五阶觉醒进度、冠名等级、HUD/弹道开关与 R 键模式", "!aw",        true,  PanelId::Aw,   false },
         { "WEAPON MASTERY",      "武器专精 & 纪录",  "18 组基础专精进度、个人战斗特效与战绩纪录",           "!wm / !fx",   false, PanelId::Home, false },
         { "PRESTIGE & SKILLS",   "经验值与转生",     "等级进度、转生强化血甲上限（300）与 11 大转生技能",    "!xp",         false, PanelId::Home, false },
         { "UTILITY & EVENTS",    "常用工具与玩法",   "幸运骰子、音效、夜视、血条、传送与存读点快捷控制",     "!rtd / !goto",false, PanelId::Home, false },

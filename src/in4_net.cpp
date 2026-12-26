@@ -100,6 +100,16 @@ void SetUltToast(AppState& state, int code, int gunIdx, int slot, const UltCatal
     state.toast.expireAt = nowSec + 3.5;
 }
 
+void SetAwToast(AppState& state, int code, double nowSec) {
+    const bool isWarn = (code == kAwAckRateLim);
+    const bool isErr  = (code == kAwAckBadArgs);
+    state.toast.active = true;
+    state.toast.isError = isErr;
+    state.toast.isWarn = isWarn;
+    state.toast.text = AwAckCodeToText(code);
+    state.toast.expireAt = nowSec + 3.5;
+}
+
 } // namespace
 
 std::string TruncateUtf8(std::string_view input, size_t maxBytes) {
@@ -120,6 +130,7 @@ bool IsIn4WireMessage(std::string_view raw) noexcept {
 ParseResult HandleWireMessage(std::string_view raw,
                               const ShopCatalog& catalog,
                               const UltCatalog& ultCatalog,
+                              const AwCatalog& awCatalog,
                               AppState& state,
                               double nowSec) {
     if (!IsIn4WireMessage(raw)) {
@@ -143,6 +154,7 @@ ParseResult HandleWireMessage(std::string_view raw,
     if (type == "HELLO") {
         // v1: HELLO|proto|shopVer|caps
         // v2: HELLO|proto|shopVer|caps|ultVer|permFlags
+        // v3: HELLO|proto|shopVer|caps|ultVer|permFlags|awVer
         if (f.size() < 4) return ParseResult::ConsumedBad;
         int proto = 0, shopVer = 0;
         if (!ParseIntStrict(f[1], proto, 1, 999)) return ParseResult::ConsumedBad;
@@ -152,6 +164,7 @@ ParseResult HandleWireMessage(std::string_view raw,
         state.serverShopVer = shopVer;
         state.hasBuyCap = HasCap(f[3], "buy");
         state.hasUltCap = HasCap(f[3], "ult");
+        state.hasAwCap  = HasCap(f[3], "aw");
         state.shopVerMismatch = (catalog.catalogVer > 0 && shopVer != catalog.catalogVer);
 
         if (f.size() >= 5) {
@@ -165,6 +178,13 @@ ParseResult HandleWireMessage(std::string_view raw,
             int perms = 0;
             if (ParseIntStrict(f[5], perms, 0, 65535)) {
                 state.permFlags = static_cast<uint32_t>(perms);
+            }
+        }
+        if (f.size() >= 7) {
+            int awVer = 0;
+            if (ParseIntStrict(f[6], awVer, 1, 9999)) {
+                state.serverAwVer = awVer;
+                state.awVerMismatch = (awCatalog.awVer > 0 && awVer != awCatalog.awVer);
             }
         }
         return ParseResult::Consumed;
@@ -182,6 +202,11 @@ ParseResult HandleWireMessage(std::string_view raw,
             state.openTarget = PanelId::Ult;
             return ParseResult::Consumed;
         }
+        if (f[1] == "aw") {
+            state.openRequested = true;
+            state.openTarget = PanelId::Aw;
+            return ParseResult::Consumed;
+        }
         if (f[1] == "home") {
             state.openRequested = true;
             state.openTarget = PanelId::Home;
@@ -192,11 +217,12 @@ ParseResult HandleWireMessage(std::string_view raw,
 
     if (type == "CLOSE") {
         if (f.size() < 2) return ParseResult::ConsumedBad;
-        if (f[1] == "*" || f[1] == "buy" || f[1] == "ult") {
+        if (f[1] == "*" || f[1] == "buy" || f[1] == "ult" || f[1] == "aw") {
             state.closeRequested = true;
             if (f[1] == "*") {
                 state.pendingBuyLock = false;
                 state.pendingUltLock = false;
+                state.pendingAwLock = false;
             }
             return ParseResult::Consumed;
         }
@@ -252,7 +278,81 @@ ParseResult HandleWireMessage(std::string_view raw,
         return ParseResult::Consumed;
     }
 
+    if (type == "AWH") {
+        // AWH|<seq>|<curGun>|<collection>|<flags>|<28-char ranks 0..5>
+        if (f.size() < 6) return ParseResult::ConsumedBad;
+        int seq = 0, curGun = -1, coll = 0, flags = 0;
+        if (!ParseIntStrict(f[1], seq, 1, 999999999)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[2], curGun, -1, kAwGunCount - 1)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[3], coll, 0, kAwGunCount)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[4], flags, 0, 255)) return ParseResult::ConsumedBad;
+        if (f[5].size() != kAwGunCount) return ParseResult::ConsumedBad;
+
+        int ranks[kAwGunCount];
+        for (int i = 0; i < kAwGunCount; ++i) {
+            char rc = f[5][i];
+            if (rc < '0' || rc > '5') return ParseResult::ConsumedBad;
+            ranks[i] = static_cast<int>(rc - '0');
+        }
+
+        state.aw.valid = true;
+        state.aw.seq = seq;
+        state.aw.curGun = curGun;
+        state.aw.collection = coll;
+        state.aw.flags = static_cast<uint32_t>(flags);
+        for (int i = 0; i < kAwGunCount; ++i) {
+            state.aw.ranks[i] = ranks[i];
+        }
+        return ParseResult::Consumed;
+    }
+
+    if (type == "AWX") {
+        // AWX|<seq>|<0|1>|<14 comma-separated ax values>
+        if (f.size() < 4) return ParseResult::ConsumedBad;
+        int seq = 0, part = 0;
+        if (!ParseIntStrict(f[1], seq, 1, 999999999)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[2], part, 0, 1)) return ParseResult::ConsumedBad;
+
+        int vals[14];
+        int count = 0;
+        size_t start = 0;
+        while (start <= f[3].size()) {
+            size_t pos = f[3].find(',', start);
+            std::string_view tok = (pos == std::string_view::npos)
+                ? f[3].substr(start)
+                : f[3].substr(start, pos - start);
+            if (count >= 14) return ParseResult::ConsumedBad;
+            if (!ParseIntStrict(tok, vals[count], 0, 9999999)) return ParseResult::ConsumedBad;
+            ++count;
+            if (pos == std::string_view::npos) break;
+            start = pos + 1;
+        }
+        if (count != 14) return ParseResult::ConsumedBad;
+
+        const int base = part * 14;
+        for (int i = 0; i < 14; ++i) {
+            state.aw.ax[base + i] = vals[i];
+        }
+        if (part == 0) state.aw.hasPart0 = true;
+        else state.aw.hasPart1 = true;
+        state.aw.seq = seq;
+        return ParseResult::Consumed;
+    }
+
     if (type == "ACK") {
+        if (f.size() < 5) return ParseResult::ConsumedBad;
+        if (f[1] == "aw") {
+            int seq = 0, code = 0, val = 0;
+            if (!ParseIntStrict(f[2], seq, 0, 255)) return ParseResult::ConsumedBad;
+            if (!ParseIntStrict(f[3], code, 0, 255)) return ParseResult::ConsumedBad;
+            if (!ParseIntStrict(f[4], val, 0, 255)) return ParseResult::ConsumedBad;
+
+            state.pendingAwLock = false;
+            state.lastAwAckSeq = seq;
+            state.lastAwAckCode = code;
+            SetAwToast(state, code, nowSec);
+            return ParseResult::Consumed;
+        }
         if (f.size() < 6) return ParseResult::ConsumedBad;
         if (f[1] == "buy") {
             int seq = 0, code = 0, itemIdx = 0, money = 0;
@@ -290,10 +390,20 @@ ParseResult HandleWireMessage(std::string_view raw,
 
 ParseResult HandleWireMessage(std::string_view raw,
                               const ShopCatalog& catalog,
+                              const UltCatalog& ultCatalog,
+                              AppState& state,
+                              double nowSec) {
+    static const AwCatalog kEmptyAw;
+    return HandleWireMessage(raw, catalog, ultCatalog, kEmptyAw, state, nowSec);
+}
+
+ParseResult HandleWireMessage(std::string_view raw,
+                              const ShopCatalog& catalog,
                               AppState& state,
                               double nowSec) {
     static const UltCatalog kEmptyUlt;
-    return HandleWireMessage(raw, catalog, kEmptyUlt, state, nowSec);
+    static const AwCatalog kEmptyAw;
+    return HandleWireMessage(raw, catalog, kEmptyUlt, kEmptyAw, state, nowSec);
 }
 
 std::string EncodeHelloCmd(bool enable, int clientVer) {
@@ -318,8 +428,18 @@ std::string EncodeUltCmd(int gunIdx, int slot) {
     return ".in4_cmd ult " + std::to_string(gunIdx) + " " + std::to_string(slot);
 }
 
+std::string EncodeAwCmd(int action, int arg) {
+    if (action == 1 || action == 2) {
+        return ".in4_cmd aw " + std::to_string(action) + " 0";
+    }
+    if (action == 3 && arg >= 1 && arg <= 3) {
+        return ".in4_cmd aw 3 " + std::to_string(arg);
+    }
+    return {};
+}
+
 std::string EncodeSyncCmd(std::string_view scope) {
-    if (scope != "buy" && scope != "ult" && scope != "all") return {};
+    if (scope != "buy" && scope != "ult" && scope != "aw" && scope != "all") return {};
     return ".in4_cmd sync " + std::string(scope);
 }
 
@@ -347,6 +467,21 @@ const char* UltAckCodeToText(int code) noexcept {
         case kUltAckAutoOff: return "已关闭自动装备最高档大招";
         case kUltAckRateLim: return "操作过快，请稍后再试";
         default:             return "未知大招返回状态";
+    }
+}
+
+const char* AwAckCodeToText(int code) noexcept {
+    switch (code) {
+        case kAwAckHudOn:   return "已开启觉醒面板 HUD";
+        case kAwAckHudOff:  return "已关闭觉醒面板 HUD";
+        case kAwAckFxOn:    return "已开启个人弹道特效";
+        case kAwAckFxOff:   return "已关闭个人弹道特效";
+        case kAwAckModeR1:  return "大招触发模式: 单击 R";
+        case kAwAckModeR2:  return "大招触发模式: 双击 R (默认)";
+        case kAwAckModeR3:  return "大招触发模式: 长按 R";
+        case kAwAckBadArgs: return "无效的觉醒设置参数";
+        case kAwAckRateLim: return "操作过快，请稍后再试";
+        default:            return "未知觉醒返回状态";
     }
 }
 

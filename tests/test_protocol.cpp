@@ -15,6 +15,10 @@
 #define IN4_ULT_CATALOG_PATH "catalog/ult_v1.json"
 #endif
 
+#ifndef IN4_AW_CATALOG_PATH
+#define IN4_AW_CATALOG_PATH "catalog/aw_v1.json"
+#endif
+
 static void TestIsolationAndIgnored() {
     in4::ShopCatalog cat;
     in4::AppState st;
@@ -103,6 +107,51 @@ static void TestCatalogAndProtocolV2Flow() {
     assert(st.ultVerMismatch && !st.IsAdmin());
 }
 
+static void TestAwCatalogAndProtocolV3Flow() {
+    in4::ShopCatalog shop;
+    in4::UltCatalog ult;
+    in4::AwCatalog aw;
+    std::string err;
+    assert(in4::LoadShopCatalogFromFile(IN4_CATALOG_PATH, shop, err));
+    assert(in4::LoadUltCatalogFromFile(IN4_ULT_CATALOG_PATH, ult, err));
+    assert(in4::LoadAwCatalogFromFile(IN4_AW_CATALOG_PATH, aw, err));
+    assert(aw.guns.size() == in4::kAwGunCount);
+    assert(aw.gates[1] == 500 && aw.gates[5] == 10000);
+
+    in4::AppState st;
+    assert(in4::HandleWireMessage("\x01IN4|HELLO|1|1|buy,ult,aw|1|1|1", shop, ult, aw, st, 1.0) == in4::ParseResult::Consumed);
+    assert(st.connected && st.hasAwCap && !st.awVerMismatch && st.IsAdmin());
+
+    // AWH: seq=3, curGun=4(.357), coll=2, flags=1|2|(2<<2)=11, ranks 28 chars
+    const std::string ranks = "5000500000000000000000000000";
+    const std::string awh = "\x01IN4|AWH|3|4|2|11|" + ranks;
+    assert(awh.size() < in4::kWirePrefixLen + in4::kMaxPayload);
+    assert(in4::HandleWireMessage(awh, shop, ult, aw, st, 1.1) == in4::ParseResult::Consumed);
+    assert(st.aw.valid && st.aw.curGun == 4 && st.aw.collection == 2);
+    assert(st.aw.IsHudOn() && st.aw.IsFxOn() && st.aw.ModeR() == 2);
+    assert(st.aw.ranks[0] == 5 && st.aw.ranks[4] == 5 && st.aw.ranks[1] == 0);
+
+    // AWX part 0 & part 1 (worst-case 7-digit values stay well below 168B!)
+    const std::string awx0 = "\x01IN4|AWX|3|0|18500,0,120,0,12000,0,0,0,0,0,0,0,0,0";
+    const std::string awx1 = "\x01IN4|AWX|3|1|0,0,0,0,0,0,0,0,0,0,0,0,0,0";
+    const std::string worst = "\x01IN4|AWX|999999|0|9999999,9999999,9999999,9999999,9999999,9999999,9999999,9999999,9999999,9999999,9999999,9999999,9999999,9999999";
+    assert(worst.size() <= in4::kWirePrefixLen + in4::kMaxPayload);
+    assert(in4::HandleWireMessage(awx0, shop, ult, aw, st, 1.2) == in4::ParseResult::Consumed);
+    assert(in4::HandleWireMessage(awx1, shop, ult, aw, st, 1.2) == in4::ParseResult::Consumed);
+    assert(st.aw.hasPart0 && st.aw.hasPart1 && st.aw.ax[0] == 18500 && st.aw.ax[4] == 12000);
+
+    assert(in4::HandleWireMessage("\x01IN4|ACK|aw|1|4|1", shop, ult, aw, st, 1.3) == in4::ParseResult::Consumed);
+    assert(st.toast.active && !st.toast.isError);
+    assert(in4::HandleWireMessage("\x01IN4|OPEN|aw", shop, ult, aw, st, 1.4) == in4::ParseResult::Consumed);
+    assert(st.openRequested && st.openTarget == in4::PanelId::Aw);
+
+    assert(in4::EncodeAwCmd(1) == ".in4_cmd aw 1 0");
+    assert(in4::EncodeAwCmd(2) == ".in4_cmd aw 2 0");
+    assert(in4::EncodeAwCmd(3, 1) == ".in4_cmd aw 3 1");
+    assert(in4::EncodeAwCmd(3, 4).empty());
+    assert(in4::EncodeSyncCmd("aw") == ".in4_cmd sync aw");
+}
+
 static void TestAdaptivePanelLayout() {
     struct Case { float w, h; };
     const Case cases[] = {
@@ -146,7 +195,8 @@ int main() {
     TestUtf8SafeTruncation();
     TestConfigPersistence();
     TestCatalogAndProtocolV2Flow();
+    TestAwCatalogAndProtocolV3Flow();
     TestAdaptivePanelLayout();
-    std::cout << "in4_protocol_tests (v2.0.2): ALL PASSED\n";
+    std::cout << "in4_protocol_tests (v2.1.0): ALL PASSED\n";
     return 0;
 }
