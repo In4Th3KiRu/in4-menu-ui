@@ -2,6 +2,8 @@
 
 面向 **Sven Co-op 5.26** 的独立 **MetaHookSv + Dear ImGui（OpenGL3）** 鼠标交互可视化菜单插件。
 
+> **重要提示（双端配套必需）**：仅玩家侧本地安装 `in4-menu-ui` **无法正常使用**，**还需要服务端（服主）在服务器上同步装好 `in4-menu-ui` 配套的 `In4Bridge.as` v6 桥接与相关插件**（可从 [In4-SvenCoop-Addons](https://github.com/In4Th3KiRu/In4-SvenCoop-Addons) 获取）。
+
 > **美术风格说明**：本项目图形界面**仿照 [ProjectSvenDivision](https://github.com/melon5595/ProjectSvenDivision) 的战术 HUD 美术风格设计**（SHD 橙细框、半透明毛玻璃模糊背景、锐利直角与底线分类页签），用于在保持视觉统一的同时，增强服务器玩家的交互式菜单体验。
 >
 > **完全独立实现**：未 fork 或修改 `ProjectSvenDivision` 源码；网络协议、握手指令、配置文件、`ImGuiContext*` 与快捷键均完全隔离，可与 `ProjectSvenDivision` 安全共存。
@@ -64,7 +66,7 @@
    ```text
    In4Ui.dll
    ```
-4. 通过 MetaHookSv 启动游戏进服即可（需服务端加载配套的 `In4Bridge.as` v6、`BuyMenu.as`、`WeaponMastery.as`、`CombatFeedback.as`、`PlayerXP.as` 与 `LightFarm.as`）。
+4. 通过 MetaHookSv 启动游戏进服即可。**注意：仅玩家侧本地安装 `in4-menu-ui` 无法正常使用，还需服主在服务端装好配套的 `In4Bridge.as` v6 桥接及 `BuyMenu.as`、`WeaponMastery.as`、`CombatFeedback.as`、`PlayerXP.as`、`LightFarm.as` 插件。**
 
 ### 常用按键与指令
 

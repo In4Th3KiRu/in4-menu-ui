@@ -8,7 +8,7 @@
 ## 1. 项目概览与依赖
 
 - **仓库**：`https://github.com/In4Th3KiRu/in4-menu-ui`（MIT License）
-- **配套服务端参考插件**：`https://github.com/In4Th3KiRu/In4-SvenCoop-Addons`（`plugins/In4Bridge.as` v6 + 联动示例）
+- **配套服务端参考插件**：`https://github.com/In4Th3KiRu/In4-SvenCoop-Addons`（`plugins/In4Bridge.as` v6 + 联动示例；**仅玩家本地安装客户端无法正常使用，服主必须在服务端同步部署桥接与配套插件**）
 - **美术风格来源**：[ProjectSvenDivision](https://github.com/melon5595/ProjectSvenDivision)（SHD 橙细框 + 半透明毛玻璃；代码与协议完全独立）
 - **编译环境（Windows x86）**：
   - MSVC Build Tools（x86 + Windows SDK，`build.bat` 默认查找 VS 18 BuildTools 路径，其他版本改第 5 行 `VCVARS` 即可）
