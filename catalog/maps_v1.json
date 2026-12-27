@@ -1502,6 +1502,30 @@
     {
       "name": "zero",
       "cat": 3
+    },
+    {
+      "name": "afraidofmonsters_lobby",
+      "cat": 3
+    },
+    {
+      "name": "aom_intro",
+      "cat": 3
+    },
+    {
+      "name": "aomdc_1intro",
+      "cat": 3
+    },
+    {
+      "name": "aomdc_2intro",
+      "cat": 3
+    },
+    {
+      "name": "aomdc_3intro",
+      "cat": 3
+    },
+    {
+      "name": "aomdc_4mother",
+      "cat": 3
     }
   ]
 }

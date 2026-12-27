@@ -297,7 +297,7 @@ int main() {
         in4::MapCatalog mc;
         std::string err;
         assert(in4::LoadMapCatalogFromFile(IN4_MAPS_CATALOG_PATH, mc, err));
-        assert(mc.maps.size() == 371);
+        assert(mc.maps.size() == 377);
     }
     {
         in4::FarmCatalog fc;
