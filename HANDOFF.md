@@ -41,7 +41,7 @@
 | `src/ui_xp.h/.cpp` | `!xp` 3 页等级转生/技能/光环 | 按服替换或移除 |
 | `src/ui_tools.h/.cpp` | 常用快捷指令面板（纯发 `say !xxx`，零服务端依赖） | **改按钮即可秒适配** |
 | `src/ui_maps.h/.cpp` | 可搜索地图提名浏览器（`nom` / `rnom` / `unnom` / 经典 `rtv`） | **换 `maps_v1.json` 即可复用** |
-| `src/ui_farm.h/.cpp` | 4 页管理员控制台（5 KPI、事件说明、开关、难度、50 词条） | 按服替换或移除 |
+| `src/ui_farm.h/.cpp` | 5 页管理员控制台（5 KPI、事件说明、开关、难度、50 词条、在线玩家武器专精清零管理） | 按服替换或移除 |
 | `catalog/*.json` | 7 份静态图鉴：`shop` / `ult` / `aw` / `wm` / `xp` / `maps` / `farm` | **按服替换（必须与 `dist/` 同版本）** |
 | `tests/test_protocol.cpp` | 纯 C++17 协议、图鉴、配置与布局单测 | **随协议/图鉴同步更新** |
 
@@ -66,6 +66,7 @@
 | `WMH` / `WML` / `WMP` / `WMR` / `WMK` | 头部 / 18 级 / 18 进度 / 战绩 / 28 武器击杀 | 武器专精、特效与纪录分片 |
 | `XP1` / `XP2` | 等级/转生/经验/技能掩码/血甲档位/外观 | 经验值与转生快照 |
 | `FM1` / `FM2` | 怪潮模式/开关位掩码/难度/50 词条禁用位/KPI/实体数 | **仅 `AdminOK` 管理员下发** |
+| `PLRS` / `PLR` | `PLRS\|seq` + `PLR\|slot\|name` 在线玩家列表 | **仅 `AdminOK` 管理员下发**（供「专精管理」页选择目标，调用服务端权威 `!wm set 0`） |
 | `ACK` | `ACK\|<buy\|ult\|aw\|wm\|xp\|farm>\|seq\|code[\|val...]` | 操作确认与底栏 Toast 提示 |
 
 ### 3.3 上行命令（Client → Server）

@@ -10,12 +10,16 @@ namespace in4 {
 
 namespace {
 
-int    g_farmTab = 0;       // 0=overview/events, 1=15 opts, 2=difficulty, 3=50 traits
+int    g_farmTab = 0;       // 0=overview/events, 1=15 opts, 2=difficulty, 3=50 traits, 4=wm reset
 int    g_traitCat = 0;      // 0=all, 1=1..14, 2=15..22, 3=23..30, 4=31..36, 5=37..45, 6=46..50
 char   g_traitSearch[64] = "";
 double g_farmSayCooldown = 0.0;
 double g_clearConfirmUntil = 0.0;
 double g_sweepConfirmUntil = 0.0;
+int    g_wmTargetSlot = 0;  // 0 = all online players, 1..32 = specific player slot
+int    g_wmSelectedGrp = 0; // 0..17 weapon mastery group index
+double g_wmGrpConfirmUntil = 0.0;
+double g_wmAllConfirmUntil = 0.0;
 
 bool ContainsCI(const std::string& hay, const char* needle) {
     if (!needle || needle[0] == '\0') return true;
@@ -316,9 +320,156 @@ void RenderTraitsTab(const FarmCatalog& catalog, AppState& state, double nowSec,
     ImGui::EndChild();
 }
 
+void RenderMasteryResetTab(const WmCatalog& wmCatalog, AppState& state, double nowSec, SendCmdFn sendCmd, float innerW, float bodyH) {
+    ImGui::PushStyleColor(ImGuiCol_Border, theme::kHairline);
+    ImGui::BeginChild("##farm_wm_reset", ImVec2(innerW, bodyH), true);
+    ImGui::PopStyleColor();
+
+    const float aw = ImGui::GetContentRegionAvail().x;
+    const float gap = ShdS(8.0f);
+    const bool canCtrl = state.connected && state.IsAdmin();
+
+    // Online player target row
+    ImGui::TextColored(ImColor(theme::kAmber).Value, "TARGET PLAYER / 选择要清除武器专精的在线玩家：");
+    if (!canCtrl) ImGui::BeginDisabled();
+    if (ImGui::Button("刷新玩家列表", ImVec2(ShdS(126.0f), ShdS(28.0f)))) {
+        if (sendCmd) sendCmd(EncodeSyncCmd("farm").c_str());
+    }
+    ImGui::SameLine(0.0f, gap);
+    ImGui::TextColored(ImColor(theme::kTextMuted).Value, "当前选中:");
+    ImGui::SameLine(0.0f, ShdS(6.0f));
+    std::string targetDesc = "全服在线 (all)";
+    if (g_wmTargetSlot > 0) {
+        std::string pName;
+        for (const auto& pl : state.farm.onlinePlayers) {
+            if (pl.slot == g_wmTargetSlot) { pName = pl.name; break; }
+        }
+        char tb[96];
+        if (!pName.empty()) std::snprintf(tb, sizeof(tb), "#%d %s", g_wmTargetSlot, pName.c_str());
+        else std::snprintf(tb, sizeof(tb), "#%d", g_wmTargetSlot);
+        targetDesc = tb;
+    }
+    ImGui::TextColored(ImColor(theme::kOrange).Value, "%s", targetDesc.c_str());
+
+    ImGui::Dummy(ImVec2(aw, ShdS(4.0f)));
+    const bool allSel = (g_wmTargetSlot == 0);
+    if (allSel) { ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange); ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark); }
+    if (ImGui::Button("全服在线 (all)", ImVec2(ShdS(130.0f), ShdS(28.0f)))) { g_wmTargetSlot = 0; g_wmGrpConfirmUntil = 0.0; g_wmAllConfirmUntil = 0.0; }
+    if (allSel) ImGui::PopStyleColor(2);
+
+    int col = 1;
+    for (const auto& pl : state.farm.onlinePlayers) {
+        if (col % 4 != 0) ImGui::SameLine(0.0f, gap);
+        const bool sel = (g_wmTargetSlot == pl.slot);
+        char lbl[96];
+        std::snprintf(lbl, sizeof(lbl), "#%d %s", pl.slot, pl.name.c_str());
+        if (sel) { ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange); ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark); }
+        ImGui::PushID(1100 + pl.slot);
+        if (ImGui::Button(lbl, ImVec2(ShdS(170.0f), ShdS(28.0f)))) {
+            g_wmTargetSlot = pl.slot;
+            g_wmGrpConfirmUntil = 0.0;
+            g_wmAllConfirmUntil = 0.0;
+        }
+        ImGui::PopID();
+        if (sel) ImGui::PopStyleColor(2);
+        ++col;
+    }
+    if (state.farm.onlinePlayers.empty()) {
+        ImGui::SameLine(0.0f, gap);
+        ImGui::TextColored(ImColor(theme::kTextMuted).Value, "（暂未收到在线列表，可点「刷新玩家列表」或手动输编号）");
+    }
+
+    ImGui::Dummy(ImVec2(aw, ShdS(4.0f)));
+    ImGui::TextColored(ImColor(theme::kTextMuted).Value, "手动指定玩家编号 (0=all, 1~32):");
+    ImGui::SameLine(0.0f, gap);
+    ImGui::SetNextItemWidth(ShdS(100.0f));
+    int manualSlot = g_wmTargetSlot;
+    if (ImGui::InputInt("##wm_slot_input", &manualSlot)) {
+        if (manualSlot < 0) manualSlot = 0;
+        if (manualSlot > 32) manualSlot = 32;
+        g_wmTargetSlot = manualSlot;
+    }
+
+    ImGui::Dummy(ImVec2(aw, ShdS(8.0f)));
+    ImGui::Separator();
+    ImGui::Dummy(ImVec2(aw, ShdS(6.0f)));
+
+    // 18 Weapon Mastery group selector
+    ImGui::TextColored(ImColor(theme::kAmber).Value, "WEAPON MASTERY GROUP / 选择要清零的专精组（18 组）：");
+    const int grpCount = static_cast<int>(wmCatalog.skills.size());
+    if (g_wmSelectedGrp >= grpCount && grpCount > 0) g_wmSelectedGrp = 0;
+    const int cols = 6;
+    const float gw = std::floor((aw - gap * (cols - 1)) / cols);
+    const float gh = ShdS(34.0f);
+    for (int i = 0; i < grpCount; ++i) {
+        if (i % cols != 0) ImGui::SameLine(0.0f, gap);
+        const bool sel = (g_wmSelectedGrp == i);
+        char lbl[64];
+        std::snprintf(lbl, sizeof(lbl), "%02d %s", i + 1, wmCatalog.skills[i].name.c_str());
+        if (sel) { ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange); ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark); }
+        ImGui::PushID(1200 + i);
+        if (ImGui::Button(lbl, ImVec2(gw, gh))) {
+            g_wmSelectedGrp = i;
+            g_wmGrpConfirmUntil = 0.0;
+        }
+        ImGui::PopID();
+        if (sel) ImGui::PopStyleColor(2);
+    }
+
+    ImGui::Dummy(ImVec2(aw, ShdS(10.0f)));
+    const char* selGrpName = (g_wmSelectedGrp >= 0 && g_wmSelectedGrp < grpCount)
+        ? wmCatalog.skills[g_wmSelectedGrp].name.c_str()
+        : "未知";
+
+    // Two-step destructive buttons (5s confirm)
+    const bool cfGrp = (nowSec < g_wmGrpConfirmUntil);
+    char grpBtn[128];
+    if (cfGrp) std::snprintf(grpBtn, sizeof(grpBtn), "再次确认: 清零「%s」Lv.0", selGrpName);
+    else std::snprintf(grpBtn, sizeof(grpBtn), "清除选中专精「%s」Lv.0", selGrpName);
+    ImGui::PushStyleColor(ImGuiCol_Button, cfGrp ? theme::kRed : GlassCol(255, 90, 82, 0.28f));
+    if (cfGrp) ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
+    if (ImGui::Button(grpBtn, ImVec2(ShdS(270.0f), ShdS(36.0f)))) {
+        if (cfGrp) {
+            g_wmGrpConfirmUntil = 0.0;
+            char cmd[64];
+            if (g_wmTargetSlot == 0) std::snprintf(cmd, sizeof(cmd), "!wm set 0 all %d", g_wmSelectedGrp + 1);
+            else std::snprintf(cmd, sizeof(cmd), "!wm set 0 #%d %d", g_wmTargetSlot, g_wmSelectedGrp + 1);
+            FireSayAdmin(state, nowSec, sendCmd, cmd);
+        } else {
+            g_wmGrpConfirmUntil = nowSec + 5.0;
+        }
+    }
+    if (cfGrp) ImGui::PopStyleColor();
+    ImGui::PopStyleColor();
+
+    ImGui::SameLine(0.0f, ShdS(10.0f));
+    const bool cfAll = (nowSec < g_wmAllConfirmUntil);
+    ImGui::PushStyleColor(ImGuiCol_Button, cfAll ? theme::kRed : GlassCol(255, 90, 82, 0.34f));
+    if (cfAll) ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
+    if (ImGui::Button(cfAll ? "再次确认: 清空该目标全部专精 Lv.0!" : "清空该目标全部专精 Lv.0 (慎用)", ImVec2(ShdS(280.0f), ShdS(36.0f)))) {
+        if (cfAll) {
+            g_wmAllConfirmUntil = 0.0;
+            char cmd[64];
+            if (g_wmTargetSlot == 0) std::snprintf(cmd, sizeof(cmd), "!wm set 0 all");
+            else std::snprintf(cmd, sizeof(cmd), "!wm set 0 #%d", g_wmTargetSlot);
+            FireSayAdmin(state, nowSec, sendCmd, cmd);
+        } else {
+            g_wmAllConfirmUntil = nowSec + 5.0;
+        }
+    }
+    if (cfAll) ImGui::PopStyleColor();
+    ImGui::PopStyleColor();
+    if (!canCtrl) ImGui::EndDisabled();
+
+    ImGui::Dummy(ImVec2(aw, ShdS(6.0f)));
+    ImGui::TextColored(ImColor(theme::kTextMuted).Value, "说明：清除专精会同步清零对应武器觉醒点并立即写盘，仅作用于当前在线玩家；服务端会再次校验管理员权限。");
+    ImGui::EndChild();
+}
+
 } // namespace
 
 bool RenderFarmPanel(const FarmCatalog& catalog,
+                     const WmCatalog& wmCatalog,
                      AppState& state,
                      double nowSec,
                      SendCmdFn sendCmd,
@@ -356,12 +507,12 @@ bool RenderFarmPanel(const FarmCatalog& catalog,
         return backClicked;
     }
 
-    // 4 Underline Tabs
+    // 5 Underline Tabs
     const float tabY = ImGui::GetCursorScreenPos().y;
     const float tabH = ShdS(30.0f);
     float tabX = innerLeft;
-    const char* tabNames[4] = { "总览与事件", "玩法开关 (15项)", "难度调整", "50 词条开关" };
-    for (int t = 0; t < 4; ++t) {
+    const char* tabNames[5] = { "总览与事件", "玩法开关 (15项)", "难度调整", "50 词条开关", "专精管理" };
+    for (int t = 0; t < 5; ++t) {
         const bool active = (g_farmTab == t);
         ImVec2 ts = ImGui::CalcTextSize(tabNames[t]);
         const float tw = ts.x + ShdS(26.0f);
@@ -390,7 +541,8 @@ bool RenderFarmPanel(const FarmCatalog& catalog,
     if (g_farmTab == 0) RenderOverviewTab(catalog, state, nowSec, sendCmd, innerW, bodyH);
     else if (g_farmTab == 1) RenderFeaturesTab(catalog, state, nowSec, sendCmd, innerW, bodyH);
     else if (g_farmTab == 2) RenderDifficultyTab(catalog, state, nowSec, sendCmd, innerW, bodyH);
-    else RenderTraitsTab(catalog, state, nowSec, sendCmd, innerW, bodyH);
+    else if (g_farmTab == 3) RenderTraitsTab(catalog, state, nowSec, sendCmd, innerW, bodyH);
+    else RenderMasteryResetTab(wmCatalog, state, nowSec, sendCmd, innerW, bodyH);
 
     DrawShdPanelFooter(dl, innerLeft, innerRight, 0.0f, state, nowSec,
                        "[O]/[ESC] 关闭  |  破坏性清场带 5 秒二次确认  |  全部操作经服务端校验");

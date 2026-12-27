@@ -460,6 +460,8 @@ void LoadCjkFontLocked(float bakeFontPx) {
         "总览与事件玩法开关难度调整词条开关活怪上限实体占用世界进度混沌血月峰值帧负载"
         "常规补检本图禁用已暂停低负载狂潮新版生效旧版伤害全局系数细项慎用一键清除敌怪并"
         "克制死亡神话娱乐关基础"
+        "专精管理选择要清零的在线玩家刷新列表当前选中全服暂未收到可点或手动输编号指定"
+        "组武器清除选中清空该目标全部对应觉醒立即写盘仅作用于服务端会再次校验权限说明"
     );
     builder.AddText(
         "共张可提名地图保持经典文字投票随机提名取消我的查看已发起搜地图名例如英文关键词实时过滤没有找到匹配换个试试"
@@ -692,7 +694,7 @@ void RenderOverlayFrame(HDC hdc) {
                 g_state.activePanel = in4::PanelId::Home;
             }
         } else if (g_state.activePanel == in4::PanelId::Farm) {
-            if (in4::RenderFarmPanel(g_farmCatalog, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId)) {
+            if (in4::RenderFarmPanel(g_farmCatalog, g_wmCatalog, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId)) {
                 g_state.activePanel = in4::PanelId::Home;
             }
         } else {

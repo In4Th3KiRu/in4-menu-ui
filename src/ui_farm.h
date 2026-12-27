@@ -3,8 +3,9 @@
 
 namespace in4 {
 
-// Renders the full 4-tab graphical admin !farm & !event console (double-verified server-side).
+// Renders the full 5-tab graphical admin !farm / !event / mastery-reset console (double-verified server-side).
 bool RenderFarmPanel(const FarmCatalog& catalog,
+                     const WmCatalog& wmCatalog,
                      AppState& state,
                      double nowSec,
                      SendCmdFn sendCmd,

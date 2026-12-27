@@ -313,6 +313,14 @@ int main() {
         assert(in4::EncodeFarmCmd(7, 50) == ".in4_cmd farm 7 50");
         assert(in4::EncodeFarmCmd(7, 51).empty());
         assert(in4::EncodeSyncCmd("farm") == ".in4_cmd sync farm");
+        assert(in4::HandleWireMessage("\x01IN4|PLRS|7", shop, st, 1.2) == in4::ParseResult::Consumed);
+        assert(in4::HandleWireMessage("\x01IN4|PLR|1|Alpha", shop, st, 1.2) == in4::ParseResult::Consumed);
+        assert(in4::HandleWireMessage("\x01IN4|PLR|3|Beta", shop, st, 1.2) == in4::ParseResult::Consumed);
+        assert(st.farm.onlinePlayersSeq == 7 && st.farm.onlinePlayers.size() == 2);
+        assert(st.farm.onlinePlayers[0].slot == 1 && st.farm.onlinePlayers[0].name == "Alpha");
+        assert(st.farm.onlinePlayers[1].slot == 3 && st.farm.onlinePlayers[1].name == "Beta");
+        assert(in4::HandleWireMessage("\x01IN4|PLRS|8", shop, st, 1.3) == in4::ParseResult::Consumed);
+        assert(st.farm.onlinePlayersSeq == 8 && st.farm.onlinePlayers.empty());
     }
     TestAdaptivePanelLayout();
     std::cout << "in4_protocol_tests (v2.6.0): ALL PASSED\n";

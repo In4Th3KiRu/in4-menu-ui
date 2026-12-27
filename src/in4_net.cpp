@@ -523,6 +523,30 @@ ParseResult HandleWireMessage(std::string_view raw,
         return ParseResult::Consumed;
     }
 
+    if (type == "PLRS") {
+        // PLRS|<seq>
+        if (f.size() < 2) return ParseResult::ConsumedBad;
+        int seq = 0;
+        if (!ParseIntStrict(f[1], seq, 0, 999999999)) return ParseResult::ConsumedBad;
+        state.farm.onlinePlayersSeq = seq;
+        state.farm.onlinePlayers.clear();
+        return ParseResult::Consumed;
+    }
+
+    if (type == "PLR") {
+        // PLR|<slot>|<name>
+        if (f.size() < 3) return ParseResult::ConsumedBad;
+        int slot = 0;
+        if (!ParseIntStrict(f[1], slot, 1, 32)) return ParseResult::ConsumedBad;
+        if (state.farm.onlinePlayers.size() < 32) {
+            FarmSnapshot::OnlinePlayer pl;
+            pl.slot = slot;
+            pl.name = std::string(f[2]);
+            state.farm.onlinePlayers.push_back(std::move(pl));
+        }
+        return ParseResult::Consumed;
+    }
+
     if (type == "ACK") {
         if (f.size() < 5) return ParseResult::ConsumedBad;
         if (f[1] == "farm") {

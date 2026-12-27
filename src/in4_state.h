@@ -391,6 +391,12 @@ struct FarmSnapshot {
     bool blood = false, paused = false;
     int perSpawn = 0, perProbe = 0, perUpdate = 0, peakMs = 0;
     int entCur = 0, entMax = 0;
+    struct OnlinePlayer {
+        int slot = 0;
+        std::string name;
+    };
+    int onlinePlayersSeq = 0;
+    std::vector<OnlinePlayer> onlinePlayers;
 
     bool IsOptOn(int idx) const noexcept   { return idx >= 0 && idx < 15 && (optMask & (1u << idx)) != 0; }
     bool IsTuneOn(int idx) const noexcept  { return idx >= 0 && idx < 7  && (tuneMask & (1u << idx)) != 0; }
