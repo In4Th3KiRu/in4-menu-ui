@@ -73,8 +73,9 @@ bool RenderMapsPanel(const MapCatalog& catalog,
                                           "RTV 保持经典文字投票", theme::kTextMuted,
                                           requestClose);
 
-    // Quick action bar
+    // Quick action bar + search box on right
     const float barH = ShdS(28.0f);
+    const float barY = ImGui::GetCursorScreenPos().y;
     if (ImGui::Button("随机提名 (rnom)", ImVec2(ShdS(142.0f), barH))) {
         SendMapCmd(state, nowSec, sendCmd, "rnom", "已发送随机提名: rnom");
     }
@@ -93,52 +94,59 @@ bool RenderMapsPanel(const MapCatalog& catalog,
     }
     ImGui::PopStyleColor();
 
-    // Category underline tabs + search bar
-    const float tabBarY = ImGui::GetCursorScreenPos().y + ShdS(4.0f);
-    const float tabH = ShdS(30.0f);
+    const float searchW = ShdS(250.0f);
+    ImGui::SetCursorScreenPos(ImVec2(innerRight - searchW, barY));
+    ImGui::SetNextItemWidth(searchW);
+    ImGui::InputTextWithHint("##map_search", "搜索地图名（如 osprey / dy_ / fi_）...", g_mapSearch, sizeof(g_mapSearch));
+
+    // Dynamic wrapping category underline tabs (supports arbitrary campaign categories)
+    const float tabStartY = barY + barH + ShdS(6.0f);
+    const float tabH = ShdS(28.0f);
+    const float tabRowGap = ShdS(4.0f);
     float tabX = innerLeft;
+    float tabY = tabStartY;
 
     auto DrawTab = [&](int catId, const char* label) {
         const bool active = (g_mapCat == catId);
         ImVec2 ts = ImGui::CalcTextSize(label);
-        const float tw = ts.x + ShdS(24.0f);
-        ImGui::SetCursorScreenPos(ImVec2(tabX, tabBarY));
+        const float tw = ts.x + ShdS(20.0f);
+        if (tabX > innerLeft && tabX + tw > innerRight) {
+            tabX = innerLeft;
+            tabY += tabH + tabRowGap;
+        }
+        ImGui::SetCursorScreenPos(ImVec2(tabX, tabY));
         ImGui::PushID(800 + catId + 2);
         bool clicked = ImGui::InvisibleButton("##mtab", ImVec2(tw, tabH));
         bool hovered = ImGui::IsItemHovered();
         ImGui::PopID();
         if (active) {
-            dl->AddRectFilled(ImVec2(tabX, tabBarY), ImVec2(tabX + tw, tabBarY + tabH), GlassCol(245, 130, 31, 0.14f));
-            dl->AddLine(ImVec2(tabX, tabBarY + tabH - 1.0f), ImVec2(tabX + tw, tabBarY + tabH - 1.0f), theme::kOrange, std::max(2.0f, ShdS(2.0f)));
+            dl->AddRectFilled(ImVec2(tabX, tabY), ImVec2(tabX + tw, tabY + tabH), GlassCol(245, 130, 31, 0.14f));
+            dl->AddLine(ImVec2(tabX, tabY + tabH - 1.0f), ImVec2(tabX + tw, tabY + tabH - 1.0f), theme::kOrange, std::max(2.0f, ShdS(2.0f)));
         } else if (hovered) {
-            dl->AddRectFilled(ImVec2(tabX, tabBarY), ImVec2(tabX + tw, tabBarY + tabH), GlassCol(255, 255, 255, 0.06f));
+            dl->AddRectFilled(ImVec2(tabX, tabY), ImVec2(tabX + tw, tabY + tabH), GlassCol(255, 255, 255, 0.06f));
         }
-        dl->AddText(ImVec2(tabX + ShdS(12.0f), std::floor(tabBarY + (tabH - ts.y) * 0.5f)),
+        dl->AddText(ImVec2(tabX + ShdS(10.0f), std::floor(tabY + (tabH - ts.y) * 0.5f)),
                     active ? theme::kOrange : (hovered ? theme::kTextMain : theme::kTextMuted), label);
         if (clicked) g_mapCat = catId;
-        tabX += tw + ShdS(2.0f);
+        tabX += tw + ShdS(4.0f);
     };
 
-    int counts[4] = {};
-    for (const auto& m : catalog.maps) {
-        if (m.cat >= 0 && m.cat < 4) ++counts[m.cat];
-    }
     char allLbl[32];
     std::snprintf(allLbl, sizeof(allLbl), "全部 (%u)", static_cast<unsigned>(catalog.maps.size()));
     DrawTab(-1, allLbl);
-    for (int c = 0; c < 4; ++c) {
-        char lbl[48];
-        std::snprintf(lbl, sizeof(lbl), "%s (%d)", CatLabel(catalog, c), counts[c]);
-        DrawTab(c, lbl);
+    for (const auto& cat : catalog.categories) {
+        int cnt = 0;
+        for (const auto& m : catalog.maps) {
+            if (m.cat == cat.id) ++cnt;
+        }
+        char lbl[64];
+        std::snprintf(lbl, sizeof(lbl), "%s (%d)", cat.name.c_str(), cnt);
+        DrawTab(cat.id, lbl);
     }
 
-    const float searchW = ShdS(260.0f);
-    ImGui::SetCursorScreenPos(ImVec2(innerRight - searchW, tabBarY));
-    ImGui::SetNextItemWidth(searchW);
-    ImGui::InputTextWithHint("##map_search", "搜索地图名（例如 osprey / sc_ / of1）...", g_mapSearch, sizeof(g_mapSearch));
-
-    dl->AddLine(ImVec2(innerLeft, tabBarY + tabH), ImVec2(innerRight, tabBarY + tabH), theme::kHairline, 1.0f);
-    ImGui::SetCursorScreenPos(ImVec2(innerLeft, tabBarY + tabH + ShdS(8.0f)));
+    const float tabBottomY = tabY + tabH;
+    dl->AddLine(ImVec2(innerLeft, tabBottomY), ImVec2(innerRight, tabBottomY), theme::kHairline, 1.0f);
+    ImGui::SetCursorScreenPos(ImVec2(innerLeft, tabBottomY + ShdS(8.0f)));
 
     // 3-Column Scrollable Map Grid
     const float footerH = ShdS(38.0f);
