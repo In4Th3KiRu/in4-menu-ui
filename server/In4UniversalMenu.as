@@ -237,13 +237,13 @@ void StopTimers()
 
 uint32 Fnv1a32(const string& in s)
 {
-    uint32 h = 2166136261u;
+    uint32 h = 2166136261;
     const uint len = s.Length();
     for (uint i = 0; i < len; ++i)
     {
         uint8 b = s[i];
         h ^= uint32(b);
-        h *= 16777619u;
+        h *= 16777619;
     }
     return h;
 }
@@ -253,7 +253,7 @@ string FormatHex8(uint32 val)
     string outStr = "";
     for (int k = 0; k < 8; ++k)
     {
-        uint nibble = (val >> uint((7 - k) * 4)) & 0xFu;
+        uint nibble = (val >> uint((7 - k) * 4)) & 0xF;
         outStr += UM_HEX_CHARS.SubString(nibble, 1);
     }
     return outStr;
@@ -270,27 +270,27 @@ string Base64UrlEncode(const string& in raw)
         uint32 b1 = uint32(uint8(raw[i + 1]));
         uint32 b2 = uint32(uint8(raw[i + 2]));
         uint32 triple = (b0 << 16) | (b1 << 8) | b2;
-        outStr += UM_B64URL.SubString((triple >> 18) & 0x3Fu, 1);
-        outStr += UM_B64URL.SubString((triple >> 12) & 0x3Fu, 1);
-        outStr += UM_B64URL.SubString((triple >> 6)  & 0x3Fu, 1);
-        outStr += UM_B64URL.SubString( triple        & 0x3Fu, 1);
+        outStr += UM_B64URL.SubString((triple >> 18) & 0x3F, 1);
+        outStr += UM_B64URL.SubString((triple >> 12) & 0x3F, 1);
+        outStr += UM_B64URL.SubString((triple >> 6)  & 0x3F, 1);
+        outStr += UM_B64URL.SubString( triple        & 0x3F, 1);
         i += 3;
     }
     uint rem = n - i;
     if (rem == 1)
     {
         uint32 b0 = uint32(uint8(raw[i]));
-        outStr += UM_B64URL.SubString((b0 >> 2) & 0x3Fu, 1);
-        outStr += UM_B64URL.SubString((b0 << 4) & 0x3Fu, 1);
+        outStr += UM_B64URL.SubString((b0 >> 2) & 0x3F, 1);
+        outStr += UM_B64URL.SubString((b0 << 4) & 0x3F, 1);
     }
     else if (rem == 2)
     {
         uint32 b0 = uint32(uint8(raw[i]));
         uint32 b1 = uint32(uint8(raw[i + 1]));
         uint32 triple = (b0 << 16) | (b1 << 8);
-        outStr += UM_B64URL.SubString((triple >> 18) & 0x3Fu, 1);
-        outStr += UM_B64URL.SubString((triple >> 12) & 0x3Fu, 1);
-        outStr += UM_B64URL.SubString((triple >> 6)  & 0x3Fu, 1);
+        outStr += UM_B64URL.SubString((triple >> 18) & 0x3F, 1);
+        outStr += UM_B64URL.SubString((triple >> 12) & 0x3F, 1);
+        outStr += UM_B64URL.SubString((triple >> 6)  & 0x3F, 1);
     }
     return outStr;
 }
@@ -393,9 +393,9 @@ uint ParseFlags(const string& in raw)
     for (uint i = 0; i < parts.length(); ++i)
     {
         string t = parts[i]; t.Trim(); t.ToLowercase();
-        if (t == "close") mask |= 1u;
-        else if (t == "admin") mask |= 2u;
-        else if (t == "act") mask |= 4u;
+        if (t == "close") mask |= 1;
+        else if (t == "admin") mask |= 2;
+        else if (t == "act") mask |= 4;
         else
         {
             int n = atoi(t);
@@ -542,13 +542,14 @@ UmMenuDef BuildDefaultConfig()
     return def;
 }
 
-void AppendItemFromLine(UmMenuDef@ def, UmSection@ sec, const string& in val, int& inout seq)
+int AppendItemFromLine(UmMenuDef@ def, UmSection@ sec, const string& in val, int seq)
 {
-    if (def.TotalItems() >= uint(UM_MAX_ITEMS)) return;
+    if (def.TotalItems() >= uint(UM_MAX_ITEMS)) return seq;
     array<string>@ f = val.Split("|");
-    if (f.length() < 2) return;
+    if (f.length() < 2) return seq;
     UmItem it;
-    it.id = "u" + (++seq);
+    int nextSeq = seq + 1;
+    it.id = "u" + nextSeq;
     it.kind = ParseKind(f[0]);
     string lbl = f[1]; lbl.Trim(); it.label = CleanField(lbl);
     if (f.length() >= 3) { string s = f[2]; s.Trim(); it.sub = CleanField(s); }
@@ -557,6 +558,7 @@ void AppendItemFromLine(UmMenuDef@ def, UmSection@ sec, const string& in val, in
     if (f.length() >= 6) { it.accent = ParseAccent(f[5]); }
     if (f.length() >= 7) { string s = f[6]; s.Trim(); it.extra = CleanField(s); }
     sec.items.insertLast(@it);
+    return nextSeq;
 }
 
 bool LoadConfigFile(const string& in path, UmMenuDef@ outDef)
@@ -668,7 +670,7 @@ bool LoadConfigFile(const string& in path, UmMenuDef@ outDef)
                     UmSection ds; ds.title = pg.title; ds.cols = pg.cols; ds.adminOnly = pg.adminOnly;
                     pg.sections.insertLast(@ds);
                 }
-                AppendItemFromLine(@def, @pg.sections[pg.sections.length() - 1], val, itemSeq);
+                itemSeq = AppendItemFromLine(@def, @pg.sections[pg.sections.length() - 1], val, itemSeq);
             }
         }
         else if (curType == 3 && curPage >= 0 && curSec >= 0)
@@ -677,7 +679,7 @@ bool LoadConfigFile(const string& in path, UmMenuDef@ outDef)
             if (key == "title") sec.title = CleanField(val);
             else if (key == "cols") sec.cols = ClampInt(atoi(val), 1, 6);
             else if (key == "admin" || key == "admin_only") sec.adminOnly = ParseBool(val);
-            else if (key == "item") AppendItemFromLine(@def, @sec, val, itemSeq);
+            else if (key == "item") itemSeq = AppendItemFromLine(@def, @sec, val, itemSeq);
         }
     }
     f.Close();
@@ -717,6 +719,7 @@ void AppendAutoMapsPage(UmMenuDef@ def)
     sec.title = "MAPS / 可提名地图";
     sec.cols = 4;
 
+    array<string> seen;
     int count = 0;
     while (!f.EOFReached() && count < def.autoMapsMax && def.TotalItems() + uint(count) < uint(UM_MAX_ITEMS))
     {
@@ -724,17 +727,41 @@ void AppendAutoMapsPage(UmMenuDef@ def)
         f.ReadLine(ln);
         ln.Trim();
         if (ln.IsEmpty() || ln.SubString(0, 1) == "#" || ln.SubString(0, 1) == ";") continue;
+        if (ln.Length() >= 2 && ln.SubString(0, 2) == "//") continue;
+
+        string loLn = ln;
+        loLn.ToLowercase();
+        if (loLn.Find("addvotemap ") == 0)
+        {
+            ln = ln.SubString(11);
+            ln.Trim();
+        }
+        else if (loLn.Find("addvotemap\t") == 0)
+        {
+            ln = ln.SubString(11);
+            ln.Trim();
+        }
+        if (ln.IsEmpty()) continue;
+
         // Take first token as map name
         array<string>@ tok = ln.Split(" ");
         string mname = tok.length() > 0 ? tok[0] : ln;
         mname.Trim();
+        if (mname.IsEmpty() || mname.SubString(0, 1) == "-") continue;
+        mname = CleanField(mname);
+        mname.Replace("|", "");
         if (mname.IsEmpty()) continue;
 
+        string lowKey = mname;
+        lowKey.ToLowercase();
+        if (seen.find(lowKey) >= 0) continue;
+        seen.insertLast(lowKey);
+
         string cat = "Other";
-        if (mname.Find("hl_") == 0) cat = "HL1";
-        else if (mname.Find("of_") == 0 || mname.Find("opfor") == 0) cat = "OpFor";
-        else if (mname.Find("ba_") == 0 || mname.Find("bs_") == 0) cat = "BlueShift";
-        else if (mname.Find("sc_") == 0 || mname.Find("svencoop") == 0) cat = "Official";
+        if (lowKey.Find("hl_") == 0) cat = "HL1";
+        else if (lowKey.Find("of_") == 0 || lowKey.Find("opfor") == 0) cat = "OpFor";
+        else if (lowKey.Find("ba_") == 0 || lowKey.Find("bs_") == 0) cat = "BlueShift";
+        else if (lowKey.Find("sc_") == 0 || lowKey.Find("svencoop") == 0) cat = "Official";
 
         string cmd = def.mapCmdTmpl;
         cmd.Replace("{map}", mname);
@@ -801,7 +828,7 @@ void CompileManifest(UmMenuDef@ def, bool includeAdmin, UmCompiled@ outComp)
             for (uint ii = 0; ii < sec.items.length(); ++ii)
             {
                 UmItem@ it = sec.items[ii];
-                if (!includeAdmin && (it.flags & 2u) != 0) continue;
+                if (!includeAdmin && (it.flags & 2) != 0) continue;
 
                 raw += "I\t" + CleanField(pg.id)
                      + "\t" + outSecIdx
@@ -820,7 +847,7 @@ void CompileManifest(UmMenuDef@ def, bool includeAdmin, UmCompiled@ outComp)
 
     if (raw.Length() > uint(UM_MAX_RAW_BYTES))
     {
-        g_Log.PrintF("[In4UM] WARNING: manifest exceeded %d bytes (%u), truncating omitted.\n", UM_MAX_RAW_BYTES, raw.Length());
+        g_Log.PrintF("[In4UM] WARNING: manifest exceeded " + UM_MAX_RAW_BYTES + " bytes (" + raw.Length() + "), truncating omitted.\n");
     }
 
     outComp.raw      = raw;
@@ -854,10 +881,10 @@ void RebuildMenus(bool bumpVersion)
     AppendAutoMapsPage(@g_cfg);
     CompileManifest(@g_cfg, false, @g_pubManifest);
     CompileManifest(@g_cfg, true,  @g_admManifest);
-    g_Log.PrintF("[In4UM] Ready v%d srv=%s pub=%dB/%uC hash=%s adm=%dB/%uC hash=%s\n",
-                 g_menuVer, g_cfg.serverId,
-                 g_pubManifest.rawBytes, g_pubManifest.chunks.length(), g_pubManifest.hashHex,
-                 g_admManifest.rawBytes, g_admManifest.chunks.length(), g_admManifest.hashHex);
+    g_Log.PrintF("[In4UM] Ready v" + g_menuVer
+                 + " srv=" + g_cfg.serverId
+                 + " pub=" + g_pubManifest.rawBytes + "B/" + g_pubManifest.chunks.length() + "C hash=" + g_pubManifest.hashHex
+                 + " adm=" + g_admManifest.rawBytes + "B/" + g_admManifest.chunks.length() + "C hash=" + g_admManifest.hashHex + "\n");
 }
 
 // ==================== Streaming & Live Variables ====================
