@@ -298,152 +298,165 @@ void RenderSubPage(const UniversalPage& pg,
         const float cw = std::floor((aw - gap * static_cast<float>(cols - 1)) / static_cast<float>(cols));
         const float barW = std::max(3.0f, ShdS(3.0f));
 
-        for (size_t idx = 0; idx < visible.size(); ++idx) {
-            const UniversalItem& it = *visible[idx];
-            if (static_cast<int>(idx) % cols != 0) ImGui::SameLine(0.0f, gap);
-            ImGui::PushID(it.id.c_str());
+        auto itemHeight = [&](const UniversalItem& it) -> float {
+            switch (it.kind) {
+                case UniversalItemKind::Input: return ShdS(64.0f);
+                case UniversalItemKind::Kpi:   return ShdS(62.0f);
+                case UniversalItemKind::Text:  return ShdS(58.0f);
+                case UniversalItemKind::Nav:   return ShdS(54.0f);
+                default:
+                    return (pg.layout == UniversalLayout::Maps) ? ShdS(46.0f) : ShdS(54.0f);
+            }
+        };
 
-            const std::string labelExp = ExpandUniversalVars(it.label, state.umenu.vars);
-            const std::string subExp   = ExpandUniversalVars(it.sub, state.umenu.vars);
-            const ImU32 accent = AccentToCol(it.accent);
+        const float baseX = ImGui::GetCursorScreenPos().x;
+        float rowY = ImGui::GetCursorScreenPos().y;
+        const size_t nVis = visible.size();
 
-            if (it.kind == UniversalItemKind::Text) {
-                const float h = ShdS(58.0f);
-                ImVec2 p = ImGui::GetCursorScreenPos();
-                ImVec2 pMax(p.x + cw, p.y + h);
-                dl->AddRectFilled(p, pMax, GlassCol(16, 20, 26, 0.24f));
-                dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), accent);
-                dl->AddRect(p, pMax, theme::kHairline);
-                dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(8.0f)), theme::kTextMain, labelExp.c_str());
-                dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(30.0f)), theme::kTextMuted, subExp.c_str());
-                ImGui::Dummy(ImVec2(cw, h));
-            } else if (it.kind == UniversalItemKind::Kpi) {
-                const float h = ShdS(62.0f);
-                const std::string valExp = ExpandUniversalVars(it.extra.empty() ? it.sub : it.extra, state.umenu.vars);
-                ImVec2 p = ImGui::GetCursorScreenPos();
-                ImVec2 pMax(p.x + cw, p.y + h);
-                dl->AddRectFilled(p, pMax, GlassCol(16, 20, 26, 0.34f));
-                dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), accent);
-                dl->AddRect(p, pMax, theme::kHairline);
-                dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(8.0f)), theme::kTextMuted, labelExp.c_str());
-                dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(31.0f)), accent, valExp.c_str());
-                ImGui::Dummy(ImVec2(cw, h));
-            } else if (it.kind == UniversalItemKind::Input) {
-                const float h = ShdS(64.0f);
-                ImVec2 p = ImGui::GetCursorScreenPos();
-                ImVec2 pMax(p.x + cw, p.y + h);
-                dl->AddRectFilled(p, pMax, GlassCol(16, 20, 26, 0.28f));
-                dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), accent);
-                dl->AddRect(p, pMax, theme::kHairline);
-                dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(6.0f)), theme::kTextMain, labelExp.c_str());
-
-                std::string& bufStr = g_inputBuffers[it.id];
-                char buf[96] = {};
-                std::strncpy(buf, bufStr.c_str(), sizeof(buf) - 1);
-                ImGui::SetCursorScreenPos(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(30.0f)));
-                const float btnW = ShdS(62.0f);
-                ImGui::SetNextItemWidth(std::max(ShdS(70.0f), cw - btnW - ShdS(30.0f)));
-                const bool enterHit = ImGui::InputTextWithHint("##uinp", it.extra.empty() ? "输入内容..." : it.extra.c_str(),
-                                                               buf, sizeof(buf), ImGuiInputTextFlags_EnterReturnsTrue);
-                bufStr = buf;
-                ImGui::SetCursorScreenPos(ImVec2(pMax.x - btnW - ShdS(10.0f), p.y + ShdS(30.0f)));
-                const bool btnHit = ImGui::Button("发送##usnd", ImVec2(btnW, ShdS(26.0f)));
-                if (enterHit || btnHit) {
-                    CmdGuardResult gres = BuildGuardedInputCommand(it.cmd, bufStr);
-                    if (!gres.allowed) {
-                        if (blockedCmdCounter) ++(*blockedCmdCounter);
-                        PushToast(state, nowSec, "输入或命令被安全白名单拦截", true);
-                    } else if (sendCmd && nowSec >= g_cmdCooldownUntil) {
-                        g_cmdCooldownUntil = nowSec + 0.25;
-                        sendCmd(gres.sanitizedCmd.c_str());
-                        PushToast(state, nowSec, "已发送: " + labelExp, false);
-                        bufStr.clear();
-                        if (it.CloseAfter() && requestClose) *requestClose = true;
-                    }
-                }
-                ImGui::SetCursorScreenPos(ImVec2(p.x, pMax.y + ImGui::GetStyle().ItemSpacing.y));
-            } else if (it.kind == UniversalItemKind::Nav) {
-                const float h = ShdS(54.0f);
-                ImVec2 p = ImGui::GetCursorScreenPos();
-                ImVec2 pMax(p.x + cw, p.y + h);
-                bool clicked = ImGui::InvisibleButton("##unav", ImVec2(cw, h));
-                bool hovered = ImGui::IsItemHovered();
-                dl->AddRectFilled(p, pMax, hovered ? GlassCol(245, 130, 31, 0.16f) : GlassCol(16, 20, 26, 0.26f));
-                dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), accent);
-                dl->AddRect(p, pMax, hovered ? accent : theme::kHairline);
-                dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(8.0f)), hovered ? theme::kAmber : theme::kTextMain, labelExp.c_str());
-                dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(29.0f)), theme::kTextMuted, subExp.c_str());
-                if (clicked && !it.extra.empty()) {
-                    g_activePage = it.extra;
-                    g_confirmItemId.clear();
-                }
-            } else {
-                // Cmd, Confirm, Toggle, Map — validate static command against whitelist.
-                const CmdGuardResult check = ValidateUniversalCommand(it.cmd);
-                const bool blocked = !check.allowed;
-                const bool isArmed = (it.kind == UniversalItemKind::Confirm && g_confirmItemId == it.id && nowSec < g_confirmUntil);
-                const bool isOn = (it.kind == UniversalItemKind::Toggle) ? IsToggleOn(it, state) : false;
-
-                const float h = (pg.layout == UniversalLayout::Maps) ? ShdS(46.0f) : ShdS(54.0f);
-                ImVec2 p = ImGui::GetCursorScreenPos();
-                ImVec2 pMax(p.x + cw, p.y + h);
-
-                if (blocked) ImGui::BeginDisabled();
-                bool clicked = ImGui::InvisibleButton("##uact", ImVec2(cw, h));
-                bool hovered = !blocked && ImGui::IsItemHovered();
-                if (blocked) ImGui::EndDisabled();
-
-                ImU32 bg = blocked
-                    ? GlassCol(40, 20, 20, 0.28f)
-                    : (isArmed ? GlassCol(255, 90, 82, 0.24f)
-                               : (hovered ? GlassCol(245, 130, 31, 0.16f) : GlassCol(16, 20, 26, 0.26f)));
-                ImU32 bdr = blocked ? theme::kRed : (isArmed ? theme::kRed : (hovered ? accent : theme::kHairline));
-                dl->AddRectFilled(p, pMax, bg);
-                dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), blocked ? theme::kRed : (isOn ? theme::kGreen : accent));
-                dl->AddRect(p, pMax, bdr, 0.0f, 0, (hovered || isArmed) ? std::max(1.2f, ShdS(1.2f)) : 1.0f);
-
-                const std::string titleTxt = isArmed ? "再次点击确认 (5s)" : labelExp;
-                dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + (pg.layout == UniversalLayout::Maps ? ShdS(6.0f) : ShdS(8.0f))),
-                            blocked ? theme::kTextMuted : (isArmed ? theme::kRed : (hovered ? theme::kAmber : theme::kTextMain)),
-                            titleTxt.c_str());
-                if (pg.layout != UniversalLayout::Maps) {
-                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(29.0f)), theme::kTextMuted, subExp.c_str());
-                } else if (!it.extra.empty()) {
-                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(24.0f)), theme::kTextMuted, it.extra.c_str());
-                }
-
-                if (blocked) {
-                    const char* bTag = "[已拦截]";
-                    float bw = CalcPillWidth(bTag);
-                    DrawAlignedPill(dl, pMax.x - bw - ShdS(8.0f), p.y + h * 0.5f, bTag,
-                                    GlassCol(255, 90, 82, 0.18f), theme::kRed, theme::kRed);
-                } else if (it.kind == UniversalItemKind::Toggle) {
-                    const char* stLbl = isOn ? "开" : "关";
-                    float bw = CalcPillWidth(stLbl);
-                    DrawAlignedPill(dl, pMax.x - bw - ShdS(8.0f), p.y + ShdS(16.0f), stLbl,
-                                    isOn ? GlassCol(46, 204, 113, 0.85f) : GlassCol(24, 30, 38, 0.65f),
-                                    isOn ? theme::kGreen : theme::kHairline,
-                                    isOn ? theme::kTextDark : theme::kTextMuted);
-                }
-
-                if (clicked && !blocked) {
-                    if (it.kind == UniversalItemKind::Confirm && !isArmed) {
-                        g_confirmItemId = it.id;
-                        g_confirmUntil = nowSec + 5.0;
-                        PushToast(state, nowSec, "请再次点击确认: " + labelExp, false, true);
-                    } else {
-                        g_confirmItemId.clear();
-                        if (it.kind == UniversalItemKind::Toggle) {
-                            g_localToggles[it.id] = !isOn;
-                        }
-                        ExecuteGuardedCmd(state, nowSec, sendCmd, it.cmd, labelExp, it.CloseAfter(), requestClose, blockedCmdCounter);
-                    }
-                }
+        for (size_t rowStart = 0; rowStart < nVis; rowStart += static_cast<size_t>(cols)) {
+            const size_t rowEnd = std::min(nVis, rowStart + static_cast<size_t>(cols));
+            float rowH = 0.0f;
+            for (size_t idx = rowStart; idx < rowEnd; ++idx) {
+                rowH = std::max(rowH, itemHeight(*visible[idx]));
             }
 
-            ImGui::PopID();
+            for (size_t idx = rowStart; idx < rowEnd; ++idx) {
+                const int col = static_cast<int>(idx - rowStart);
+                const float cx = baseX + static_cast<float>(col) * (cw + gap);
+                const ImVec2 p(cx, rowY);
+                const ImVec2 pMax(cx + cw, rowY + rowH);
+                const UniversalItem& it = *visible[idx];
+
+                ImGui::PushID(static_cast<int>(si * 2048 + idx));
+                ImGui::SetCursorScreenPos(p);
+
+                const std::string labelExp = ExpandUniversalVars(it.label, state.umenu.vars);
+                const std::string subExp   = ExpandUniversalVars(it.sub, state.umenu.vars);
+                const ImU32 accent = AccentToCol(it.accent);
+
+                if (it.kind == UniversalItemKind::Text) {
+                    dl->AddRectFilled(p, pMax, GlassCol(16, 20, 26, 0.24f));
+                    dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), accent);
+                    dl->AddRect(p, pMax, theme::kHairline);
+                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(8.0f)), theme::kTextMain, labelExp.c_str());
+                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(30.0f)), theme::kTextMuted, subExp.c_str());
+                } else if (it.kind == UniversalItemKind::Kpi) {
+                    const std::string valExp = ExpandUniversalVars(it.extra.empty() ? it.sub : it.extra, state.umenu.vars);
+                    dl->AddRectFilled(p, pMax, GlassCol(16, 20, 26, 0.34f));
+                    dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), accent);
+                    dl->AddRect(p, pMax, theme::kHairline);
+                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(8.0f)), theme::kTextMuted, labelExp.c_str());
+                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(31.0f)), accent, valExp.c_str());
+                } else if (it.kind == UniversalItemKind::Input) {
+                    dl->AddRectFilled(p, pMax, GlassCol(16, 20, 26, 0.28f));
+                    dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), accent);
+                    dl->AddRect(p, pMax, theme::kHairline);
+                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(6.0f)), theme::kTextMain, labelExp.c_str());
+
+                    std::string& bufStr = g_inputBuffers[it.id];
+                    char buf[96] = {};
+                    std::strncpy(buf, bufStr.c_str(), sizeof(buf) - 1);
+                    const float ctrlY = p.y + rowH - ShdS(34.0f);
+                    const float btnW = ShdS(62.0f);
+                    ImGui::SetCursorScreenPos(ImVec2(p.x + ShdS(12.0f), ctrlY));
+                    ImGui::SetNextItemWidth(std::max(ShdS(70.0f), cw - btnW - ShdS(30.0f)));
+                    const bool enterHit = ImGui::InputTextWithHint("##uinp", it.extra.empty() ? "输入内容..." : it.extra.c_str(),
+                                                                   buf, sizeof(buf), ImGuiInputTextFlags_EnterReturnsTrue);
+                    bufStr = buf;
+                    ImGui::SetCursorScreenPos(ImVec2(pMax.x - btnW - ShdS(10.0f), ctrlY));
+                    const bool btnHit = ImGui::Button("发送##usnd", ImVec2(btnW, ShdS(26.0f)));
+                    if (enterHit || btnHit) {
+                        CmdGuardResult gres = BuildGuardedInputCommand(it.cmd, bufStr);
+                        if (!gres.allowed) {
+                            if (blockedCmdCounter) ++(*blockedCmdCounter);
+                            PushToast(state, nowSec, "输入或命令被安全白名单拦截", true);
+                        } else if (sendCmd && nowSec >= g_cmdCooldownUntil) {
+                            g_cmdCooldownUntil = nowSec + 0.25;
+                            sendCmd(gres.sanitizedCmd.c_str());
+                            PushToast(state, nowSec, "已发送: " + labelExp, false);
+                            bufStr.clear();
+                            if (it.CloseAfter() && requestClose) *requestClose = true;
+                        }
+                    }
+                } else if (it.kind == UniversalItemKind::Nav) {
+                    bool clicked = ImGui::InvisibleButton("##unav", ImVec2(cw, rowH));
+                    bool hovered = ImGui::IsItemHovered();
+                    dl->AddRectFilled(p, pMax, hovered ? GlassCol(245, 130, 31, 0.16f) : GlassCol(16, 20, 26, 0.26f));
+                    dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), accent);
+                    dl->AddRect(p, pMax, hovered ? accent : theme::kHairline);
+                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(8.0f)), hovered ? theme::kAmber : theme::kTextMain, labelExp.c_str());
+                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(29.0f)), theme::kTextMuted, subExp.c_str());
+                    if (clicked && !it.extra.empty()) {
+                        g_activePage = it.extra;
+                        g_confirmItemId.clear();
+                    }
+                } else {
+                    // Cmd, Confirm, Toggle, Map — validate static command against whitelist.
+                    const CmdGuardResult check = ValidateUniversalCommand(it.cmd);
+                    const bool blocked = !check.allowed;
+                    const bool isArmed = (it.kind == UniversalItemKind::Confirm && g_confirmItemId == it.id && nowSec < g_confirmUntil);
+                    const bool isOn = (it.kind == UniversalItemKind::Toggle) ? IsToggleOn(it, state) : false;
+
+                    if (blocked) ImGui::BeginDisabled();
+                    bool clicked = ImGui::InvisibleButton("##uact", ImVec2(cw, rowH));
+                    bool hovered = !blocked && ImGui::IsItemHovered();
+                    if (blocked) ImGui::EndDisabled();
+
+                    ImU32 bg = blocked
+                        ? GlassCol(40, 20, 20, 0.28f)
+                        : (isArmed ? GlassCol(255, 90, 82, 0.24f)
+                                   : (hovered ? GlassCol(245, 130, 31, 0.16f) : GlassCol(16, 20, 26, 0.26f)));
+                    ImU32 bdr = blocked ? theme::kRed : (isArmed ? theme::kRed : (hovered ? accent : theme::kHairline));
+                    dl->AddRectFilled(p, pMax, bg);
+                    dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), blocked ? theme::kRed : (isOn ? theme::kGreen : accent));
+                    dl->AddRect(p, pMax, bdr, 0.0f, 0, (hovered || isArmed) ? std::max(1.2f, ShdS(1.2f)) : 1.0f);
+
+                    const std::string titleTxt = isArmed ? "再次点击确认 (5s)" : labelExp;
+                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + (pg.layout == UniversalLayout::Maps ? ShdS(6.0f) : ShdS(8.0f))),
+                                blocked ? theme::kTextMuted : (isArmed ? theme::kRed : (hovered ? theme::kAmber : theme::kTextMain)),
+                                titleTxt.c_str());
+                    if (pg.layout != UniversalLayout::Maps) {
+                        dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(29.0f)), theme::kTextMuted, subExp.c_str());
+                    } else if (!it.extra.empty()) {
+                        dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(24.0f)), theme::kTextMuted, it.extra.c_str());
+                    }
+
+                    if (blocked) {
+                        const char* bTag = "[已拦截]";
+                        float bw = CalcPillWidth(bTag);
+                        DrawAlignedPill(dl, pMax.x - bw - ShdS(8.0f), p.y + rowH * 0.5f, bTag,
+                                        GlassCol(255, 90, 82, 0.18f), theme::kRed, theme::kRed);
+                    } else if (it.kind == UniversalItemKind::Toggle) {
+                        const char* stLbl = isOn ? "开" : "关";
+                        float bw = CalcPillWidth(stLbl);
+                        DrawAlignedPill(dl, pMax.x - bw - ShdS(8.0f), p.y + ShdS(16.0f), stLbl,
+                                        isOn ? GlassCol(46, 204, 113, 0.85f) : GlassCol(24, 30, 38, 0.65f),
+                                        isOn ? theme::kGreen : theme::kHairline,
+                                        isOn ? theme::kTextDark : theme::kTextMuted);
+                    }
+
+                    if (clicked && !blocked) {
+                        if (it.kind == UniversalItemKind::Confirm && !isArmed) {
+                            g_confirmItemId = it.id;
+                            g_confirmUntil = nowSec + 5.0;
+                            PushToast(state, nowSec, "请再次点击确认: " + labelExp, false, true);
+                        } else {
+                            g_confirmItemId.clear();
+                            if (it.kind == UniversalItemKind::Toggle) {
+                                g_localToggles[it.id] = !isOn;
+                            }
+                            ExecuteGuardedCmd(state, nowSec, sendCmd, it.cmd, labelExp, it.CloseAfter(), requestClose, blockedCmdCounter);
+                        }
+                    }
+                }
+
+                ImGui::PopID();
+            }
+
+            rowY += rowH + gap;
+            ImGui::SetCursorScreenPos(ImVec2(baseX, rowY));
         }
-        ImGui::Dummy(ImVec2(aw, ShdS(8.0f)));
+        ImGui::Dummy(ImVec2(aw, ShdS(6.0f)));
     }
 
     ImGui::EndChild();

@@ -154,6 +154,10 @@ def generate_cfg(
         "",
     ]
 
+    PROMOTE_CMD_THRESHOLD = 4
+
+    public_pages: List[str] = []
+    admin_pages: List[str] = []
     public_sections: List[str] = []
     admin_sections: List[str] = []
     total_dot = 0
@@ -172,38 +176,103 @@ def generate_cfg(
             continue
 
         sec_id = re.sub(r"[^a-zA-Z0-9_]", "_", name.lower())[:24] or "plugin"
-        target_page = "admin" if is_admin else "plugins"
-        sec_lines = [
-            f"[section:{target_page}:{sec_id}]",
-            f"title = {name}",
-            f"require_plugin = {name}",
-            "cols = 4",
-        ]
-        if is_admin:
-            sec_lines.append("admin = 1")
-        for full_cmd, desc in dot_cmds[:24]:
-            flag = "admin" if is_admin else "0"
-            accent = "red" if is_admin else "cyan"
-            sec_lines.append(f"item = cmd|{full_cmd}|{desc}|{full_cmd}|{flag}|{accent}|")
-            total_dot += 1
-        for ch in chat_cmds[:24]:
-            flag = "admin" if is_admin else "0"
-            accent = "red" if is_admin else "green"
-            sec_lines.append(f"item = cmd|{ch}|触发插件指令 {ch}|say {ch}|{flag}|{accent}|")
-            total_chat += 1
-        sec_lines.append("")
+        dot_slice = dot_cmds[:24]
+        chat_slice = chat_cmds[:24]
+        cmd_count = len(dot_slice) + len(chat_slice)
+        promoted = cmd_count >= PROMOTE_CMD_THRESHOLD
 
-        if is_admin:
-            admin_sections.extend(sec_lines)
+        if promoted:
+            page_id = f"plg_{sec_id[:20]}"
+            preview_cmds = [c[0] for c in dot_slice[:2]] + chat_slice[:2]
+            cmd_hint = " / ".join(preview_cmds[:3])
+            page_cols = 4 if cmd_count > 8 else 3
+            page_lines: List[str] = [
+                f"[page:{page_id}]",
+                f"kicker = PLUGIN // {name.upper()}",
+                f"title = {name}",
+                f"desc = 插件独立功能页（共 {cmd_count} 条指令，支持搜索）",
+                f"cmd_hint = {cmd_hint}",
+                f"accent = {'red' if is_admin else 'cyan'}",
+                f"require_plugin = {name}",
+                "searchable = 1",
+                f"cols = {page_cols}",
+                "layout = grid",
+            ]
+            if is_admin:
+                page_lines.append("admin = 1")
+            page_lines.append("")
+
+            if dot_slice:
+                page_lines.extend([
+                    f"[section:{page_id}:dot]",
+                    f"title = CLIENT COMMANDS / 客户端命令 ({len(dot_slice)})",
+                    f"require_plugin = {name}",
+                    f"cols = {page_cols}",
+                ])
+                if is_admin:
+                    page_lines.append("admin = 1")
+                for full_cmd, desc in dot_slice:
+                    flag = "admin" if is_admin else "0"
+                    accent = "red" if is_admin else "cyan"
+                    page_lines.append(f"item = cmd|{full_cmd}|{desc}|{full_cmd}|{flag}|{accent}|")
+                    total_dot += 1
+                page_lines.append("")
+
+            if chat_slice:
+                page_lines.extend([
+                    f"[section:{page_id}:chat]",
+                    f"title = CHAT COMMANDS / 聊天指令 ({len(chat_slice)})",
+                    f"require_plugin = {name}",
+                    f"cols = {page_cols}",
+                ])
+                if is_admin:
+                    page_lines.append("admin = 1")
+                for ch in chat_slice:
+                    flag = "admin" if is_admin else "0"
+                    accent = "red" if is_admin else "green"
+                    page_lines.append(f"item = cmd|{ch}|触发插件指令 {ch}|say {ch}|{flag}|{accent}|")
+                    total_chat += 1
+                page_lines.append("")
+
+            if is_admin:
+                admin_pages.extend(page_lines)
+            else:
+                public_pages.extend(page_lines)
         else:
-            public_sections.extend(sec_lines)
+            target_page = "admin" if is_admin else "plugins"
+            sec_lines = [
+                f"[section:{target_page}:{sec_id}]",
+                f"title = {name}",
+                f"require_plugin = {name}",
+                "cols = 4",
+            ]
+            if is_admin:
+                sec_lines.append("admin = 1")
+            for full_cmd, desc in dot_slice:
+                flag = "admin" if is_admin else "0"
+                accent = "red" if is_admin else "cyan"
+                sec_lines.append(f"item = cmd|{full_cmd}|{desc}|{full_cmd}|{flag}|{accent}|")
+                total_dot += 1
+            for ch in chat_slice:
+                flag = "admin" if is_admin else "0"
+                accent = "red" if is_admin else "green"
+                sec_lines.append(f"item = cmd|{ch}|触发插件指令 {ch}|say {ch}|{flag}|{accent}|")
+                total_chat += 1
+            sec_lines.append("")
+
+            if is_admin:
+                admin_sections.extend(sec_lines)
+            else:
+                public_sections.extend(sec_lines)
+
+    lines.extend(public_pages)
 
     if public_sections:
         lines.extend([
             "[page:plugins]",
-            "kicker = DETECTED PLUGINS",
-            "title = 已探测插件指令",
-            "desc = 由 gen_universal_cfg.py 自动扫描生成（按需删改）",
+            "kicker = UTILITY PLUGINS",
+            "title = 实用插件指令",
+            "desc = 轻量级插件自动扫描聚合（按需删改）",
             "cmd_hint = AUTO SCAN",
             "accent = cyan",
             "searchable = 1",
@@ -233,6 +302,7 @@ def generate_cfg(
         "",
     ])
     lines.extend(admin_sections)
+    lines.extend(admin_pages)
 
     return "\n".join(lines).rstrip() + "\n", len(plugins), total_dot, total_chat
 
