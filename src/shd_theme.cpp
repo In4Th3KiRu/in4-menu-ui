@@ -1,4 +1,5 @@
 #include "shd_theme.h"
+#include "in4_i18n_in4.h"
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -238,8 +239,9 @@ void DrawShdPanelFooter(ImDrawList* dl,
 
     if (state.toast.active && nowSec < state.toast.expireAt) {
         ImU32 tCol = state.toast.isError ? theme::kRed : (state.toast.isWarn ? theme::kAmber : theme::kGreen);
-        ImVec2 ts = ImGui::CalcTextSize(state.toast.text.c_str());
-        dl->AddText(ImVec2(innerLeft, std::floor(footCenterY - ts.y * 0.5f)), tCol, state.toast.text.c_str());
+        const std::string tMsg = TranslateIn4Text(state.toast.text, g_themePrefs.englishUi);
+        ImVec2 ts = ImGui::CalcTextSize(tMsg.c_str());
+        dl->AddText(ImVec2(innerLeft, std::floor(footCenterY - ts.y * 0.5f)), tCol, tMsg.c_str());
     } else if (defaultHint && defaultHint[0]) {
         ImVec2 hs = ImGui::CalcTextSize(defaultHint);
         dl->AddText(ImVec2(innerLeft, std::floor(footCenterY - hs.y * 0.5f)), theme::kTextMuted, defaultHint);

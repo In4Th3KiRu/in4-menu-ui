@@ -1,4 +1,5 @@
 #include "ui_buy.h"
+#include "in4_i18n_in4.h"
 #include "in4_net.h"
 #include <algorithm>
 #include <cctype>
@@ -116,8 +117,9 @@ bool RenderBuyPanel(const ShopCatalog& catalog,
     const float innerRight = wx + ww - padX;
     const float innerW = innerRight - innerLeft;
 
-    const char* pillTxt = !state.connected ? "等待握手 (.in4_hello 1)"
-        : (state.shopVerMismatch ? "图鉴版本不匹配" : "桥接已连接 v6");
+    const bool en = IsEnglishUi();
+    const char* pillTxt = !state.connected ? UiTr("等待握手 (.in4_hello 1)", "Awaiting Handshake")
+        : (state.shopVerMismatch ? UiTr("图鉴版本不匹配", "Catalog Mismatch") : UiTr("桥接已连接 v6", "Bridge Connected v6"));
     ImU32 pillBg  = !state.connected ? GlassCol(245, 130, 31, 0.20f)
         : (state.shopVerMismatch ? GlassCol(255, 90, 82, 0.22f) : GlassCol(46, 204, 113, 0.90f));
     ImU32 pillBdr = !state.connected ? theme::kOrange : (state.shopVerMismatch ? theme::kRed : theme::kGreen);
@@ -127,11 +129,11 @@ bool RenderBuyPanel(const ShopCatalog& catalog,
     if (state.buy.valid) {
         char apBuf[32];
         std::snprintf(apBuf, sizeof(apBuf), "AP %d  |  %s", state.buy.maxAp, rightTxt.c_str());
-        rightTxt = state.buy.HasBounty() ? (std::string("赏金8折  |  ") + apBuf) : std::string(apBuf);
+        rightTxt = state.buy.HasBounty() ? (std::string(UiTr("赏金8折  |  ", "20% Off  |  ")) + apBuf) : std::string(apBuf);
     }
 
     bool backClicked = DrawShdPanelHeader(dl, innerLeft, innerRight, ImGui::GetCursorScreenPos().y,
-                                          "SHD // BLACK MESA ARMORY", "黑山商店",
+                                          "SHD // BLACK MESA ARMORY", UiTr("黑山商店", "Black Mesa Armory"),
                                           true,
                                           pillTxt, pillBg, pillBdr, pillCol,
                                           rightTxt.c_str(), theme::kAmber,
@@ -139,7 +141,8 @@ bool RenderBuyPanel(const ShopCatalog& catalog,
 
     if (state.connected && state.buy.valid && !state.buy.IsAlive()) {
         ImGui::PushStyleColor(ImGuiCol_Text, theme::kRed);
-        ImGui::TextUnformatted("当前处于阵亡状态：复活后方可购买装备（可正常浏览筛选）。");
+        ImGui::TextUnformatted(UiTr("当前处于阵亡状态：复活后方可购买装备（可正常浏览筛选）。",
+                                    "You are dead: respawn to purchase gear (browsing enabled)."));
         ImGui::PopStyleColor();
     }
 
@@ -155,31 +158,31 @@ bool RenderBuyPanel(const ShopCatalog& catalog,
     {
         const int baseP = itAll ? itAll->price : 3000;
         const int finP  = state.buy.valid ? state.buy.FinalPrice(baseP) : baseP;
-        const std::string sub = FormatMoney(finP) + " · 含满弹/血/甲";
+        const std::string sub = FormatMoney(finP) + UiTr(" · 含满弹/血/甲", " · Ammo/HP/AP");
         const bool ok = canTransact && itAll && state.buy.money >= finP;
-        RenderQuickTile("qa_all", "SHD CORE PACK", "[高火力神装] 核心套装", sub.c_str(),
+        RenderQuickTile("qa_all", "SHD CORE PACK", UiTr("[高火力神装] 核心套装", "[Meta Pack] Core Loadout"), sub.c_str(),
                         true, tileW, ok, state, nowSec, sendCmd, itAll ? itAll->idx : 20);
     }
     ImGui::SameLine();
     {
         const int baseP = itFull ? itFull->price : 10000;
         const int finP  = state.buy.valid ? state.buy.FinalPrice(baseP) : baseP;
-        const std::string sub = FormatMoney(finP) + " · 27件全武器";
+        const std::string sub = FormatMoney(finP) + UiTr(" · 27件全武器", " · All 27 Weapons");
         const bool ok = canTransact && itFull && state.buy.money >= finP;
-        RenderQuickTile("qa_full", "ARSENAL COMPLETE", "[全图鉴满配] 全部武器", sub.c_str(),
+        RenderQuickTile("qa_full", "ARSENAL COMPLETE", UiTr("[全图鉴满配] 全部武器", "[Full Arsenal] All Weapons"), sub.c_str(),
                         true, tileW, ok, state, nowSec, sendCmd, itFull ? itFull->idx : 21);
     }
     ImGui::SameLine();
     {
-        const std::string sub = itLast ? itLast->name : "暂无购买记录";
+        const std::string sub = itLast ? TranslateIn4Text(itLast->name, en) : UiTr("暂无购买记录", "No previous buy");
         const bool ok = canTransact && itLast != nullptr;
-        RenderQuickTile("qa_rebuy", "LAST LOADOUT", "一键重买 (!rebuy)", sub.c_str(),
+        RenderQuickTile("qa_rebuy", "LAST LOADOUT", UiTr("一键重买 (!rebuy)", "Quick Rebuy (!rebuy)"), sub.c_str(),
                         false, tileW, ok, state, nowSec, sendCmd, kItemIdxRebuy);
     }
     ImGui::SameLine();
     {
         const bool ok = state.connected && !state.shopVerMismatch && !state.pendingBuyLock;
-        RenderQuickTile("qa_rtd", "FREE FORTUNE", "幸运骰子 (!rtd)", "免费 · 45s 冷却",
+        RenderQuickTile("qa_rtd", "FREE FORTUNE", UiTr("幸运骰子 (!rtd)", "Roll Dice (!rtd)"), UiTr("免费 · 45s 冷却", "Free · 45s CD"),
                         false, tileW, ok, state, nowSec, sendCmd, kItemIdxRtd);
     }
 
@@ -210,15 +213,15 @@ bool RenderBuyPanel(const ShopCatalog& catalog,
         tabX += tw + ShdS(2.0f);
     };
 
-    DrawTab(-1, "全部 (28)");
-    DrawTab(0,  "主战枪械 (9)");
-    DrawTab(1,  "重火力/特殊 (10)");
-    DrawTab(2,  "补给/装备 (9)");
+    DrawTab(-1, UiTr("全部 (28)", "All (28)"));
+    DrawTab(0,  UiTr("主战枪械 (9)", "Primary (9)"));
+    DrawTab(1,  UiTr("重火力/特殊 (10)", "Heavy / Special (10)"));
+    DrawTab(2,  UiTr("补给/装备 (9)", "Supplies / Gear (9)"));
 
     const float searchW = ShdS(240.0f);
     ImGui::SetCursorScreenPos(ImVec2(innerRight - searchW, tabBarY));
     ImGui::SetNextItemWidth(searchW);
-    ImGui::InputTextWithHint("##search", "搜索武器 / id / 标签...", g_searchBuf, sizeof(g_searchBuf));
+    ImGui::InputTextWithHint("##search", UiTr("搜索武器 / id / 标签...", "Search weapon / id / tag..."), g_searchBuf, sizeof(g_searchBuf));
 
     dl->AddLine(ImVec2(innerLeft, tabBarY + tabH), ImVec2(innerRight, tabBarY + tabH), theme::kHairline, 1.0f);
     ImGui::SetCursorScreenPos(ImVec2(innerLeft, tabBarY + tabH + ShdS(8.0f)));
@@ -235,18 +238,25 @@ bool RenderBuyPanel(const ShopCatalog& catalog,
     const float cardW = (gridInnerW - cardGap) * 0.5f;
     const float cardH = ShdS(66.0f);
     const float barW = std::max(3.0f, ShdS(3.0f));
-    const float btnW = std::max(ShdS(72.0f), ImGui::CalcTextSize("购买").x + ShdS(24.0f));
+    const char* buyLbl = UiTr("购买", "Buy");
+    const float btnW = std::max(ShdS(72.0f), ImGui::CalcTextSize(buyLbl).x + ShdS(24.0f));
     const float btnH = ShdS(28.0f);
     int col = 0;
 
     ImDrawList* cdl = ImGui::GetWindowDrawList();
     for (const auto& it : catalog.items) {
         if (g_activeCat >= 0 && it.cat != g_activeCat) continue;
+        const std::string dispName = TranslateIn4Text(it.name, en);
+        const std::string dispTag  = TranslateIn4Text(it.tag, en);
+        const std::string dispAmmo = TranslateIn4Text(it.ammo, en);
         if (g_searchBuf[0] != '\0') {
             if (!ContainsCI(it.id, g_searchBuf)
                 && !ContainsCI(it.name, g_searchBuf)
+                && !ContainsCI(dispName, g_searchBuf)
                 && !ContainsCI(it.tag, g_searchBuf)
-                && !ContainsCI(it.ammo, g_searchBuf)) {
+                && !ContainsCI(dispTag, g_searchBuf)
+                && !ContainsCI(it.ammo, g_searchBuf)
+                && !ContainsCI(dispAmmo, g_searchBuf)) {
                 continue;
             }
         }
@@ -271,8 +281,8 @@ bool RenderBuyPanel(const ShopCatalog& catalog,
         cdl->AddRectFilled(cp, ImVec2(cp.x + barW, cMax.y), bar);
         cdl->AddRect(cp, cMax, bdr, 0.0f, 0, 1.0f);
 
-        cdl->AddText(ImVec2(cp.x + ShdS(12.0f), cp.y + ShdS(10.0f)), theme::kTextMain, it.name.c_str());
-        std::string meta = (it.tag.empty() ? "" : ("[" + it.tag + "]  ")) + it.ammo;
+        cdl->AddText(ImVec2(cp.x + ShdS(12.0f), cp.y + ShdS(10.0f)), theme::kTextMain, dispName.c_str());
+        std::string meta = (dispTag.empty() ? "" : ("[" + dispTag + "]  ")) + dispAmmo;
         cdl->AddText(ImVec2(cp.x + ShdS(12.0f), cp.y + ShdS(35.0f)), theme::kTextMuted, meta.c_str());
 
         const std::string priceStr = FormatMoney(finP);
@@ -297,7 +307,7 @@ bool RenderBuyPanel(const ShopCatalog& catalog,
         if (!buyEnabled) ImGui::BeginDisabled();
         const bool pushedText = buyEnabled && ImGui::IsMouseHoveringRect(bMin, bMax);
         if (pushedText) ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
-        if (ImGui::Button("购买", ImVec2(btnW, btnH))) {
+        if (ImGui::Button(buyLbl, ImVec2(btnW, btnH))) {
             TriggerBuyAction(state, nowSec, sendCmd, it.idx);
         }
         if (pushedText) ImGui::PopStyleColor();
@@ -314,7 +324,8 @@ bool RenderBuyPanel(const ShopCatalog& catalog,
 
     const float footY = ImGui::GetCursorScreenPos().y + ShdS(6.0f);
     DrawShdPanelFooter(dl, innerLeft, innerRight, footY, state, nowSec,
-                       "[O]/[ESC] 关闭  |  !buy fallback 经典回退  |  !in4 off 关闭桥接");
+                       UiTr("[O]/[ESC] 关闭  |  !buy fallback 经典回退  |  !in4 off 关闭桥接",
+                            "[O]/[ESC] Close  |  !buy fallback classic menu  |  !in4 off disable bridge"));
     ImGui::End();
     return backClicked;
 }

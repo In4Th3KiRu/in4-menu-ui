@@ -3,6 +3,7 @@
 #include "in4_config.h"
 #include "in4_font.h"
 #include "in4_i18n.h"
+#include "in4_i18n_in4.h"
 #include "in4_net.h"
 #include "in4_showmenu.h"
 #include "in4_umenu.h"
@@ -632,6 +633,105 @@ static void TestUniversalI18n() {
     }
 }
 
+static void TestIn4DeepCatalogI18n() {
+    auto hasNonAscii = [](const std::string& s) {
+        for (unsigned char c : s) {
+            if (c >= 0x80u) return true;
+        }
+        return false;
+    };
+    auto checkClean = [&](const std::string& raw, const char* ctx) {
+        if (raw.empty()) return;
+        std::string en = in4::TranslateIn4Text(raw, true);
+        if (hasNonAscii(en)) {
+            std::cerr << "[IN4 I18N LEFTOVER] " << ctx << ": raw='" << raw << "' -> en='" << en << "'\n";
+            assert(false);
+        }
+    };
+
+    // Dynamic toast patterns + bilingual header cleaning
+    assert(in4::TranslateIn4Text("已购买: M16 突击步枪+榴弹", true) == "Bought: M16 Rifle + GL");
+    assert(in4::TranslateIn4Text("已装备 撬棍 大招: 黑山剑圣", true) == "Equipped Crowbar Ult: Blade Master");
+    assert(in4::TranslateIn4Text("FORTUNE & MOVEMENT / 幸运骰子与机动传送", true) == "FORTUNE & MOVEMENT");
+    assert(in4::TranslateIn4Text("已购买: M16 突击步枪+榴弹", false) == "已购买: M16 突击步枪+榴弹");
+
+    // Verify all 7 JSON catalogs have ZERO leftover non-ASCII bytes in EN mode
+    std::string err;
+    in4::ShopCatalog shop;
+    assert(in4::LoadShopCatalogFromFile(IN4_CATALOG_PATH, shop, err));
+    for (const auto& c : shop.categories) checkClean(c.name, "shop.cat");
+    for (const auto& it : shop.items) {
+        checkClean(it.name, "shop.item.name");
+        checkClean(it.ammo, "shop.item.ammo");
+        checkClean(it.tag, "shop.item.tag");
+    }
+
+    in4::UltCatalog ult;
+    assert(in4::LoadUltCatalogFromFile(IN4_ULT_CATALOG_PATH, ult, err));
+    for (const auto& g : ult.guns) {
+        checkClean(g.name, "ult.gun.name");
+        checkClean(g.groupName, "ult.gun.group");
+        for (const auto& u : g.ults) {
+            checkClean(u.name, "ult.name");
+            checkClean(u.brief, "ult.brief");
+        }
+    }
+
+    in4::AwCatalog aw;
+    assert(in4::LoadAwCatalogFromFile(IN4_AW_CATALOG_PATH, aw, err));
+    for (const auto& g : aw.guns) {
+        checkClean(g.name, "aw.gun.name");
+        checkClean(g.crown, "aw.gun.crown");
+        for (const auto& st : g.stages) checkClean(st, "aw.stage");
+    }
+
+    in4::WmCatalog wm;
+    assert(in4::LoadWmCatalogFromFile(IN4_WM_CATALOG_PATH, wm, err));
+    for (const auto& sk : wm.skills) {
+        checkClean(sk.name, "wm.skill.name");
+        checkClean(sk.detail, "wm.skill.detail");
+        for (const auto& g : sk.guns) checkClean(g, "wm.skill.gun");
+    }
+    for (const auto& s : wm.fxLabels) checkClean(s, "wm.fxLabel");
+    for (const auto& s : wm.fxPresets) checkClean(s, "wm.fxPreset");
+    for (const auto& s : wm.fxSkins) checkClean(s, "wm.fxSkin");
+    for (const auto& s : wm.milestones) checkClean(s, "wm.milestone");
+    for (const auto& s : wm.gunNames) checkClean(s, "wm.gunName");
+
+    in4::XpCatalog xp;
+    assert(in4::LoadXpCatalogFromFile(IN4_XP_CATALOG_PATH, xp, err));
+    for (const auto& sk : xp.skills) {
+        checkClean(sk.shortName, "xp.skill.short");
+        checkClean(sk.brief, "xp.skill.brief");
+    }
+    for (const auto& s : xp.auras) checkClean(s, "xp.aura");
+
+    in4::MapCatalog mc;
+    assert(in4::LoadMapCatalogFromFile(IN4_MAPS_CATALOG_PATH, mc, err));
+    for (const auto& c : mc.categories) checkClean(c.name, "maps.cat");
+
+    in4::FarmCatalog fc;
+    assert(in4::LoadFarmCatalogFromFile(IN4_FARM_CATALOG_PATH, fc, err));
+    for (const auto& s : fc.features) checkClean(s, "farm.feature");
+    for (const auto& s : fc.tuning) checkClean(s, "farm.tuning");
+    for (const auto& s : fc.traits) checkClean(s, "farm.trait");
+    for (const auto& ev : fc.events) {
+        checkClean(ev.name, "farm.event.name");
+        checkClean(ev.desc, "farm.event.desc");
+    }
+
+    // ACK/toast coverage
+    for (int c = 0; c <= 12; ++c) {
+        checkClean(in4::AckCodeToText(c), "ack.buy");
+        checkClean(in4::UltAckCodeToText(c), "ack.ult");
+        checkClean(in4::AwAckCodeToText(c), "ack.aw");
+        checkClean(in4::WmAckCodeToText(c), "ack.wm");
+        checkClean(in4::XpAckCodeToText(c), "ack.xp");
+        checkClean(in4::FarmAckCodeToText(c), "ack.farm");
+        checkClean(in4::PadmAckCodeToText(c), "ack.padm");
+    }
+}
+
 int main() {
     TestIsolationAndIgnored();
     TestUtf8SafeTruncation();
@@ -717,6 +817,7 @@ int main() {
     }
     TestAdaptivePanelLayout();
     TestUniversalI18n();
+    TestIn4DeepCatalogI18n();
     std::cout << "in4_protocol_tests (v3.0.0-universal): ALL PASSED\n";
     return 0;
 }

@@ -1,4 +1,5 @@
 #include "ui_maps.h"
+#include "in4_i18n_in4.h"
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -22,11 +23,11 @@ bool ContainsCI(const std::string& hay, const char* needle) {
     return h.find(q) != std::string::npos;
 }
 
-const char* CatLabel(const MapCatalog& cat, int id) noexcept {
+std::string CatLabel(const MapCatalog& cat, int id) {
     for (const auto& c : cat.categories) {
-        if (c.id == id) return c.name.c_str();
+        if (c.id == id) return TranslateIn4Text(c.name, IsEnglishUi());
     }
-    return "地图";
+    return UiTr("地图", "Map");
 }
 
 void SendMapCmd(AppState& state, double nowSec, SendCmdFn sendCmd, const std::string& sayText, const std::string& toastText, bool closeAfter = false, bool* requestClose = nullptr) {
@@ -64,49 +65,53 @@ bool RenderMapsPanel(const MapCatalog& catalog,
     const float innerW = innerRight - innerLeft;
 
     char countBuf[48];
-    std::snprintf(countBuf, sizeof(countBuf), "共 %u 张可提名地图", static_cast<unsigned>(catalog.maps.size()));
+    if (IsEnglishUi()) {
+        std::snprintf(countBuf, sizeof(countBuf), "%u maps available", static_cast<unsigned>(catalog.maps.size()));
+    } else {
+        std::snprintf(countBuf, sizeof(countBuf), "共 %u 张可提名地图", static_cast<unsigned>(catalog.maps.size()));
+    }
 
     bool backClicked = DrawShdPanelHeader(dl, innerLeft, innerRight, ImGui::GetCursorScreenPos().y,
-                                          "SHD // MAP NOMINATION POOL", "提名地图 (nom)",
+                                          "SHD // MAP NOMINATION POOL", UiTr("提名地图 (nom)", "Nominate Map (nom)"),
                                           true,
                                           countBuf, GlassCol(46, 204, 113, 0.90f), theme::kGreen, theme::kTextDark,
-                                          "RTV 保持经典文字投票", theme::kTextMuted,
+                                          UiTr("RTV 保持经典文字投票", "RTV keeps classic vote menu"), theme::kTextMuted,
                                           requestClose);
 
     // Quick action bar + search box on right
     const float barH = ShdS(28.0f);
     const float barY = ImGui::GetCursorScreenPos().y;
     const float barGap = ShdS(6.0f);
-    if (ImGui::Button("随机提名 (rnom)", ImVec2(ShdS(118.0f), barH))) {
-        SendMapCmd(state, nowSec, sendCmd, "rnom", "已发送随机提名: rnom");
+    if (ImGui::Button(UiTr("随机提名 (rnom)", "Random (rnom)"), ImVec2(ShdS(118.0f), barH))) {
+        SendMapCmd(state, nowSec, sendCmd, "rnom", UiTr("已发送随机提名: rnom", "Sent random nom: rnom"));
     }
     ImGui::SameLine(0.0f, barGap);
-    if (ImGui::Button("取消提名 (unnom)", ImVec2(ShdS(128.0f), barH))) {
-        SendMapCmd(state, nowSec, sendCmd, "unnom", "已发送取消提名: unnom");
+    if (ImGui::Button(UiTr("取消提名 (unnom)", "Un-nom (unnom)"), ImVec2(ShdS(128.0f), barH))) {
+        SendMapCmd(state, nowSec, sendCmd, "unnom", UiTr("已发送取消提名: unnom", "Sent cancel nom: unnom"));
     }
     ImGui::SameLine(0.0f, barGap);
-    if (ImGui::Button("已提名 (listnom)", ImVec2(ShdS(122.0f), barH))) {
-        SendMapCmd(state, nowSec, sendCmd, "listnom", "已查询当前提名列表: listnom");
+    if (ImGui::Button(UiTr("已提名 (listnom)", "Listed (listnom)"), ImVec2(ShdS(122.0f), barH))) {
+        SendMapCmd(state, nowSec, sendCmd, "listnom", UiTr("已查询当前提名列表: listnom", "Checked nominations: listnom"));
     }
     ImGui::SameLine(0.0f, barGap);
     ImGui::PushStyleColor(ImGuiCol_Button, GlassCol(255, 90, 82, 0.35f));
-    if (ImGui::Button("投票 (rtv)", ImVec2(ShdS(88.0f), barH))) {
-        SendMapCmd(state, nowSec, sendCmd, "rtv", "已发起投票: rtv", true, requestClose);
+    if (ImGui::Button(UiTr("投票 (rtv)", "Vote (rtv)"), ImVec2(ShdS(88.0f), barH))) {
+        SendMapCmd(state, nowSec, sendCmd, "rtv", UiTr("已发起投票: rtv", "Started vote: rtv"), true, requestClose);
     }
     ImGui::PopStyleColor();
     ImGui::SameLine(0.0f, barGap);
-    if (ImGui::Button("撤票 (unrtv)", ImVec2(ShdS(100.0f), barH))) {
-        SendMapCmd(state, nowSec, sendCmd, "unrtv", "已取消换图投票: unrtv");
+    if (ImGui::Button(UiTr("撤票 (unrtv)", "Unvote (unrtv)"), ImVec2(ShdS(100.0f), barH))) {
+        SendMapCmd(state, nowSec, sendCmd, "unrtv", UiTr("已取消换图投票: unrtv", "Withdrew vote: unrtv"));
     }
     ImGui::SameLine(0.0f, barGap);
-    if (ImGui::Button("挂机 (!afk)", ImVec2(ShdS(96.0f), barH))) {
-        SendMapCmd(state, nowSec, sendCmd, "!afk", "已查询挂机状态: !afk");
+    if (ImGui::Button(UiTr("挂机 (!afk)", "AFK (!afk)"), ImVec2(ShdS(96.0f), barH))) {
+        SendMapCmd(state, nowSec, sendCmd, "!afk", UiTr("已查询挂机状态: !afk", "Checked AFK status: !afk"));
     }
 
     const float searchW = ShdS(220.0f);
     ImGui::SetCursorScreenPos(ImVec2(innerRight - searchW, barY));
     ImGui::SetNextItemWidth(searchW);
-    ImGui::InputTextWithHint("##map_search", "搜索地图名（如 osprey / dy_ / fi_）...", g_mapSearch, sizeof(g_mapSearch));
+    ImGui::InputTextWithHint("##map_search", UiTr("搜索地图名（如 osprey / dy_ / fi_）...", "Search maps (osprey / dy_ / fi_)..."), g_mapSearch, sizeof(g_mapSearch));
 
     // Dynamic wrapping category underline tabs (supports arbitrary campaign categories)
     const float tabStartY = barY + barH + ShdS(6.0f);
@@ -141,15 +146,16 @@ bool RenderMapsPanel(const MapCatalog& catalog,
     };
 
     char allLbl[32];
-    std::snprintf(allLbl, sizeof(allLbl), "全部 (%u)", static_cast<unsigned>(catalog.maps.size()));
+    std::snprintf(allLbl, sizeof(allLbl), UiTr("全部 (%u)", "All (%u)"), static_cast<unsigned>(catalog.maps.size()));
     DrawTab(-1, allLbl);
     for (const auto& cat : catalog.categories) {
         int cnt = 0;
         for (const auto& m : catalog.maps) {
             if (m.cat == cat.id) ++cnt;
         }
+        const std::string cname = TranslateIn4Text(cat.name, IsEnglishUi());
         char lbl[64];
-        std::snprintf(lbl, sizeof(lbl), "%s (%d)", cat.name.c_str(), cnt);
+        std::snprintf(lbl, sizeof(lbl), "%s (%d)", cname.c_str(), cnt);
         DrawTab(cat.id, lbl);
     }
 
@@ -171,7 +177,8 @@ bool RenderMapsPanel(const MapCatalog& catalog,
     const float cw = (gw - gap * (cols - 1)) / static_cast<float>(cols);
     const float ch = ShdS(46.0f);
     const float barW = std::max(3.0f, ShdS(3.0f));
-    const float btnW = std::max(ShdS(64.0f), ImGui::CalcTextSize("提名").x + ShdS(20.0f));
+    const char* nomBtnLbl = UiTr("提名", "Nom");
+    const float btnW = std::max(ShdS(64.0f), ImGui::CalcTextSize(nomBtnLbl).x + ShdS(20.0f));
     const float btnH = ShdS(26.0f);
 
     int placed = 0;
@@ -191,17 +198,18 @@ bool RenderMapsPanel(const MapCatalog& catalog,
         gdl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), hov ? theme::kOrange : accent);
         gdl->AddRect(p, pMax, hov ? theme::kOrange : theme::kHairline, 0.0f, 0, 1.0f);
 
+        const std::string catLbl = CatLabel(catalog, m.cat);
         gdl->PushClipRect(ImVec2(p.x + ShdS(10.0f), p.y), ImVec2(pMax.x - btnW - ShdS(14.0f), pMax.y), true);
         gdl->AddText(ImVec2(p.x + ShdS(10.0f), p.y + ShdS(5.0f)), theme::kTextMain, m.name.c_str());
-        gdl->AddText(ImVec2(p.x + ShdS(10.0f), p.y + ShdS(24.0f)), theme::kTextMuted, CatLabel(catalog, m.cat));
+        gdl->AddText(ImVec2(p.x + ShdS(10.0f), p.y + ShdS(24.0f)), theme::kTextMuted, catLbl.c_str());
         gdl->PopClipRect();
 
         ImVec2 bMin(pMax.x - btnW - ShdS(8.0f), std::floor(p.y + (ch - btnH) * 0.5f));
         ImGui::SetCursorScreenPos(bMin);
         const bool bHov = ImGui::IsMouseHoveringRect(bMin, ImVec2(bMin.x + btnW, bMin.y + btnH));
         if (bHov) ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
-        if (ImGui::Button("提名", ImVec2(btnW, btnH))) {
-            SendMapCmd(state, nowSec, sendCmd, "nom " + m.name, "已提名地图: " + m.name);
+        if (ImGui::Button(nomBtnLbl, ImVec2(btnW, btnH))) {
+            SendMapCmd(state, nowSec, sendCmd, "nom " + m.name, std::string(UiTr("已提名地图: ", "Nominated: ")) + m.name);
         }
         if (bHov) ImGui::PopStyleColor();
 
@@ -212,14 +220,17 @@ bool RenderMapsPanel(const MapCatalog& catalog,
     }
 
     if (placed == 0) {
-        ImGui::TextColored(ImColor(theme::kTextMuted).Value, "没有找到匹配 “%s” 的地图，请换个关键词试试。", g_mapSearch);
+        ImGui::TextColored(ImColor(theme::kTextMuted).Value,
+                           UiTr("没有找到匹配 “%s” 的地图，请换个关键词试试。", "No maps matched \"%s\". Try another keyword."),
+                           g_mapSearch);
     }
 
     ImGui::EndChild();
 
     const float footY = ImGui::GetCursorScreenPos().y + ShdS(6.0f);
     DrawShdPanelFooter(dl, innerLeft, innerRight, footY, state, nowSec,
-                       "[O]/[ESC] 关闭  |  点击任意地图直接发送 nom 提名  |  支持英文关键词实时过滤");
+                       UiTr("[O]/[ESC] 关闭  |  点击任意地图直接发送 nom 提名  |  支持英文关键词实时过滤",
+                            "[O]/[ESC] Close  |  Click any map to nominate via nom  |  Live keyword filter"));
     ImGui::End();
     return backClicked;
 }

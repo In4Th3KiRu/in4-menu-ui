@@ -1,4 +1,5 @@
 #include "ui_ult.h"
+#include "in4_i18n_in4.h"
 #include "in4_net.h"
 #include <algorithm>
 #include <cctype>
@@ -24,16 +25,16 @@ bool ContainsCI(const std::string& hay, const char* needle) {
 }
 
 const char* LimitBadgeText(int lim) noexcept {
-    if (lim >= 2) return "5觉全解";
-    if (lim == 1) return "3觉解锁";
-    if (lim == 0) return "1觉解锁";
-    return "未满级";
+    if (lim >= 2) return UiTr("5觉全解", "AW5 Max");
+    if (lim == 1) return UiTr("3觉解锁", "AW3 Open");
+    if (lim == 0) return UiTr("1觉解锁", "AW1 Open");
+    return UiTr("未满级", "Locked");
 }
 
 const char* SlotReqText(int slot) noexcept {
-    if (slot == 0) return "要求: 1觉";
-    if (slot == 1) return "要求: 3觉";
-    return "要求: 5觉";
+    if (slot == 0) return UiTr("要求: 1觉", "Req: AW1");
+    if (slot == 1) return UiTr("要求: 3觉", "Req: AW3");
+    return UiTr("要求: 5觉", "Req: AW5");
 }
 
 void SendUltAction(AppState& state, double nowSec, SendCmdFn sendCmd, int gunIdx, int slot) {
@@ -83,9 +84,10 @@ bool RenderUltPanel(const UltCatalog& catalog,
     const float innerRight = wx + ww - padX;
     const float innerW = innerRight - innerLeft;
 
-    const char* pillTxt = !state.connected ? "等待握手"
-        : (state.ultVerMismatch ? "图鉴版本不匹配"
-        : (state.ult.IsActive() ? "大招释放中 · 暂不可换" : "已连接 · 双击 R 释放大招"));
+    const bool en = IsEnglishUi();
+    const char* pillTxt = !state.connected ? UiTr("等待握手", "Awaiting Handshake")
+        : (state.ultVerMismatch ? UiTr("图鉴版本不匹配", "Catalog Mismatch")
+        : (state.ult.IsActive() ? UiTr("大招释放中 · 暂不可换", "Ult Active · Locked") : UiTr("已连接 · 双击 R 释放大招", "Connected · Double-Tap R")));
     ImU32 pillBg  = !state.connected ? GlassCol(245, 130, 31, 0.20f)
         : (state.ultVerMismatch ? GlassCol(255, 90, 82, 0.22f)
         : (state.ult.IsActive() ? GlassCol(245, 130, 31, 0.24f) : GlassCol(46, 204, 113, 0.90f)));
@@ -95,15 +97,15 @@ bool RenderUltPanel(const UltCatalog& catalog,
     ImU32 pillCol = (!state.connected || state.ult.IsActive()) ? theme::kAmber
         : (state.ultVerMismatch ? theme::kRed : theme::kTextDark);
 
-    std::string heldBadge = "手持: 未识别";
+    std::string heldBadge = UiTr("手持: 未识别", "Held: Unknown");
     if (state.ult.valid && state.ult.curGun >= 0) {
         if (const UltGun* hg = catalog.FindByIdx(state.ult.curGun)) {
-            heldBadge = "手持: " + hg->name;
+            heldBadge = std::string(UiTr("手持: ", "Held: ")) + TranslateIn4Text(hg->name, en);
         }
     }
 
     bool backClicked = DrawShdPanelHeader(dl, innerLeft, innerRight, ImGui::GetCursorScreenPos().y,
-                                          "SHD // ULTIMATE SELECTOR", "武器大招终端",
+                                          "SHD // ULTIMATE SELECTOR", UiTr("武器大招终端", "Ultimate Selector"),
                                           true,
                                           pillTxt, pillBg, pillBdr, pillCol,
                                           heldBadge.c_str(), theme::kAmber,
@@ -114,9 +116,9 @@ bool RenderUltPanel(const UltCatalog& catalog,
     const float barBtnH = ShdS(28.0f);
     const bool canCtrl = state.connected && !state.ultVerMismatch && state.ult.valid && !state.ult.IsActive() && !state.pendingUltLock;
     const bool isAuto = state.ult.valid && state.ult.IsAuto();
-    const char* autoLbl = isAuto ? "自动装备最高档: 开" : "自动装备最高档: 关";
-    const float autoW = std::max(ShdS(210.0f), ImGui::CalcTextSize("自动装备最高档: 关").x + ShdS(24.0f));
-    const char* jumpLbl = "定位当前手持武器";
+    const char* autoLbl = isAuto ? UiTr("自动装备最高档: 开", "Auto-Equip Highest: ON") : UiTr("自动装备最高档: 关", "Auto-Equip Highest: OFF");
+    const float autoW = std::max(ShdS(210.0f), ImGui::CalcTextSize(UiTr("自动装备最高档: 关", "Auto-Equip Highest: OFF")).x + ShdS(24.0f));
+    const char* jumpLbl = UiTr("定位当前手持武器", "Focus Held Weapon");
     const float jumpW = std::max(ShdS(148.0f), ImGui::CalcTextSize(jumpLbl).x + ShdS(24.0f));
 
     ImGui::SetCursorScreenPos(ImVec2(innerLeft, barY));
@@ -143,7 +145,7 @@ bool RenderUltPanel(const UltCatalog& catalog,
     const float searchW = ShdS(240.0f);
     ImGui::SetCursorScreenPos(ImVec2(innerRight - searchW, barY));
     ImGui::SetNextItemWidth(searchW);
-    ImGui::InputTextWithHint("##ult_search", "搜索武器 / 分组 / 大招...", g_ultSearch, sizeof(g_ultSearch));
+    ImGui::InputTextWithHint("##ult_search", UiTr("搜索武器 / 分组 / 大招...", "Search weapon / group / ult..."), g_ultSearch, sizeof(g_ultSearch));
 
     ImGui::SetCursorScreenPos(ImVec2(innerLeft, barY + barBtnH + ShdS(10.0f)));
     const float footerH = ShdS(38.0f);
@@ -163,13 +165,20 @@ bool RenderUltPanel(const UltCatalog& catalog,
     const float barW = std::max(3.0f, ShdS(3.0f));
 
     for (const auto& g : catalog.guns) {
+        const std::string gName = TranslateIn4Text(g.name, en);
+        const std::string gGrp  = TranslateIn4Text(g.groupName, en);
         if (g_ultSearch[0] != '\0') {
             bool match = ContainsCI(g.name, g_ultSearch)
+                      || ContainsCI(gName, g_ultSearch)
                       || ContainsCI(g.tag, g_ultSearch)
                       || ContainsCI(g.groupName, g_ultSearch)
+                      || ContainsCI(gGrp, g_ultSearch)
                       || ContainsCI(g.ults[0].name, g_ultSearch)
+                      || ContainsCI(TranslateIn4Text(g.ults[0].name, en), g_ultSearch)
                       || ContainsCI(g.ults[1].name, g_ultSearch)
-                      || ContainsCI(g.ults[2].name, g_ultSearch);
+                      || ContainsCI(TranslateIn4Text(g.ults[1].name, en), g_ultSearch)
+                      || ContainsCI(g.ults[2].name, g_ultSearch)
+                      || ContainsCI(TranslateIn4Text(g.ults[2].name, en), g_ultSearch);
             if (!match) continue;
         }
 
@@ -193,8 +202,8 @@ bool RenderUltPanel(const UltCatalog& catalog,
         ldl->AddRectFilled(ip, ImVec2(ip.x + barW, iMax.y), bar);
         ldl->AddRect(ip, iMax, bdr, 0.0f, 0, 1.0f);
 
-        ldl->AddText(ImVec2(ip.x + ShdS(11.0f), ip.y + ShdS(7.0f)), (isSel || lim >= 0) ? theme::kTextMain : theme::kTextMuted, g.name.c_str());
-        std::string sub = g.groupName + " · " + (isHeld ? "[手持] " : "") + LimitBadgeText(lim);
+        ldl->AddText(ImVec2(ip.x + ShdS(11.0f), ip.y + ShdS(7.0f)), (isSel || lim >= 0) ? theme::kTextMain : theme::kTextMuted, gName.c_str());
+        std::string sub = gGrp + " · " + (isHeld ? UiTr("[手持] ", "[HELD] ") : "") + LimitBadgeText(lim);
         ldl->AddText(ImVec2(ip.x + ShdS(11.0f), ip.y + ShdS(26.0f)),
                      isHeld ? theme::kGreen : (lim >= 0 ? theme::kAmber : theme::kTextMuted), sub.c_str());
 
@@ -221,11 +230,13 @@ bool RenderUltPanel(const UltCatalog& catalog,
         const float rh = ImGui::GetContentRegionAvail().y;
 
         // Weapon detail header
+        const std::string dGrp  = TranslateIn4Text(gun->groupName, en);
+        const std::string dName = TranslateIn4Text(gun->name, en);
         rdl->AddText(ImVec2(rp.x + ShdS(4.0f), rp.y + ShdS(2.0f)), theme::kOrange,
-                     ("[" + gun->groupName + "]  " + gun->tag).c_str());
-        rdl->AddText(ImVec2(rp.x + ShdS(4.0f), rp.y + ShdS(24.0f)), theme::kTextMain, gun->name.c_str());
+                     ("[" + dGrp + "]  " + gun->tag).c_str());
+        rdl->AddText(ImVec2(rp.x + ShdS(4.0f), rp.y + ShdS(24.0f)), theme::kTextMain, dName.c_str());
 
-        std::string stBadge = isHeld ? "当前手持 · " : "";
+        std::string stBadge = isHeld ? UiTr("当前手持 · ", "HELD · ") : "";
         stBadge += LimitBadgeText(lim);
         float bw = CalcPillWidth(stBadge.c_str());
         DrawAlignedPill(rdl, rp.x + rw - bw - ShdS(4.0f), rp.y + ShdS(24.0f), stBadge.c_str(),
@@ -243,12 +254,17 @@ bool RenderUltPanel(const UltCatalog& catalog,
         const float ch = std::clamp(std::floor((availCardsH - cardGap * 2.0f) / 3.0f), ShdS(108.0f), ShdS(168.0f));
         const float padTop = std::max(ShdS(10.0f), std::floor((ch - ShdS(92.0f)) * 0.5f));
         const float accentW = std::max(3.0f, ShdS(4.0f));
-        const float btnW = std::max(ShdS(98.0f), ImGui::CalcTextSize("装备此招").x + ShdS(26.0f));
+        const char* equipLbl = UiTr("装备此招", "Equip");
+        const char* lockedLbl = UiTr("未解锁", "Locked");
+        const char* equippedLbl = UiTr("已装备", "Equipped");
+        const float btnW = std::max(ShdS(98.0f), ImGui::CalcTextSize(equipLbl).x + ShdS(26.0f));
         const float btnH = ShdS(32.0f);
 
         // 3 Ultimate choice cards
         for (int s = 0; s < 3; ++s) {
             const UltEntry& u = gun->ults[s];
+            const std::string uName  = TranslateIn4Text(u.name, en);
+            const std::string uBrief = TranslateIn4Text(u.brief, en);
             const bool unlocked = (state.ult.valid && s <= lim);
             const bool equipped = (state.ult.valid && lim >= 0 && pick == s);
 
@@ -270,19 +286,19 @@ bool RenderUltPanel(const UltCatalog& catalog,
             char tierBuf[64];
             std::snprintf(tierBuf, sizeof(tierBuf), "SLOT 0%d  |  %s", s + 1, SlotReqText(s));
             rdl->AddText(ImVec2(cp.x + ShdS(16.0f), cp.y + padTop), unlocked ? theme::kAmber : theme::kTextMuted, tierBuf);
-            rdl->AddText(ImVec2(cp.x + ShdS(16.0f), cp.y + padTop + ShdS(22.0f)), unlocked ? theme::kTextMain : theme::kTextMuted, u.name.c_str());
+            rdl->AddText(ImVec2(cp.x + ShdS(16.0f), cp.y + padTop + ShdS(22.0f)), unlocked ? theme::kTextMain : theme::kTextMuted, uName.c_str());
 
             char statBuf[64];
-            std::snprintf(statBuf, sizeof(statBuf), "持续 %ds  /  冷却 %ds", u.timeSec, u.waitSec);
+            std::snprintf(statBuf, sizeof(statBuf), UiTr("持续 %ds  /  冷却 %ds", "Dur %ds  /  CD %ds"), u.timeSec, u.waitSec);
             rdl->AddText(ImVec2(cp.x + ShdS(16.0f), cp.y + padTop + ShdS(46.0f)), theme::kAmber, statBuf);
-            rdl->AddText(ImVec2(cp.x + ShdS(16.0f), cp.y + padTop + ShdS(69.0f)), theme::kTextMuted, u.brief.c_str());
+            rdl->AddText(ImVec2(cp.x + ShdS(16.0f), cp.y + padTop + ShdS(69.0f)), theme::kTextMuted, uBrief.c_str());
 
             // Action button / status pill on right
             ImVec2 bMin(cMax.x - btnW - ShdS(16.0f), std::floor(cp.y + (ch - btnH) * 0.5f));
             ImVec2 bMax(bMin.x + btnW, bMin.y + btnH);
             if (equipped) {
-                DrawAlignedPill(rdl, bMin.x + (btnW - CalcPillWidth("已装备")) * 0.5f,
-                                cp.y + ch * 0.5f, "已装备",
+                DrawAlignedPill(rdl, bMin.x + (btnW - CalcPillWidth(equippedLbl)) * 0.5f,
+                                cp.y + ch * 0.5f, equippedLbl,
                                 GlassCol(46, 204, 113, 0.90f), theme::kGreen, theme::kTextDark);
             } else {
                 const bool btnEnabled = canCtrl && unlocked;
@@ -290,7 +306,7 @@ bool RenderUltPanel(const UltCatalog& catalog,
                 if (!btnEnabled) ImGui::BeginDisabled();
                 const bool bHov = btnEnabled && ImGui::IsMouseHoveringRect(bMin, bMax);
                 if (bHov) ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
-                if (ImGui::Button(unlocked ? "装备此招" : "未解锁", ImVec2(btnW, btnH))) {
+                if (ImGui::Button(unlocked ? equipLbl : lockedLbl, ImVec2(btnW, btnH))) {
                     SendUltAction(state, nowSec, sendCmd, gun->idx, s);
                 }
                 if (bHov) ImGui::PopStyleColor();
@@ -307,7 +323,8 @@ bool RenderUltPanel(const UltCatalog& catalog,
 
     const float footY = ImGui::GetCursorScreenPos().y + ShdS(6.0f);
     DrawShdPanelFooter(dl, innerLeft, innerRight, footY, state, nowSec,
-                       "[O]/[ESC] 关闭  |  !ult fallback 经典回退  |  切换大招继承原冷却");
+                       UiTr("[O]/[ESC] 关闭  |  !ult fallback 经典回退  |  切换大招继承原冷却",
+                            "[O]/[ESC] Close  |  !ult fallback classic menu  |  Switching keeps cooldown"));
     ImGui::End();
     return backClicked;
 }

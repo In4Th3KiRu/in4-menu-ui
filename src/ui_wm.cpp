@@ -1,4 +1,5 @@
 #include "ui_wm.h"
+#include "in4_i18n_in4.h"
 #include "in4_net.h"
 #include <algorithm>
 #include <cmath>
@@ -39,16 +40,17 @@ void RenderSkillsTab(const WmCatalog& catalog, AppState& state, double nowSec, S
     const bool feedOn  = state.wm.valid && state.wm.IsFeedOn();
     const float barH = ShdS(28.0f);
 
+    const bool en = IsEnglishUi();
     if (!canCtrl) ImGui::BeginDisabled();
-    const char* pLbl = panelOn ? "武器面板 HUD: 开" : "武器面板 HUD: 关";
-    const float pW = std::max(ShdS(148.0f), ImGui::CalcTextSize("武器面板 HUD: 关").x + ShdS(22.0f));
+    const char* pLbl = panelOn ? UiTr("武器面板 HUD: 开", "Mastery HUD: ON") : UiTr("武器面板 HUD: 关", "Mastery HUD: OFF");
+    const float pW = std::max(ShdS(148.0f), ImGui::CalcTextSize(UiTr("武器面板 HUD: 关", "Mastery HUD: OFF")).x + ShdS(22.0f));
     if (panelOn) { ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange); ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark); }
     if (ImGui::Button(pLbl, ImVec2(pW, barH))) SendWmAction(state, nowSec, sendCmd, 1, 0);
     if (panelOn) ImGui::PopStyleColor(2);
 
     ImGui::SameLine(0.0f, ShdS(8.0f));
-    const char* fLbl = feedOn ? "击杀连杀提示: 开" : "击杀连杀提示: 关";
-    const float fW = std::max(ShdS(148.0f), ImGui::CalcTextSize("击杀连杀提示: 关").x + ShdS(22.0f));
+    const char* fLbl = feedOn ? UiTr("击杀连杀提示: 开", "Kill Feed: ON") : UiTr("击杀连杀提示: 关", "Kill Feed: OFF");
+    const float fW = std::max(ShdS(148.0f), ImGui::CalcTextSize(UiTr("击杀连杀提示: 关", "Kill Feed: OFF")).x + ShdS(22.0f));
     if (feedOn) { ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange); ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark); }
     if (ImGui::Button(fLbl, ImVec2(fW, barH))) SendWmAction(state, nowSec, sendCmd, 2, 0);
     if (feedOn) ImGui::PopStyleColor(2);
@@ -59,7 +61,9 @@ void RenderSkillsTab(const WmCatalog& catalog, AppState& state, double nowSec, S
         if (state.wm.valid && state.wm.lv[i] >= 100) ++maxCount;
     }
     char sumBuf[128];
-    std::snprintf(sumBuf, sizeof(sumBuf), "满级 %d/18  |  本图击杀 %d  |  专精击杀 %d  |  连杀 %d (最高 %d)",
+    std::snprintf(sumBuf, sizeof(sumBuf),
+                  UiTr("满级 %d/18  |  本图击杀 %d  |  专精击杀 %d  |  连杀 %d (最高 %d)",
+                       "Max %d/18  |  Kills %d  |  Credited %d  |  Streak %d (Best %d)"),
                   maxCount, state.wm.total, state.wm.credited, state.wm.chain, state.wm.best);
     ImGui::SameLine(0.0f, ShdS(16.0f));
     ImGui::AlignTextToFramePadding();
@@ -97,13 +101,15 @@ void RenderSkillsTab(const WmCatalog& catalog, AppState& state, double nowSec, S
         dl->AddRectFilled(cp, ImVec2(cp.x + barW, cMax.y), bdr);
         dl->AddRect(cp, cMax, bdr, 0.0f, 0, isHeld ? std::max(1.4f, ShdS(1.4f)) : 1.0f);
 
+        const std::string skName   = TranslateIn4Text(sk.name, en);
+        const std::string skDetail = TranslateIn4Text(sk.detail, en);
         char title[96];
-        std::snprintf(title, sizeof(title), "%02d. %s%s", sk.idx + 1, sk.name.c_str(), isHeld ? "  [手持]" : "");
+        std::snprintf(title, sizeof(title), "%02d. %s%s", sk.idx + 1, skName.c_str(), isHeld ? UiTr("  [手持]", "  [HELD]") : "");
         dl->AddText(ImVec2(cp.x + ShdS(11.0f), cp.y + ShdS(6.0f)),
                     isHeld ? theme::kGreen : theme::kTextMain, title);
 
         char lvTxt[48];
-        if (isMax) std::snprintf(lvTxt, sizeof(lvTxt), "Lv.100 满级");
+        if (isMax) std::snprintf(lvTxt, sizeof(lvTxt), UiTr("Lv.100 满级", "Lv.100 MAX"));
         else std::snprintf(lvTxt, sizeof(lvTxt), "Lv.%d  (%d/%d)", lv, pr, need);
         ImVec2 ls = ImGui::CalcTextSize(lvTxt);
         dl->AddText(ImVec2(cMax.x - ls.x - ShdS(10.0f), cp.y + ShdS(6.0f)),
@@ -122,7 +128,7 @@ void RenderSkillsTab(const WmCatalog& catalog, AppState& state, double nowSec, S
 
         // Clipped detail line
         dl->PushClipRect(ImVec2(cp.x + ShdS(11.0f), cp.y + ShdS(40.0f)), ImVec2(cMax.x - ShdS(10.0f), cMax.y - ShdS(4.0f)), true);
-        dl->AddText(ImVec2(cp.x + ShdS(11.0f), cp.y + ShdS(42.0f)), theme::kTextMuted, sk.detail.c_str());
+        dl->AddText(ImVec2(cp.x + ShdS(11.0f), cp.y + ShdS(42.0f)), theme::kTextMuted, skDetail.c_str());
         dl->PopClipRect();
 
         ImGui::Dummy(ImVec2(cw, ch));
@@ -135,27 +141,29 @@ void RenderFxTab(const WmCatalog& catalog, AppState& state, double nowSec, SendC
     const bool fxOn = state.wm.valid && state.wm.IsFxOn();
     const float barH = ShdS(28.0f);
 
+    const bool en = IsEnglishUi();
     if (!canCtrl) ImGui::BeginDisabled();
 
-    const char* masterLbl = fxOn ? "个人特效总开关: 开" : "个人特效总开关: 关";
-    const float mW = std::max(ShdS(160.0f), ImGui::CalcTextSize("个人特效总开关: 关").x + ShdS(24.0f));
+    const char* masterLbl = fxOn ? UiTr("个人特效总开关: 开", "Master FX: ON") : UiTr("个人特效总开关: 关", "Master FX: OFF");
+    const float mW = std::max(ShdS(160.0f), ImGui::CalcTextSize(UiTr("个人特效总开关: 关", "Master FX: OFF")).x + ShdS(24.0f));
     if (fxOn) { ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange); ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark); }
     if (ImGui::Button(masterLbl, ImVec2(mW, barH))) SendWmAction(state, nowSec, sendCmd, 3, 0);
     if (fxOn) ImGui::PopStyleColor(2);
 
     ImGui::SameLine(0.0f, ShdS(12.0f));
     ImGui::AlignTextToFramePadding();
-    ImGui::TextColored(ImColor(theme::kTextMuted).Value, "档位:");
+    ImGui::TextColored(ImColor(theme::kTextMuted).Value, "%s", UiTr("档位:", "Preset:"));
     for (int m = 0; m < 4 && m < static_cast<int>(catalog.fxPresets.size()); ++m) {
         ImGui::SameLine(0.0f, ShdS(4.0f));
         const bool sel = (state.wm.valid && state.wm.fxMode == m);
-        const float bw = std::max(ShdS(58.0f), ImGui::CalcTextSize(catalog.fxPresets[m].c_str()).x + ShdS(18.0f));
+        const std::string pName = TranslateIn4Text(catalog.fxPresets[m], en);
+        const float bw = std::max(ShdS(58.0f), ImGui::CalcTextSize(pName.c_str()).x + ShdS(18.0f));
         if (sel) { ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange); ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark); }
-        if (ImGui::Button(catalog.fxPresets[m].c_str(), ImVec2(bw, barH))) SendWmAction(state, nowSec, sendCmd, 4, m);
+        if (ImGui::Button(pName.c_str(), ImVec2(bw, barH))) SendWmAction(state, nowSec, sendCmd, 4, m);
         if (sel) ImGui::PopStyleColor(2);
     }
 
-    const char* rstLbl = "恢复默认";
+    const char* rstLbl = UiTr("恢复默认", "Reset Defaults");
     const float rstW = std::max(ShdS(88.0f), ImGui::CalcTextSize(rstLbl).x + ShdS(20.0f));
     ImGui::SameLine(std::max(ImGui::GetCursorPosX() + ShdS(8.0f), innerW - rstW));
     if (ImGui::Button(rstLbl, ImVec2(rstW, barH))) SendWmAction(state, nowSec, sendCmd, 8, 0);
@@ -165,16 +173,19 @@ void RenderFxTab(const WmCatalog& catalog, AppState& state, double nowSec, SendC
     ImGui::PopStyleColor();
 
     // Skin selector row
-    ImGui::TextColored(ImColor(theme::kAmber).Value, "五觉光环外观（未达到额外觉醒点要求的武器自动回退彩虹渐变）：");
+    ImGui::TextColored(ImColor(theme::kAmber).Value, "%s",
+                       UiTr("五觉光环外观（未达到额外觉醒点要求的武器自动回退彩虹渐变）：",
+                            "AW5 Aura Skin (weapons below bonus pts fall back to Rainbow):"));
     const float availW = ImGui::GetContentRegionAvail().x;
     const float sGap = ShdS(6.0f);
     const float sW = std::floor((availW - sGap * 5.0f) / 6.0f);
     for (int c = 0; c < 6 && c < static_cast<int>(catalog.fxSkins.size()); ++c) {
         if (c > 0) ImGui::SameLine(0.0f, sGap);
         const bool sel = (state.wm.valid && state.wm.fxColor == c);
+        const std::string skn = TranslateIn4Text(catalog.fxSkins[c], en);
         char sLbl[64];
-        if (catalog.fxUnlock[c] > 0) std::snprintf(sLbl, sizeof(sLbl), "%s (+%dK)", catalog.fxSkins[c].c_str(), catalog.fxUnlock[c] / 1000);
-        else std::snprintf(sLbl, sizeof(sLbl), "%s", catalog.fxSkins[c].c_str());
+        if (catalog.fxUnlock[c] > 0) std::snprintf(sLbl, sizeof(sLbl), "%s (+%dK)", skn.c_str(), catalog.fxUnlock[c] / 1000);
+        else std::snprintf(sLbl, sizeof(sLbl), "%s", skn.c_str());
         if (sel) { ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange); ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark); }
         if (ImGui::Button(sLbl, ImVec2(sW, ShdS(32.0f)))) SendWmAction(state, nowSec, sendCmd, 5, c);
         if (sel) ImGui::PopStyleColor(2);
@@ -185,14 +196,14 @@ void RenderFxTab(const WmCatalog& catalog, AppState& state, double nowSec, SendC
     ImGui::Dummy(ImVec2(availW, ShdS(4.0f)));
 
     // 3 classic visual toggles (modeFX)
-    ImGui::TextColored(ImColor(theme::kAmber).Value, "武器光效开关：");
-    const char* mfxNames[3] = { "彩色弹道", "近战刀光", "枪口闪光" };
+    ImGui::TextColored(ImColor(theme::kAmber).Value, "%s", UiTr("武器光效开关：", "Weapon Glow Toggles:"));
+    const char* mfxNames[3] = { UiTr("彩色弹道", "Colored Tracers"), UiTr("近战刀光", "Melee Slash FX"), UiTr("枪口闪光", "Muzzle Flash") };
     const float mw = std::floor((availW - sGap * 2.0f) / 3.0f);
     for (int b = 0; b < 3; ++b) {
         if (b > 0) ImGui::SameLine(0.0f, sGap);
         const bool on = state.wm.valid && state.wm.IsModeFxOn(b);
         char tLbl[64];
-        std::snprintf(tLbl, sizeof(tLbl), "%s: %s", mfxNames[b], on ? "开" : "关");
+        std::snprintf(tLbl, sizeof(tLbl), "%s: %s", mfxNames[b], on ? UiTr("开", "ON") : UiTr("关", "OFF"));
         if (on) { ImGui::PushStyleColor(ImGuiCol_Button, GlassCol(46, 204, 113, 0.85f)); ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark); }
         if (ImGui::Button(tLbl, ImVec2(mw, ShdS(30.0f)))) SendWmAction(state, nowSec, sendCmd, 7, b);
         if (on) ImGui::PopStyleColor(2);
@@ -203,15 +214,16 @@ void RenderFxTab(const WmCatalog& catalog, AppState& state, double nowSec, SendC
     ImGui::Dummy(ImVec2(availW, ShdS(4.0f)));
 
     // 19 independent FX mask toggles in a crisp 4-column grid
-    ImGui::TextColored(ImColor(theme::kAmber).Value, "战斗反馈细分开关（19 项）：");
+    ImGui::TextColored(ImColor(theme::kAmber).Value, "%s", UiTr("战斗反馈细分开关（19 项）：", "Combat Feedback Toggles (19):"));
     const int cols = 4;
     const float tw = std::floor((availW - sGap * (cols - 1)) / cols);
     const float th = ShdS(32.0f);
     for (int b = 0; b < 19 && b < static_cast<int>(catalog.fxLabels.size()); ++b) {
         if (b % cols != 0) ImGui::SameLine(0.0f, sGap);
         const bool on = state.wm.valid && state.wm.IsFxBitOn(b);
+        const std::string fl = TranslateIn4Text(catalog.fxLabels[b], en);
         char bLbl[64];
-        std::snprintf(bLbl, sizeof(bLbl), "%s [%s]", catalog.fxLabels[b].c_str(), on ? "开" : "关");
+        std::snprintf(bLbl, sizeof(bLbl), "%s [%s]", fl.c_str(), on ? UiTr("开", "ON") : UiTr("关", "OFF"));
         if (on) { ImGui::PushStyleColor(ImGuiCol_Button, GlassCol(245, 130, 31, 0.30f)); }
         ImGui::PushID(500 + b);
         if (ImGui::Button(bLbl, ImVec2(tw, th))) SendWmAction(state, nowSec, sendCmd, 6, b);
@@ -229,14 +241,15 @@ void RenderRecordTab(const WmCatalog& catalog, const AppState& state, float inne
     const float statH = ShdS(74.0f);
     const float sw = (innerW - gap * 4.0f) / 5.0f;
 
+    const bool en = IsEnglishUi();
     struct StatCard { const char* kicker; std::string val; };
-    const std::string fastStr = state.wm.fastest > 0 ? (std::to_string(state.wm.fastest) + " ms") : "暂无";
+    const std::string fastStr = state.wm.fastest > 0 ? (std::to_string(state.wm.fastest) + " ms") : UiTr("暂无", "N/A");
     const StatCard cards[5] = {
-        { "BEST STREAK / 最高连杀", std::to_string(state.wm.best) },
-        { "TOP MULTI / 最高瞬杀",   std::to_string(state.wm.topMulti) },
-        { "MAX HIT / 单击最高",     FormatShortNum(state.wm.single) },
-        { "PEAK DPS / 最高秒伤",    FormatShortNum(state.wm.dps) },
-        { "MYTHIC CLEAR / 最快击杀", fastStr },
+        { UiTr("BEST STREAK / 最高连杀", "BEST STREAK"),   std::to_string(state.wm.best) },
+        { UiTr("TOP MULTI / 最高瞬杀", "TOP MULTI"),       std::to_string(state.wm.topMulti) },
+        { UiTr("MAX HIT / 单击最高", "MAX HIT"),           FormatShortNum(state.wm.single) },
+        { UiTr("PEAK DPS / 最高秒伤", "PEAK DPS"),         FormatShortNum(state.wm.dps) },
+        { UiTr("MYTHIC CLEAR / 最快击杀", "MYTHIC CLEAR"), fastStr },
     };
 
     for (int i = 0; i < 5; ++i) {
@@ -253,7 +266,9 @@ void RenderRecordTab(const WmCatalog& catalog, const AppState& state, float inne
 
     ImGui::Dummy(ImVec2(innerW, ShdS(6.0f)));
     char sess[128];
-    std::snprintf(sess, sizeof(sess), "本图在线击杀: %d   |   专精有效击杀: %d   |   当前连杀: %d",
+    std::snprintf(sess, sizeof(sess),
+                  UiTr("本图在线击杀: %d   |   专精有效击杀: %d   |   当前连杀: %d",
+                       "Session Kills: %d   |   Credited: %d   |   Active Streak: %d"),
                   state.wm.total, state.wm.credited, state.wm.chain);
     ImGui::TextColored(ImColor(theme::kTextMain).Value, "%s", sess);
 
@@ -271,11 +286,11 @@ void RenderRecordTab(const WmCatalog& catalog, const AppState& state, float inne
     for (int j = 0; j < kAwGunCount && j < static_cast<int>(catalog.gunNames.size()); ++j) {
         if (j % 2 == 1) ImGui::SameLine(0.0f, cGap);
         const int kl = state.wm.valid ? state.wm.kills[j] : 0;
-        const char* title = "成长中";
+        std::string title = UiTr("成长中", "Rising");
         int nextThr = catalog.thresholds[0];
         for (int t = 0; t < 6; ++t) {
             if (kl >= catalog.thresholds[t]) {
-                title = catalog.milestones[t].c_str();
+                title = TranslateIn4Text(catalog.milestones[t], en);
                 nextThr = (t < 5) ? catalog.thresholds[t + 1] : catalog.thresholds[5];
             }
         }
@@ -287,9 +302,10 @@ void RenderRecordTab(const WmCatalog& catalog, const AppState& state, float inne
         ldl->AddRectFilled(cp, ImVec2(cp.x + std::max(3.0f, ShdS(3.0f)), cMax.y), kl >= 10000 ? theme::kAmber : theme::kHairline);
         ldl->AddRect(cp, cMax, theme::kHairline, 0.0f, 0, 1.0f);
 
-        ldl->AddText(ImVec2(cp.x + ShdS(10.0f), cp.y + ShdS(6.0f)), theme::kTextMain, catalog.gunNames[j].c_str());
+        const std::string gName = TranslateIn4Text(catalog.gunNames[j], en);
+        ldl->AddText(ImVec2(cp.x + ShdS(10.0f), cp.y + ShdS(6.0f)), theme::kTextMain, gName.c_str());
         char rightBuf[64];
-        std::snprintf(rightBuf, sizeof(rightBuf), "%s · %s 杀", title, FormatShortNum(kl).c_str());
+        std::snprintf(rightBuf, sizeof(rightBuf), UiTr("%s · %s 杀", "%s · %s kills"), title.c_str(), FormatShortNum(kl).c_str());
         ImVec2 rs = ImGui::CalcTextSize(rightBuf);
         ldl->AddText(ImVec2(cMax.x - rs.x - ShdS(10.0f), cp.y + ShdS(6.0f)),
                      kl >= 10000 ? theme::kAmber : (kl >= 100 ? theme::kGreen : theme::kTextMuted), rightBuf);
@@ -336,9 +352,10 @@ bool RenderWmPanel(const WmCatalog& catalog,
     const float innerRight = wx + ww - padX;
     const float innerW = innerRight - innerLeft;
 
-    const char* pillTxt = !state.connected ? "等待握手"
-        : (state.wmVerMismatch ? "图鉴版本不匹配"
-        : (state.wm.valid ? "桥接已连接 v4" : "已连接 · 等待同步"));
+    const bool en = IsEnglishUi();
+    const char* pillTxt = !state.connected ? UiTr("等待握手", "Awaiting Handshake")
+        : (state.wmVerMismatch ? UiTr("图鉴版本不匹配", "Catalog Mismatch")
+        : (state.wm.valid ? UiTr("桥接已连接 v4", "Bridge Connected v4") : UiTr("已连接 · 等待同步", "Connected · Syncing")));
     ImU32 pillBg  = !state.connected ? GlassCol(245, 130, 31, 0.20f)
         : (state.wmVerMismatch ? GlassCol(255, 90, 82, 0.22f)
         : (state.wm.valid ? GlassCol(46, 204, 113, 0.90f) : GlassCol(245, 130, 31, 0.20f)));
@@ -347,13 +364,13 @@ bool RenderWmPanel(const WmCatalog& catalog,
     ImU32 pillCol = (!state.connected || !state.wm.valid) ? theme::kAmber
         : (state.wmVerMismatch ? theme::kRed : theme::kTextDark);
 
-    std::string heldBadge = "手持分组: 未识别";
+    std::string heldBadge = UiTr("手持分组: 未识别", "Held Group: Unknown");
     if (state.wm.valid && state.wm.curGroup >= 0 && state.wm.curGroup < static_cast<int>(catalog.skills.size())) {
-        heldBadge = "手持分组: " + catalog.skills[state.wm.curGroup].name;
+        heldBadge = std::string(UiTr("手持分组: ", "Held Group: ")) + TranslateIn4Text(catalog.skills[state.wm.curGroup].name, en);
     }
 
     bool backClicked = DrawShdPanelHeader(dl, innerLeft, innerRight, ImGui::GetCursorScreenPos().y,
-                                          "SHD // WEAPON MASTERY & FX", "武器专精 & 纪录",
+                                          "SHD // WEAPON MASTERY & FX", UiTr("武器专精 & 纪录", "Mastery & Records"),
                                           true,
                                           pillTxt, pillBg, pillBdr, pillCol,
                                           heldBadge.c_str(), theme::kAmber,
@@ -363,7 +380,7 @@ bool RenderWmPanel(const WmCatalog& catalog,
     const float tabY = ImGui::GetCursorScreenPos().y;
     const float tabH = ShdS(30.0f);
     float tabX = innerLeft;
-    const char* tabNames[3] = { "专精进度 (18 组)", "特效设置 (!fx)", "个人战绩 (!record)" };
+    const char* tabNames[3] = { UiTr("专精进度 (18 组)", "Mastery (18 Groups)"), UiTr("特效设置 (!fx)", "FX Settings (!fx)"), UiTr("个人战绩 (!record)", "Records (!record)") };
     for (int t = 0; t < 3; ++t) {
         const bool active = (g_wmTab == t);
         ImVec2 ts = ImGui::CalcTextSize(tabNames[t]);
@@ -396,7 +413,8 @@ bool RenderWmPanel(const WmCatalog& catalog,
 
     const float footY = ImGui::GetCursorScreenPos().y + ShdS(6.0f);
     DrawShdPanelFooter(dl, innerLeft, innerRight, footY, state, nowSec,
-                       "[O]/[ESC] 关闭  |  !wm / !fx / !record 直达  |  !wm fallback 经典回退");
+                       UiTr("[O]/[ESC] 关闭  |  !wm / !fx / !record 直达  |  !wm fallback 经典回退",
+                            "[O]/[ESC] Close  |  !wm / !fx / !record shortcuts  |  !wm fallback classic menu"));
     ImGui::End();
     return backClicked;
 }

@@ -1,4 +1,5 @@
 #include "ui_aw.h"
+#include "in4_i18n_in4.h"
 #include "in4_net.h"
 #include <algorithm>
 #include <cctype>
@@ -26,12 +27,12 @@ bool ContainsCI(const std::string& hay, const char* needle) {
 
 const char* RankText(int rank) noexcept {
     switch (rank) {
-        case 5:  return "5觉";
-        case 4:  return "4觉";
-        case 3:  return "3觉";
-        case 2:  return "2觉";
-        case 1:  return "1觉";
-        default: return "未觉";
+        case 5:  return UiTr("5觉", "AW5");
+        case 4:  return UiTr("4觉", "AW4");
+        case 3:  return UiTr("3觉", "AW3");
+        case 2:  return UiTr("2觉", "AW2");
+        case 1:  return UiTr("1觉", "AW1");
+        default: return UiTr("未觉", "None");
     }
 }
 
@@ -50,7 +51,7 @@ void ComputeProgress(const AwCatalog& catalog, int rank, int ax, float& outFrac,
         int extra = (ax > catalog.gates[5]) ? ((ax - catalog.gates[5]) / 1000) : 0;
         outFrac = 1.0f;
         char buf[64];
-        std::snprintf(buf, sizeof(buf), "已五觉 · %d 分 (冠名 +%d)", ax, extra);
+        std::snprintf(buf, sizeof(buf), UiTr("已五觉 · %d 分 (冠名 +%d)", "AW5 Max · %d pts (Title +%d)"), ax, extra);
         outLabel = buf;
         return;
     }
@@ -62,7 +63,7 @@ void ComputeProgress(const AwCatalog& catalog, int rank, int ax, float& outFrac,
     outFrac = std::clamp(static_cast<float>(cur - curBase) / static_cast<float>(span), 0.0f, 1.0f);
     if (cur >= nextGate) outFrac = 1.0f;
     char buf[64];
-    std::snprintf(buf, sizeof(buf), "%d / %d (距 %d觉)", cur, nextGate, nextRank);
+    std::snprintf(buf, sizeof(buf), UiTr("%d / %d (距 %d觉)", "%d / %d (to AW%d)"), cur, nextGate, nextRank);
     outLabel = buf;
 }
 
@@ -97,16 +98,17 @@ AwNavAction RenderAwPanel(const AwCatalog& catalog,
     const float innerRight = wx + ww - padX;
     const float innerW = innerRight - innerLeft;
 
-    std::string pillBuf = "等待握手";
+    const bool en = IsEnglishUi();
+    std::string pillBuf = UiTr("等待握手", "Awaiting Handshake");
     if (state.connected) {
         if (state.awVerMismatch) {
-            pillBuf = "图鉴版本不匹配";
+            pillBuf = UiTr("图鉴版本不匹配", "Catalog Mismatch");
         } else if (state.aw.valid) {
             char tmp[64];
-            std::snprintf(tmp, sizeof(tmp), "五觉收藏 %d / 28", state.aw.collection);
+            std::snprintf(tmp, sizeof(tmp), UiTr("五觉收藏 %d / 28", "AW5 Collection %d / 28"), state.aw.collection);
             pillBuf = tmp;
         } else {
-            pillBuf = "已连接 · 等待同步";
+            pillBuf = UiTr("已连接 · 等待同步", "Connected · Syncing");
         }
     }
     ImU32 pillBg  = !state.connected ? GlassCol(245, 130, 31, 0.20f)
@@ -117,15 +119,15 @@ AwNavAction RenderAwPanel(const AwCatalog& catalog,
     ImU32 pillCol = (!state.connected || !state.aw.valid) ? theme::kAmber
         : (state.awVerMismatch ? theme::kRed : theme::kTextDark);
 
-    std::string heldBadge = "手持: 未识别";
+    std::string heldBadge = UiTr("手持: 未识别", "Held: Unknown");
     if (state.aw.valid && state.aw.curGun >= 0) {
         if (const AwGun* hg = catalog.FindByIdx(state.aw.curGun)) {
-            heldBadge = "手持: " + hg->name;
+            heldBadge = std::string(UiTr("手持: ", "Held: ")) + TranslateIn4Text(hg->name, en);
         }
     }
 
     if (DrawShdPanelHeader(dl, innerLeft, innerRight, ImGui::GetCursorScreenPos().y,
-                           "SHD // AWAKENING TERMINAL", "觉醒进度与设置",
+                           "SHD // AWAKENING TERMINAL", UiTr("觉醒进度与设置", "Awakening & Settings"),
                            true,
                            pillBuf.c_str(), pillBg, pillBdr, pillCol,
                            heldBadge.c_str(), theme::kAmber,
@@ -144,27 +146,27 @@ AwNavAction RenderAwPanel(const AwCatalog& catalog,
     ImGui::SetCursorScreenPos(ImVec2(innerLeft, barY));
     if (!canCtrl) ImGui::BeginDisabled();
 
-    const char* hudLbl = hudOn ? "觉醒面板: 开" : "觉醒面板: 关";
-    const float hudW = std::max(ShdS(120.0f), ImGui::CalcTextSize("觉醒面板: 关").x + ShdS(20.0f));
+    const char* hudLbl = hudOn ? UiTr("觉醒面板: 开", "AW HUD: ON") : UiTr("觉醒面板: 关", "AW HUD: OFF");
+    const float hudW = std::max(ShdS(120.0f), ImGui::CalcTextSize(UiTr("觉醒面板: 关", "AW HUD: OFF")).x + ShdS(20.0f));
     const bool pushHud = hudOn;
     if (pushHud) { ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange); ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark); }
     if (ImGui::Button(hudLbl, ImVec2(hudW, barH))) SendAwAction(state, nowSec, sendCmd, 1, 0);
     if (pushHud) ImGui::PopStyleColor(2);
 
     ImGui::SameLine(0.0f, ShdS(8.0f));
-    const char* fxLbl = fxOn ? "弹道特效: 开" : "弹道特效: 关";
-    const float fxW = std::max(ShdS(120.0f), ImGui::CalcTextSize("弹道特效: 关").x + ShdS(20.0f));
+    const char* fxLbl = fxOn ? UiTr("弹道特效: 开", "Tracer FX: ON") : UiTr("弹道特效: 关", "Tracer FX: OFF");
+    const float fxW = std::max(ShdS(120.0f), ImGui::CalcTextSize(UiTr("弹道特效: 关", "Tracer FX: OFF")).x + ShdS(20.0f));
     const bool pushFx = fxOn;
     if (pushFx) { ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange); ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark); }
     if (ImGui::Button(fxLbl, ImVec2(fxW, barH))) SendAwAction(state, nowSec, sendCmd, 2, 0);
     if (pushFx) ImGui::PopStyleColor(2);
 
     ImGui::SameLine(0.0f, ShdS(14.0f));
-    const char* modePrefix = "大招触发:";
+    const char* modePrefix = UiTr("大招触发:", "Ult Trigger:");
     ImGui::AlignTextToFramePadding();
     ImGui::TextColored(ImColor(theme::kTextMuted).Value, "%s", modePrefix);
 
-    const char* mLabels[3] = { "单击R", "双击R", "长按R" };
+    const char* mLabels[3] = { UiTr("单击R", "1x R"), UiTr("双击R", "2x R"), UiTr("长按R", "Hold R") };
     for (int m = 1; m <= 3; ++m) {
         ImGui::SameLine(0.0f, ShdS(4.0f));
         const bool sel = (modeR == m);
@@ -179,7 +181,7 @@ AwNavAction RenderAwPanel(const AwCatalog& catalog,
     ImGui::SameLine(0.0f, ShdS(10.0f));
     const bool canJump = state.aw.valid && state.aw.curGun >= 0;
     if (!canJump) ImGui::BeginDisabled();
-    const char* jumpLbl = "定位手持";
+    const char* jumpLbl = UiTr("定位手持", "Focus Held");
     const float jumpW = std::max(ShdS(84.0f), ImGui::CalcTextSize(jumpLbl).x + ShdS(18.0f));
     if (ImGui::Button(jumpLbl, ImVec2(jumpW, barH))) g_awSelectedGun = state.aw.curGun;
     if (!canJump) ImGui::EndDisabled();
@@ -187,7 +189,7 @@ AwNavAction RenderAwPanel(const AwCatalog& catalog,
     const float searchW = ShdS(220.0f);
     ImGui::SetCursorScreenPos(ImVec2(innerRight - searchW, barY));
     ImGui::SetNextItemWidth(searchW);
-    ImGui::InputTextWithHint("##aw_search", "搜索武器 / 称号 / 阶段...", g_awSearch, sizeof(g_awSearch));
+    ImGui::InputTextWithHint("##aw_search", UiTr("搜索武器 / 称号 / 阶段...", "Search weapon / title / stage..."), g_awSearch, sizeof(g_awSearch));
 
     ImGui::SetCursorScreenPos(ImVec2(innerLeft, barY + barH + ShdS(10.0f)));
     const float footerH = ShdS(38.0f);
@@ -204,7 +206,7 @@ AwNavAction RenderAwPanel(const AwCatalog& catalog,
     const float leftInnerW = ImGui::GetContentRegionAvail().x;
     const float filtH = ShdS(24.0f);
     const float filtW = std::floor((leftInnerW - ShdS(8.0f)) / 3.0f);
-    const char* fLbls[3] = { "全部", "已觉醒", "五觉" };
+    const char* fLbls[3] = { UiTr("全部", "All"), UiTr("已觉醒", "Awakened"), UiTr("五觉", "AW5") };
     for (int f = 0; f < 3; ++f) {
         if (f > 0) ImGui::SameLine(0.0f, ShdS(4.0f));
         const bool sel = (g_awFilterMode == f);
@@ -224,13 +226,20 @@ AwNavAction RenderAwPanel(const AwCatalog& catalog,
         const int rank = state.aw.valid ? state.aw.ranks[g.idx] : 0;
         const int ax   = state.aw.valid ? state.aw.ax[g.idx]    : 0;
 
+        const std::string gName  = TranslateIn4Text(g.name, en);
+        const std::string gCrown = TranslateIn4Text(g.crown, en);
         if (g_awFilterMode == 1 && rank < 1) continue;
         if (g_awFilterMode == 2 && rank < 5) continue;
         if (g_awSearch[0] != '\0') {
             bool match = ContainsCI(g.name, g_awSearch)
+                      || ContainsCI(gName, g_awSearch)
                       || ContainsCI(g.tag, g_awSearch)
-                      || ContainsCI(g.crown, g_awSearch);
-            for (int s = 0; s < 5 && !match; ++s) match = ContainsCI(g.stages[s], g_awSearch);
+                      || ContainsCI(g.crown, g_awSearch)
+                      || ContainsCI(gCrown, g_awSearch);
+            for (int s = 0; s < 5 && !match; ++s) {
+                match = ContainsCI(g.stages[s], g_awSearch)
+                     || ContainsCI(TranslateIn4Text(g.stages[s], en), g_awSearch);
+            }
             if (!match) continue;
         }
 
@@ -254,14 +263,14 @@ AwNavAction RenderAwPanel(const AwCatalog& catalog,
         ldl->AddRect(ip, iMax, bdr, 0.0f, 0, 1.0f);
 
         ldl->AddText(ImVec2(ip.x + ShdS(11.0f), ip.y + ShdS(6.0f)),
-                     (isSel || rank >= 1) ? theme::kTextMain : theme::kTextMuted, g.name.c_str());
+                     (isSel || rank >= 1) ? theme::kTextMain : theme::kTextMuted, gName.c_str());
 
         char rTxt[32];
         if (rank >= 5) {
             int extra = (ax > catalog.gates[5]) ? ((ax - catalog.gates[5]) / 1000) : 0;
             std::snprintf(rTxt, sizeof(rTxt), "%s +%d", RankText(rank), extra);
         } else {
-            std::snprintf(rTxt, sizeof(rTxt), "%s", isHeld ? "手持" : RankText(rank));
+            std::snprintf(rTxt, sizeof(rTxt), "%s", isHeld ? UiTr("手持", "HELD") : RankText(rank));
         }
         ImVec2 rSz = ImGui::CalcTextSize(rTxt);
         ldl->AddText(ImVec2(iMax.x - rSz.x - ShdS(10.0f), ip.y + ShdS(6.0f)),
@@ -309,19 +318,21 @@ AwNavAction RenderAwPanel(const AwCatalog& catalog,
         const float rh = ImGui::GetContentRegionAvail().y;
 
         // Top weapon + crown header
+        const std::string dName  = TranslateIn4Text(gun->name, en);
+        const std::string dCrown = TranslateIn4Text(gun->crown, en);
         std::string kicker = gun->tag;
         if (rank >= 5) {
             int extra = (ax > catalog.gates[5]) ? ((ax - catalog.gates[5]) / 1000) : 0;
-            char cBuf[64];
-            std::snprintf(cBuf, sizeof(cBuf), "  ·  五觉冠名: %s +%d", gun->crown.c_str(), extra);
+            char cBuf[96];
+            std::snprintf(cBuf, sizeof(cBuf), UiTr("  ·  五觉冠名: %s +%d", "  ·  AW5 Title: %s +%d"), dCrown.c_str(), extra);
             kicker += cBuf;
         } else {
-            kicker += "  ·  终极冠名: " + gun->crown;
+            kicker += std::string(UiTr("  ·  终极冠名: ", "  ·  Apex Title: ")) + dCrown;
         }
         rdl->AddText(ImVec2(rp.x + ShdS(4.0f), rp.y + ShdS(2.0f)), rank >= 5 ? theme::kAmber : theme::kOrange, kicker.c_str());
-        rdl->AddText(ImVec2(rp.x + ShdS(4.0f), rp.y + ShdS(24.0f)), theme::kTextMain, gun->name.c_str());
+        rdl->AddText(ImVec2(rp.x + ShdS(4.0f), rp.y + ShdS(24.0f)), theme::kTextMain, dName.c_str());
 
-        std::string badge = isHeld ? "当前手持 · " : "";
+        std::string badge = isHeld ? UiTr("当前手持 · ", "HELD · ") : "";
         badge += RankText(rank);
         float bw = CalcPillWidth(badge.c_str());
         DrawAlignedPill(rdl, rp.x + rw - bw - ShdS(4.0f), rp.y + ShdS(24.0f), badge.c_str(),
@@ -370,18 +381,18 @@ AwNavAction RenderAwPanel(const AwCatalog& catalog,
             rdl->AddRect(sp, sMax, sBdr, 0.0f, 0, (done || curr) ? std::max(1.2f, ShdS(1.2f)) : 1.0f);
 
             char leftHdr[64];
-            std::snprintf(leftHdr, sizeof(leftHdr), "0%d · %d觉  (%d 分)", s, s, gate);
+            std::snprintf(leftHdr, sizeof(leftHdr), UiTr("0%d · %d觉  (%d 分)", "0%d · AW%d  (%d pts)"), s, s, gate);
             float cy = sp.y + sH * 0.5f;
             ImVec2 lhSz = ImGui::CalcTextSize(leftHdr);
             rdl->AddText(ImVec2(sp.x + ShdS(16.0f), std::floor(cy - lhSz.y * 0.5f)),
                          done ? theme::kGreen : (curr ? theme::kAmber : theme::kTextMuted), leftHdr);
 
-            const std::string& stName = gun->stages[s - 1];
+            const std::string stName = TranslateIn4Text(gun->stages[s - 1], en);
             ImVec2 stSz = ImGui::CalcTextSize(stName.c_str());
             rdl->AddText(ImVec2(sp.x + ShdS(190.0f), std::floor(cy - stSz.y * 0.5f)),
                          (done || curr) ? theme::kTextMain : theme::kTextMuted, stName.c_str());
 
-            const char* statusTxt = done ? "已达成" : (curr ? "进行中" : "未达成");
+            const char* statusTxt = done ? UiTr("已达成", "Unlocked") : (curr ? UiTr("进行中", "Active") : UiTr("未达成", "Locked"));
             float sw = CalcPillWidth(statusTxt);
             DrawAlignedPill(rdl, sMax.x - sw - ShdS(14.0f), cy, statusTxt,
                             done ? GlassCol(46, 204, 113, 0.88f) : (curr ? GlassCol(245, 130, 31, 0.25f) : GlassCol(24, 30, 38, 0.65f)),
@@ -393,7 +404,7 @@ AwNavAction RenderAwPanel(const AwCatalog& catalog,
 
         // Bottom shortcut button to !ult for the SAME weapon
         ImGui::Dummy(ImVec2(rw, ShdS(6.0f)));
-        const char* ultJumpLbl = "前往该武器大招终端 (!ult) ->";
+        const char* ultJumpLbl = UiTr("前往该武器大招终端 (!ult) ->", "Open Ult Selector (!ult) ->");
         const float ultJumpW = std::max(ShdS(220.0f), ImGui::CalcTextSize(ultJumpLbl).x + ShdS(24.0f));
         ImGui::SetCursorScreenPos(ImVec2(rp.x + rw - ultJumpW, ImGui::GetCursorScreenPos().y));
         const bool uHov = ImGui::IsMouseHoveringRect(ImGui::GetCursorScreenPos(),
@@ -411,7 +422,8 @@ AwNavAction RenderAwPanel(const AwCatalog& catalog,
 
     const float footY = ImGui::GetCursorScreenPos().y + ShdS(6.0f);
     DrawShdPanelFooter(dl, innerLeft, innerRight, footY, state, nowSec,
-                       "[O]/[ESC] 关闭  |  !aw fallback 经典回退  |  五觉满后每 +1000 分晋升冠名");
+                       UiTr("[O]/[ESC] 关闭  |  !aw fallback 经典回退  |  五觉满后每 +1000 分晋升冠名",
+                            "[O]/[ESC] Close  |  !aw fallback classic menu  |  +1 Title every +1000 pts after AW5"));
     ImGui::End();
     return nav;
 }
