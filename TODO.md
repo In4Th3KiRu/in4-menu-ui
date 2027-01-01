@@ -1,56 +1,51 @@
 # 开发路线图与待办清单（Roadmap）
 
-> **总体策略**：先逐个实现各个 `!` 功能的图形化面板（Phase 1 `!buy` 已跑通并上线 `v1.4.2`），最后统一整合进 **按 `O` 键打开的「图形化主目录」**。
-> 所有面板共用同一套 **`shd_blur` + SHD 橙半透明毛玻璃视觉规范**（仿 `ProjectSvenDivision`）、独立 **`\x01IN4|` 协议** 与 **服务端权威校验 + 原版 `CTextMenu` 双轨回退**。
+> **当前版本**：**`v3.0.0`**（全服通用双模式正式版，已合入 `main` 并提供 `In4Ui_v3.0.0_Client.zip` / `In4Ui_v3.0.0_Server.zip` 双发布包）。
+> 所有面板共用同一套 **`shd_blur` + SHD 橙半透明毛玻璃视觉规范**（仿 `ProjectSvenDivision`）、独立 **`\x01IN4|` 协议**、**服务端权威校验** 与 **客户端命令安全白名单**。
 
 ---
 
-## 最终形态：按 `O` 键打开「统一图形化主目录」
-
-- **入口**：按 `O` 键（可改键，禁占 `Home`）打开统一 **主目录（HOME）**，清晰展示各模块入口卡片：
-  - **黑山商店**（`!buy` — Phase 1 已完成）
-  - **觉醒商店 & 大招**（`!aw` / `!ult`）
-  - **武器专精 & 纪录**（`!wm` / `!fx` / `!record`）
-  - **经验值与转生**（`!xp`）
-  - **实用工具与玩法**（`!rtd` / `!sfx` / `!nv` / `!hpbar` / `!goto` / `!s` / `!p` / `!bhop` / `!event` / `!farm`）
-  - **管理员命令**（仅服务端鉴权 `AdminLevel >= ADMIN_YES` 时解锁入口，所有危险操作仍由服务端二次校验）
-- **导航规范**：
-  - 每个子面板左上角统一提供 **`← 返回目录`** 按钮（或快捷键返回主目录），方便玩家随时切换到其他功能。
-  - 在聊天框直接输入 `!buy` / `!ult` / `!xp` 等指令时，可**直达对应子面板**（左上仍保留 `← 返回目录`）。
-  - 始终保留 `!xxx fallback` / `!in4 off` 回退经典文字菜单。
-
----
-
-## 阶段拆解
-
-### 阶段 A — 公共底座与配置持久化（P0）
-- [x] **本地配置持久化 `in4_ui.cfg`**（独立文件，不碰 `ProjectSvenDivision`）：保存 `blurEnabled`、`glassAlpha`（默认 `0.60`）与自定义热键（禁 `Home`）。
-- [x] **抽取公共视觉模块 `src/shd_theme.h/.cpp`**：统一 SHD 橙/琥珀/绿/红配色、毛玻璃底板、统一顶栏对齐、**`<- 返回目录` 导航头**、底线页签与 Toast。
-- [x] **多面板路由与主目录骨架 `src/ui_home.h/.cpp`**：`PanelId` 枚举路由，已挂载 `!buy`、`!ult` 与管理员权限可见卡片骨架。
+## 阶段 A — 公共底座与配置持久化（已完成）
+- [x] **本地配置持久化 `in4_ui.cfg`**（独立文件，不碰 `ProjectSvenDivision`）：保存 `blurEnabled`、`glassAlpha`（默认 `0.60`）、自定义热键（禁 `Home`）、语言 `lang=zh|en` 与 `showmenu_ui`。
+- [x] **抽取公共视觉模块 `src/shd_theme.h/.cpp`**：统一 SHD 橙/琥珀/绿/红配色、毛玻璃底板、统一顶栏对齐、**`<- 返回目录` 导航头**、底栏右下角控件（`中文 / EN` + 毛玻璃开关 + 透明度滑条）与 Toast。
+- [x] **多面板路由与主目录骨架 `src/ui_home.h/.cpp`**：`PanelId` 枚举路由，按服务端能力自动切换 `In4Deep` 与 `Universal` 双模式。
 - [x] **自适应分辨率与高分屏缩放 `src/shd_layout.h`**：16:9 / 16:10 / 4:3 / 21:9 统一 `82%×80%` 居中展开，字体按分辨率清晰烘焙。
-- [x] **中文字库自动扫描所有 `catalog/*.json` 与全部 UI 模块文案**，确保新增面板零 `?` 缺字。
-- [x] **`build.bat` 自动化收尾**：自动清理 `dist/*.exp` 与 `dist/*.lib` 并校验 `CreateInterface` 导出。
+- [x] **中文字库构建与动态补字库**：静态图鉴 + UI 文案自动烘焙，服务端动态推送文本由 `DynamicGlyphTracker`（上限 `8192`）自动补烘防 `?`。
+- [x] **`build.bat` 自动化收尾**：`/DNDEBUG /MT` 静态 CRT 编译 Win32 x86 `dist\In4Ui.dll`、清理 `.exp`/`.lib`、校验 `CreateInterface` 导出、拷贝全部 7 份 JSON 到 `dist\`。
 
-### 阶段 B — 逐个实现各 `!` 功能面板（P1，先做功能实现）
-- [x] **黑山商店 `!buy`**（Phase 1 已完成：28 商品、分类/搜索、`$3000 all` / `$10000 full`、`!rebuy`、`!rtd`、赏金 8 折、真毛玻璃）
-- [x] **武器大招 `!ult`**（v2.0.2 已完成：`catalog/ult_v1.json` 28 武器 × 3 大招 = 84 项 + 单包 `ULT|` diff + 纯 `$i_*` IPC 接入 `WeaponMastery.as` + `1觉/3觉/5觉` 文案与自适应卡片）
-- [x] **觉醒进度与设置 `!aw`**（v2.1.0 已完成：`catalog/aw_v1.json` 28 武器 × 5 阶 + 冠名/阈值 + `AWH`/`AWX` 分片 diff + HUD/弹道/R 键模式控制 + 一键跳转对应 `!ult`）
-- [x] **武器专精 `!wm` / `!fx` / `!record`**（v2.2.0 已完成：`catalog/wm_v1.json` 18 组专精进度条、19 项个人特效/档位/外观皮肤/战斗反馈开关、最高纪录与 28 武器累计击杀）
-- [x] **经验值与转生 `!xp`**（v2.3.0 已完成：`catalog/xp_v1.json` 非线性升级进度、一键转生、血甲上限分开强化至 300、11 大转生技能开关[不含战术闪现]、称号与光环开关；v2.3.1 补齐顶栏 `切回原版菜单` 开关与全站底栏贴右下角对齐）
-- [x] **常用工具与玩法集合**（v2.4.0 已完成：`!rtd`、`!sfx`、`!nv`、`!hpbar`、`!goto`、`!s`/`!p`、`!bhop`、`!event`、`!xp top` 一键直达）
-- [x] **地图提名浏览器 `nom` & 经典 `rtv`**（v2.5.0 已完成：`catalog/maps_v1.json` 371 张可搜索地图池，`rtv` 按服主偏好保留经典文字投票）
-- [x] **管理员控制台 `!farm` / `!event`**（v2.6.0 已完成：完整 4 标签页实时 SHD 控制台，含 5 格 KPI、4 个导演事件完整效果说明、15 项玩法开关、难度调整、50 词条筛选与 5 秒二次确认清场；双重 `AdminOK` 鉴权）
-- [ ] **管理员扩展命令（可选后续）**：常用管理调试快捷操作（如 `!money set/add`、`!wm who/set/max`、`!aw set`、`!ult resetcd/test/stop`、`!hs`、`!fx stats/pause/resume` 等，破坏性操作带二次确认）。
-- [ ] **细节体验小优化（待排期）**：`50 词条开关` 页在 46–50 锁定时提供一键开启「娱乐词条」提示按钮；`CanSafelyOpenPanel()` 补上 `g_farmLoaded`；`shd_blur.cpp` 还原 `glReadBuffer`。
+---
 
-### 阶段 C — 功能整合与统一主目录上线（P2）
-- [x] 将全部 7 大核心模块统一接入 `O` 键 **图形化主目录**，完成「主目录 → 子面板 → 返回目录 → 其他子面板」完整切换。
+## 阶段 B — In4 深度模式 7/7 核心面板（已完成）
+- [x] **黑山商店 `!buy`**（28 商品、分类/搜索、`$3000 all` / `$10000 full`、`!rebuy`、`!rtd`、赏金 8 折、真毛玻璃）
+- [x] **武器大招 `!ult`**（`catalog/ult_v1.json` 28 武器 × 3 大招 = 84 项 + 单包 `ULT|` diff + 自动装备最高档）
+- [x] **觉醒进度与设置 `!aw`**（`catalog/aw_v1.json` 28 武器 × 5 阶 + 冠名/阈值 + `AWH`/`AWX` 分片 diff + HUD/弹道/R 键模式 + 一键跳转 `!ult`）
+- [x] **武器专精 `!wm` / `!fx` / `!record`**（`catalog/wm_v1.json` 18 组进度、19 项特效/档位/皮肤/反馈开关、战绩与 28 武器累计击杀）
+- [x] **经验值与转生 `!xp`**（`catalog/xp_v1.json` 非线性进度、一键转生、血甲强化至 300、11 大转生技能、称号与光环）
+- [x] **常用工具与玩法集合**（`!rtd`、`!sfx`、`!nv`、`!hpbar`、`!goto`、`!s`/`!p`、`!bhop`、`!event`、`!xp top` 一键直达）
+- [x] **地图提名浏览器 `nom` & 经典 `rtv`**（`catalog/maps_v1.json` **506 张**可搜索地图池、独立战役分类动态换行，`rtv` 保持经典文字投票）
+- [x] **管理员控制台 `!farm` / `!event` / `!cd` / `padm`（`v2.8.0` 完整 6 标签页）**：5 格 KPI、12 导演事件、`!cd` 控制组、15 开关、难度、50 词条、实时玩家数据编辑（等级/转生/经验/转生币/金币/红包/满血甲）+ 18 组专精 / 28 把觉醒 / 大招特效管理（双重 `AdminOK` 鉴权 + 危险操作 5 秒二次确认）
+- [x] **此前列出的 3 项小修复**：`CanSafelyOpenPanel()` 不再强依赖 `catalog/*.json`、`shd_blur.cpp` 还原 `GL_READ_BUFFER`、`IPluginsV4::GetVersion()` 同步为 `v3.0.0-universal`
+
+---
+
+## 阶段 C — `v3.0.0` 全服通用双模式与国际化（已完成）
+- [x] **通用声明式菜单引擎**：`server/In4UniversalMenu.as` + `in4_universal_menu.cfg` + `src/in4_umenu.h/.cpp` + `src/ui_universal.h/.cpp`（`Public / Admin` 双清单、FNV-1a 分片下发、`in4_cache/*.umenu` 缓存）
+- [x] **4 层自适应插件生态**：`tools/gen_universal_cfg.py` 自动扫描与热门插件精选模板、`require_plugin`、大插件自动独立成页、`In4UniversalEmit.as` 无状态 SDK、`ShowMenu`（`nom`/`rtv` 等 `1~0` 菜单）SHD 毛玻璃接管
+- [x] **交互与安全加固**：客户端命令安全白名单 `in4_cmd_guard`、管理员内容自动置底、行对齐网格 + UTF-8 截断与悬停气泡、`ShowMenu` 键鼠透传修复
+- [x] **全量中英文一键切换（ZH / EN）**：底栏 `中文 / EN` + `in4_ui_lang` 持久化；通用模式（`中文;;English` 内联双语 + 词典 `in4_i18n`）与 In4 深度模式（全部 7 套面板 + 7 份 JSON 图鉴 572 条 + ACK/toast 词典 `in4_i18n_in4`）100% 英文覆盖 + 全量单测校验
+- [x] **发布与文档收尾**：平铺 `In4Ui_v3.0.0_Client.zip` + `In4Ui_v3.0.0_Server.zip` 双包、`README.md` + `README_EN.md` + 24 张截图、`AGENTS.md` + `AGENTS_EN.md` AI Agent 一键部署规范
+
+---
+
+## 后续可选优化（待排期）
+- [ ] `src/in4_net.cpp` 中 `HELLO` 解析若未来新增 `farmVer` 校验，可补齐 `f.size() >= 10` 字段与 `state.farmVerMismatch`。
+- [ ] `src/ui_farm.cpp` 的 `50 词条开关` 页在 46–50 锁定时（显示 `[关娱乐]`），增加一行提示 + 一键开启「娱乐词条」快捷按钮。
 - [ ] 补齐服务端 `In4Bridge.as` 与客户端全部 `catalog/*.json` 的跨仓契约单测与 1:1 索引对齐校验。
-- [ ] 统一压测同屏性能、断线/换图状态清理与与 `ProjectSvenDivision` 共存兼容性。
+- [ ] 在 `README.md` / `README_EN.md` 按需补充 `ShowMenu` SHD 接管截图与安装目录示例截图。
 
 ---
 
 ## 红线与规范（始终遵守）
 - 与 `ProjectSvenDivision` 严格隔离：禁碰 `\x01SDIV|` / `.sdiv_hello` / `$i_sdiv_active` / `Home` 键，独立 `ImGuiContext*`。
-- 关闭态零每帧锁光标、全 Win32 事件透传原链；`In4Bridge` 严禁 `$s_*` `CustomKeyvalues`，单包 payload `<= 168B` UTF-8 安全截断。
+- 关闭态零每帧锁光标、全 Win32 事件透传原链；服务端严禁 `$s_*` `CustomKeyvalues`，单包 payload `<= 168B` UTF-8 安全截断。
 - 实服验证通过后，再将服务端脱敏同步到公开插件仓，客户端发布包同步挂 GitHub Releases。

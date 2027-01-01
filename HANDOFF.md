@@ -70,7 +70,7 @@
 
 ---
 
-## 3. `\x01IN4|` 精简协议规范（客户端 `v2.6.0` / 服务端 `In4Bridge.as` v6）
+## 3. `\x01IN4|` 双模式协议规范（客户端 `v3.0.0` / `In4Bridge.as v6.2` + `In4UniversalMenu.as`）
 
 ### 3.1 传输约定
 - **通道**：`NetworkMessages::TextMsg`（`HUD_PRINTCONSOLE = 2`），前缀固定 5 字节 `"\x01IN4|"`。非此前缀消息必须原样透传原钩子链，绝不吞包。
@@ -89,8 +89,11 @@
 | `WMH` / `WML` / `WMP` / `WMR` / `WMK` | 头部 / 18 级 / 18 进度 / 战绩 / 28 武器击杀 | 武器专精、特效与纪录分片 |
 | `XP1` / `XP2` | 等级/转生/经验/技能掩码/血甲档位/外观 | 经验值与转生快照 |
 | `FM1` / `FM2` | 怪潮模式/开关位掩码/难度/50 词条禁用位/KPI/实体数 | **仅 `AdminOK` 管理员下发** |
-| `PLRS` / `PLR` | `PLRS\|seq` + `PLR\|slot\|name` 在线玩家列表 | **仅 `AdminOK` 管理员下发**（供「专精管理」页选择目标，调用服务端权威 `!wm set 0`） |
-| `ACK` | `ACK\|<buy\|ult\|aw\|wm\|xp\|farm>\|seq\|code[\|val...]` | 操作确认与底栏 Toast 提示 |
+| `PLRS` / `PLR` | `PLRS\|seq` + `PLR\|slot\|name` 在线玩家列表 | **仅 `AdminOK` 管理员下发**（供「玩家数据管理 / 专精与觉醒管理」选择目标） |
+| `ADM1` / `ADMW` / `ADMA` | 目标玩家等级/转生/币/金币/血甲档位、18 组专精与 28 把觉醒快照 | **仅 `AdminOK` 管理员下发**（`padm inspect` 实时回显） |
+| `UMH` / `UMC` / `UMEND` | `UMH\|srvId\|hash\|bytes\|chunks\|ver\|flags`、`UMC\|hash\|idx\|b64`、`UMEND\|hash` | 通用菜单分片清单传输与 `in4_cache/*.umenu` 校验 |
+| `UMV` / `UMVCLR` / `UMA` / `UMOPEN` | `UMV\|key\|val`、`UMVCLR`、`UMA\|seq\|lvl\|text`、`UMOPEN\|pageId` | 通用菜单实时 KPI 变量、Toast 提示与打开指定页面 |
+| `ACK` | `ACK\|<buy\|ult\|aw\|wm\|xp\|farm\|padm>\|seq\|code[\|val...]` | 操作确认与底栏 Toast 提示 |
 
 ### 3.3 上行命令（Client → Server）
 | 命令 | 说明 |
@@ -102,23 +105,25 @@
 | `.in4_cmd wm <action> <arg>` | 专精面板 / 特效档位 / 皮肤 / 反馈开关 |
 | `.in4_cmd xp <action> <arg>` | 转生 / 血甲强化 / 11 技能 / 外观开关 |
 | `.in4_cmd farm <1..9> [arg]` | 怪潮管理（**服务端 `In4Bridge` 与 `LightFarm` 双重校验 `AdminOK`**） |
+| `.in4_cmd padm <op> <slot> [...]` | 实时玩家管理（`inspect` / `xp_set` / `xp_add` / `coin_set` / `coin_add` / `xp_reset` / `money_set` / `money_add` / `wm_set` / `aw_set` / `ult_op` / `heal`，**服务端双重校验 `AdminOK`**） |
 | `.in4_cmd sync <scope\|all>` | 打开面板边沿主动拉取全量最新状态 |
+| `.in4_ucmd hit\|pull\|act\|sync [...]` | 通用菜单缓存命中确认、缺片补拉、动作触发（`act:<id>`）与重新同步 |
 
 ---
 
 ## 4. 新服务器适配速查（给人类 & AI Agent）
 
-### 4.1 开工前需要从目标服主获取的文件
-1. `svencoop/default_plugins.txt`（了解加载插件与顺序）
-2. `svencoop/scripts/plugins/*.as`（自定义插件源码）
-3. `svencoop/mapvote.cfg`（若需要可搜索地图提名浏览器）
-4. 一份期望放进菜单的**常用指令与管理员指令清单**
-> **安全提醒**：打包前务必排除 `server.cfg`、`admins.txt`、`store/` 玩家存档和任何 Token/密码。
+### 4.1 推荐路径：零编译通用模式（`v3.0.0`，适用于任意 Sven Co-op 5.26 服务器）
+无需修改或重编 `In4Ui.dll`，直接按 [AGENTS.md](./AGENTS.md)（或 [AGENTS_EN.md](./AGENTS_EN.md)）工作流 B/C 执行：
+1. 复制 `server/In4UniversalMenu.as`（及可选 `In4UniversalEmit.as`）至 `svencoop/scripts/plugins/`。
+2. 只读扫描服主目录运行 `python tools/gen_universal_cfg.py` 生成 `scripts/plugins/cfg/in4_universal_menu.cfg`（支持 `require_plugin` 与 `中文;;English` 双语语法）。
+3. 在 `default_plugins.txt` 注册 `In4UniversalMenu`，换图生效；后续新增插件只需合并 `.cfg` 并执行 `!umenu reload`。
+> **安全提醒**：扫描前务必排除 `server.cfg`、`admins.txt`、`store/` 玩家存档和任何 Token/密码。
 
-### 4.2 推荐适配顺序
-1. **第 1 步（最快上线）**：只改 `src/ui_home.cpp`、`src/ui_tools.cpp` 和 `catalog/maps_v1.json`，先交付零服务端改动的「快捷指令 + 搜图提名」版。
-2. **第 2 步（按需深度接入）**：挑选目标服最核心的 1~2 个插件（例如商店、积分/等级），照着 `ui_buy.*` 模板写精简 `$i_*` 快照桥接 + 本地 JSON 图鉴。
-3. **第 3 步（闭环校验）**：更新 `tests/test_protocol.cpp` → 跑 `build.bat` → 客户端放齐 `dist/In4Ui.dll` + 全部配套 `*_v1.json` 实服测试。
+### 4.2 进阶路径：定制 C++ 深度可视化面板（仅需像 `!buy`/`!wm`/`!xp`/`!farm` 那样的专属面板时）
+1. 向目标服主获取脱敏资料（`default_plugins.txt`、自定义 `.as` 源码、`mapvote.cfg`）。
+2. 参考 `In4Bridge.as v6.2` 与 `src/ui_buy.*` 编写纯 `$i_*` 整型快照桥接 + 本地 `catalog/<mod>_v1.json` 图鉴。
+3. 同步更新 `src/in4_i18n_in4.cpp`、`tests/test_protocol.cpp` → 跑 `build.bat` → 交付平铺版 `In4Ui.dll` + 全部 `*_v1.json`。
 
 ### 4.3 常见排障
 - **插件未加载 / 闪退**：检查 `svencoop/metahook/plugins/in4_ui_boot.log`（记录 GL 版本、视口缩放、每份 JSON 是否找到、ImGui GL3 是否就绪）；确认 `plugins.lst` 中**没有重复行**，且不要放旧版残留 `.dll`。
