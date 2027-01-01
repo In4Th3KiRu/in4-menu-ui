@@ -1120,52 +1120,64 @@ void CompileManifest(UmMenuDef@ def, bool includeAdmin, UmCompiled@ outComp)
                + "\t" + CleanField(def.footerHint)
                + "\t" + ClampInt(def.homeCols, 1, 3) + "\n";
 
-    for (uint pi = 0; pi < def.pages.length(); ++pi)
+    for (int pagePass = 0; pagePass < 2; ++pagePass)
     {
-        UmPage@ pg = def.pages[pi];
-        if (!includeAdmin && pg.adminOnly) continue;
-        if (!HasAnyLoadedPlugin(pg.requirePlugin)) continue;
+        bool wantAdminPage = (pagePass == 1);
+        if (wantAdminPage && !includeAdmin) break;
 
-        raw += "P\t" + CleanField(pg.id)
-             + "\t" + CleanField(pg.kicker)
-             + "\t" + CleanField(pg.title)
-             + "\t" + CleanField(pg.desc)
-             + "\t" + CleanField(pg.cmdHint)
-             + "\t" + ClampInt(pg.accent, 0, 5)
-             + "\t" + (pg.adminOnly ? "1" : "0")
-             + "\t" + (pg.searchable ? "1" : "0")
-             + "\t" + ClampInt(pg.cols, 1, 6)
-             + "\t" + ClampInt(pg.layout, 0, 2) + "\n";
-
-        int outSecIdx = 0;
-        for (uint si = 0; si < pg.sections.length(); ++si)
+        for (uint pi = 0; pi < def.pages.length(); ++pi)
         {
-            UmSection@ sec = pg.sections[si];
-            if (!includeAdmin && sec.adminOnly) continue;
-            if (!HasAnyLoadedPlugin(sec.requirePlugin)) continue;
+            UmPage@ pg = def.pages[pi];
+            if (pg.adminOnly != wantAdminPage) continue;
+            if (!HasAnyLoadedPlugin(pg.requirePlugin)) continue;
 
-            raw += "S\t" + CleanField(pg.id)
-                 + "\t" + CleanField(sec.title)
-                 + "\t" + ClampInt(sec.cols, 1, 6)
-                 + "\t" + (sec.adminOnly ? "1" : "0") + "\n";
+            raw += "P\t" + CleanField(pg.id)
+                 + "\t" + CleanField(pg.kicker)
+                 + "\t" + CleanField(pg.title)
+                 + "\t" + CleanField(pg.desc)
+                 + "\t" + CleanField(pg.cmdHint)
+                 + "\t" + ClampInt(pg.accent, 0, 5)
+                 + "\t" + (pg.adminOnly ? "1" : "0")
+                 + "\t" + (pg.searchable ? "1" : "0")
+                 + "\t" + ClampInt(pg.cols, 1, 6)
+                 + "\t" + ClampInt(pg.layout, 0, 2) + "\n";
 
-            for (uint ii = 0; ii < sec.items.length(); ++ii)
+            int outSecIdx = 0;
+            for (int secPass = 0; secPass < 2; ++secPass)
             {
-                UmItem@ it = sec.items[ii];
-                if (!includeAdmin && (it.flags & 2) != 0) continue;
+                bool wantAdminSec = (secPass == 1);
+                if (wantAdminSec && !includeAdmin) break;
 
-                raw += "I\t" + CleanField(pg.id)
-                     + "\t" + outSecIdx
-                     + "\t" + ClampInt(it.kind, 0, 7)
-                     + "\t" + CleanField(it.id)
-                     + "\t" + CleanField(it.label)
-                     + "\t" + CleanField(it.sub)
-                     + "\t" + CleanField(it.cmd)
-                     + "\t" + it.flags
-                     + "\t" + ClampInt(it.accent, 0, 5)
-                     + "\t" + CleanField(it.extra) + "\n";
+                for (uint si = 0; si < pg.sections.length(); ++si)
+                {
+                    UmSection@ sec = pg.sections[si];
+                    if (sec.adminOnly != wantAdminSec) continue;
+                    if (!HasAnyLoadedPlugin(sec.requirePlugin)) continue;
+
+                    raw += "S\t" + CleanField(pg.id)
+                         + "\t" + CleanField(sec.title)
+                         + "\t" + ClampInt(sec.cols, 1, 6)
+                         + "\t" + (sec.adminOnly ? "1" : "0") + "\n";
+
+                    for (uint ii = 0; ii < sec.items.length(); ++ii)
+                    {
+                        UmItem@ it = sec.items[ii];
+                        if (!includeAdmin && (it.flags & 2) != 0) continue;
+
+                        raw += "I\t" + CleanField(pg.id)
+                             + "\t" + outSecIdx
+                             + "\t" + ClampInt(it.kind, 0, 7)
+                             + "\t" + CleanField(it.id)
+                             + "\t" + CleanField(it.label)
+                             + "\t" + CleanField(it.sub)
+                             + "\t" + CleanField(it.cmd)
+                             + "\t" + it.flags
+                             + "\t" + ClampInt(it.accent, 0, 5)
+                             + "\t" + CleanField(it.extra) + "\n";
+                    }
+                    ++outSecIdx;
+                }
             }
-            ++outSecIdx;
         }
     }
 

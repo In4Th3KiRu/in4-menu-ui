@@ -179,11 +179,17 @@ void RenderHomeGrid(const UniversalMenu& menu,
                     const AppState& state,
                     float innerW,
                     float bodyH) {
-    int visibleCount = 0;
+    std::vector<const UniversalPage*> orderedPages;
+    orderedPages.reserve(menu.pages.size());
     for (const auto& pg : menu.pages) {
-        if (pg.adminOnly && !state.IsAdmin()) continue;
-        ++visibleCount;
+        if (!pg.adminOnly) orderedPages.push_back(&pg);
     }
+    if (state.IsAdmin()) {
+        for (const auto& pg : menu.pages) {
+            if (pg.adminOnly) orderedPages.push_back(&pg);
+        }
+    }
+    const int visibleCount = static_cast<int>(orderedPages.size());
 
     ImGui::BeginChild("##um_home_grid", ImVec2(innerW, bodyH), false);
     if (visibleCount == 0) {
@@ -205,8 +211,8 @@ void RenderHomeGrid(const UniversalMenu& menu,
 
     ImDrawList* dl = ImGui::GetWindowDrawList();
     int placed = 0;
-    for (const auto& pg : menu.pages) {
-        if (pg.adminOnly && !state.IsAdmin()) continue;
+    for (const UniversalPage* pgPtr : orderedPages) {
+        const UniversalPage& pg = *pgPtr;
         if (placed % cols != 0) ImGui::SameLine(0.0f, gap);
         ImGui::PushID(pg.id.c_str());
 
@@ -331,17 +337,31 @@ void RenderSubPage(const UniversalPage& pg,
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const float aw = ImGui::GetContentRegionAvail().x;
 
+    std::vector<size_t> orderedSecIndices;
+    orderedSecIndices.reserve(pg.sections.size());
     for (size_t si = 0; si < pg.sections.size(); ++si) {
+        if (!pg.sections[si].adminOnly) orderedSecIndices.push_back(si);
+    }
+    if (state.IsAdmin()) {
+        for (size_t si = 0; si < pg.sections.size(); ++si) {
+            if (pg.sections[si].adminOnly) orderedSecIndices.push_back(si);
+        }
+    }
+
+    for (size_t si : orderedSecIndices) {
         const auto& sec = pg.sections[si];
-        if (sec.adminOnly && !state.IsAdmin()) continue;
 
         std::vector<const UniversalItem*> visible;
         visible.reserve(sec.items.size());
-        for (const auto& it : sec.items) {
-            if (it.AdminOnly() && !state.IsAdmin()) continue;
-            if (pg.layout == UniversalLayout::Maps && !g_selectedMapCat.empty() && it.extra != g_selectedMapCat) continue;
-            if (!MatchesSearch(it, lowerNeedle)) continue;
-            visible.push_back(&it);
+        for (int pass = 0; pass < 2; ++pass) {
+            const bool wantAdmin = (pass == 1);
+            if (wantAdmin && !state.IsAdmin()) break;
+            for (const auto& it : sec.items) {
+                if (it.AdminOnly() != wantAdmin) continue;
+                if (pg.layout == UniversalLayout::Maps && !g_selectedMapCat.empty() && it.extra != g_selectedMapCat) continue;
+                if (!MatchesSearch(it, lowerNeedle)) continue;
+                visible.push_back(&it);
+            }
         }
         if (visible.empty()) continue;
 
