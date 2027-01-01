@@ -33,7 +33,7 @@ Whether you are a human user or an AI coding agent (Claude Code, OpenAI Codex, A
 3. **Copy client files**:
    - Copy `In4Ui.dll` to:
      `<Sven Co-op>/svencoop/metahook/plugins/In4Ui.dll`
-   - Only if the player joins a server running `In4Bridge.as v6.2`, also copy `in4_deep_catalogs/*.json` (7 files) into the same `plugins/` folder.
+   - Copy `In4Ui.dll` and all 7 side-by-side `*_v1.json` catalog files (~16 KB total, works seamlessly on both Universal and In4 Deep servers) directly into the same `plugins/` folder (`In4Ui.dll` alone also works on Universal-only servers).
    - **Never** modify, replace, or remove `SvenDivision.dll`. **Never** keep two `In4Ui*.dll` builds active at once.
 4. **Update `plugins.lst` (deduplicated)**:
    - Open `<Sven Co-op>/svencoop/metahook/configs/plugins.lst`;
@@ -147,7 +147,7 @@ When a server owner installs or updates plugins, integrate them across the **4 l
   ctest --test-dir build --output-on-failure
   ```
 - **Split Release zips**:
-  - `In4Ui_v3.0.0_Client.zip`: `In4Ui.dll` + player install guide + `in4_deep_catalogs/*.json`
+  - `In4Ui_v3.0.0_Client.zip`: flat root with `In4Ui.dll` + 7 `*_v1.json` + player install guide
   - `In4Ui_v3.0.0_Server.zip`: `svencoop/scripts/plugins/` + `tools/gen_universal_cfg.py` + server owner guide
   - Keep tag `v2.8.0` untouched.
 - **Pre-commit checks**: pure LF (except `build.bat`), zero sensitive data (IPs / SteamIDs / local paths / tokens / passwords), passing unit tests, and updated docs (`README.md`, `README_EN.md`, `HANDOFF.md`).

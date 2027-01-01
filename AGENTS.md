@@ -35,7 +35,7 @@
 3. **定位目录并复制文件**：
    - 将 `In4Ui.dll` 复制到：
      `<Sven Co-op>/svencoop/metahook/plugins/In4Ui.dll`
-   - 仅当玩家会游玩部署了 `In4Bridge.as v6.2` 的服务器时，才需要同时把包内 `in4_deep_catalogs/*.json`（7 份图鉴）放进同一个 `plugins/` 目录。
+   - 直接将压缩包内的 `In4Ui.dll` 与 7 份 `*_v1.json` 图鉴（合计约 16 KB，通用服/深度服共用）一并放入同一个 `plugins/` 目录（仅玩通用服时也可只放 `In4Ui.dll`）。
    - **严禁**删除、修改或替换 `SvenDivision.dll`；**严禁**同时保留两份 `In4Ui*.dll`。
 4. **更新 `plugins.lst`（去重）**：
    - 编辑 `<Sven Co-op>/svencoop/metahook/configs/plugins.lst`；
@@ -148,7 +148,7 @@
   ctest --test-dir build --output-on-failure
   ```
 - **发包双轨规则**：
-  - `In4Ui_v3.0.0_Client.zip`：`In4Ui.dll` + 玩家安装说明 + `in4_deep_catalogs/*.json`；
+  - `In4Ui_v3.0.0_Client.zip`：平铺根目录 `In4Ui.dll` + 7 份 `*_v1.json` + 玩家安装说明；
   - `In4Ui_v3.0.0_Server.zip`：`svencoop/scripts/plugins/` + `tools/gen_universal_cfg.py` + 服主部署与维护手册；
   - 保留 `v2.8.0` Release Tag 不动。
 - **提交前必检**：纯 LF（`build.bat` 除外）、零敏感信息（IP / SteamID / 个人路径 / Token / 密码）、对应单测与文档（`README.md` / `README_EN.md` / `HANDOFF.md`）同步更新。

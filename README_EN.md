@@ -79,7 +79,7 @@ Open your Sven Co-op plugins folder:
   - Copy only **`In4Ui.dll`** from the root of **`In4Ui_v3.0.0_Client.zip`** into `plugins\`.
   - If the server runs `In4UniversalMenu.as`, pressing **`O`** automatically syncs its menu and caches it under `in4_cache\*.umenu`. Otherwise, the built-in quick menu is available immediately.
 - **Option B — In4 Deep Mode (only for `In4Bridge.as v6.2` servers)**:
-  - Copy **`In4Ui.dll`** AND all 7 JSON files from `in4_deep_catalogs\` (`shop_v1.json`, `ult_v1.json`, `aw_v1.json`, `wm_v1.json`, `xp_v1.json`, `maps_v1.json`, `farm_v1.json`) into `plugins\`.
+  - Copy **`In4Ui.dll`** AND all 7 side-by-side JSON files (`shop_v1.json`, `ult_v1.json`, `aw_v1.json`, `wm_v1.json`, `xp_v1.json`, `maps_v1.json`, `farm_v1.json`, ~16 KB total) directly into `plugins\`.
 
 ### 2. Enable in `plugins.lst`
 Open:

@@ -78,7 +78,7 @@
   - 只需把 **`In4Ui_v3.0.0_Client.zip`** 根目录里的 **`In4Ui.dll`** 复制到上述 `plugins\` 目录。
   - 若目标服务器装有 `In4UniversalMenu.as`，进服按 **`O` 键**就会自动同步该服专属图形菜单并缓存到 `in4_cache\*.umenu`（下次进服秒开）；若目标服没装任何配套插件，也会提供内置的通用快捷菜单。
 - **方式 B — In4 深度模式（连接部署了 `In4Bridge.as v6.2` 的服务器）**：
-  - 将 **`In4Ui.dll`** 与 `in4_deep_catalogs\` 里的全部 7 份图鉴 JSON（`shop_v1.json`、`ult_v1.json`、`aw_v1.json`、`wm_v1.json`、`xp_v1.json`、`maps_v1.json`、`farm_v1.json`）一并复制到 `plugins\` 目录。
+  - 直接将压缩包内的 **`In4Ui.dll`** 与全部 7 份图鉴 JSON（`shop_v1.json`、`ult_v1.json`、`aw_v1.json`、`wm_v1.json`、`xp_v1.json`、`maps_v1.json`、`farm_v1.json`，合计仅约 16 KB）一并复制粘贴到 `plugins\` 目录即可。
 
 ### 2. 注册插件到 `plugins.lst`
 用记事本打开：
