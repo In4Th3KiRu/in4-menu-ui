@@ -25,6 +25,10 @@ uint32_t GetToggleVk();
 bool IsPanelOpen();
 void SetPanelOpen(bool open);
 
+// Optional secondary mouse capture (e.g. interactive ShowMenu takeover) without opening O-key panel.
+bool IsOverlayMouseActive();
+void SetOverlayMouseActive(bool active);
+
 // WndProc hook: passes through EVERYTHING when panel is closed; never locks cursor per frame.
 LRESULT CALLBACK In4WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
 

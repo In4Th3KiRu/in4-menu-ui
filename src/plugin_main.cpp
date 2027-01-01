@@ -28,6 +28,7 @@
 #include "in4_font.h"
 #include "in4_input.h"
 #include "in4_net.h"
+#include "in4_showmenu.h"
 #include "in4_state.h"
 #include "in4_umenu.h"
 #include "shd_blur.h"
@@ -37,6 +38,7 @@
 #include "ui_farm.h"
 #include "ui_home.h"
 #include "ui_maps.h"
+#include "ui_showmenu.h"
 #include "ui_tools.h"
 #include "ui_ult.h"
 #include "ui_universal.h"
@@ -68,7 +70,9 @@ hook_t*             g_wglSwapHook       = nullptr;
 SwapBuffersFn       g_origGdiSwap       = nullptr;
 SwapBuffersFn       g_origWglSwap       = nullptr;
 pfnUserMsgHook      g_origTextMsg       = nullptr;
+pfnUserMsgHook      g_origShowMenu      = nullptr;
 cvar_t*             g_cvHotkey          = nullptr;
+cvar_t*             g_cvShowMenu        = nullptr;
 GlBindFramebufferFn g_glBindFramebuffer = nullptr;
 bool                g_glProcsLoaded     = false;
 
@@ -87,6 +91,7 @@ in4::MapCatalog       g_mapCatalog;
 in4::FarmCatalog      g_farmCatalog;
 in4::UniversalMenu    g_fallbackMenu;
 in4::DynamicGlyphTracker g_fontTracker;
+in4::ShowMenuState    g_showMenu;
 in4::UiConfig         g_uiConfig;
 in4::AppState         g_state;
 in4::ShdBackdropBlur  g_backdropBlur;
@@ -102,12 +107,15 @@ bool                  g_xpLoaded         = false;
 bool                  g_mapsLoaded       = false;
 bool                  g_farmLoaded       = false;
 bool                  g_userMsgHooked    = false;
+bool                  g_showMenuHooked   = false;
+bool                  g_showMenuCfgDirty = false;
 bool                  g_gdiSwapSeen      = false;
 bool                  g_wglSwapSeen      = false;
 bool                  g_hudRedrawSeen    = false;
 int                   g_hudRedrawSkip    = 0;
 int                   g_toggleHlKey      = 'o';
 int                   g_cmdGuardBlocked  = 0;
+double                g_lastUiPanelCmdAt = -10.0;
 double                g_nextFontRebuildAt = 0.0;
 float                 g_bakedFontPx      = 16.0f;
 std::string           g_dllDir;
@@ -169,11 +177,26 @@ void ConPrint(const char* msg) {
 
 void SaveConfigIfDirty() {
     auto& prefs = in4::GetShdThemePrefs();
-    if (!prefs.dirty || g_configPath.empty()) return;
+    if ((!prefs.dirty && !g_showMenuCfgDirty) || g_configPath.empty()) return;
     prefs.dirty = false;
+    g_showMenuCfgDirty = false;
     g_uiConfig.blurEnabled = prefs.blurEnabled;
     g_uiConfig.glassAlpha = prefs.glassAlpha;
     in4::SaveUiConfig(g_configPath, g_uiConfig);
+}
+
+void RefreshShowMenuFromCvar() {
+    if (!g_cvShowMenu) return;
+    const bool want = (g_cvShowMenu->value != 0.0f);
+    if (want != g_uiConfig.takeoverShowMenu) {
+        g_uiConfig.takeoverShowMenu = want;
+        g_showMenuCfgDirty = true;
+        SaveConfigIfDirty();
+        if (!want) {
+            g_showMenu.Reset();
+            in4::SetOverlayMouseActive(false);
+        }
+    }
 }
 
 void ResolveSdlProcsOnce() {
@@ -193,6 +216,9 @@ void ResolveGlProcsOnce() {
 
 void EngineSendClientCmd(const char* cmd) {
     if (!cmd || !cmd[0] || !gEngfuncs.pfnClientCmd) return;
+    if (in4::IsPanelOpen()) {
+        g_lastUiPanelCmdAt = NowSec();
+    }
     char buf[192];
     std::snprintf(buf, sizeof(buf), "%s\n", cmd);
     gEngfuncs.pfnClientCmd(buf);
@@ -521,6 +547,7 @@ void AppendStaticUiStrings(ImFontGlyphRangesBuilder& builder, in4::DynamicGlyphT
         "输入内容发送再次点击确认已拦截安全白名单已拦截不允许的客户端命令输入或命令被安全白名单拦截"
         "通用菜单校验失败请重试同步已请求重新同步服务端菜单当前无可用菜单页面搜索标题说明指令或分类"
         "点击卡片进入功能模块所有命令均经过客户端安全白名单校验可在任意服务器使用"
+        "接管原版菜单已开启原版文字菜单视觉接管已关闭原版文字菜单接管原版鼠标点击或选择按键直选不影响战斗瞄准"
     );
     addTxt(
         "总览与事件玩法开关难度调整词条开关活怪上限实体占用世界进度混沌血月峰值帧负载"
@@ -756,7 +783,13 @@ void RenderOverlayFrame(HDC hdc) {
     if (!hwnd) return;
 
     EnsureImGuiInit(hwnd);
-    if (!in4::IsPanelOpen()) return;
+    const bool mainOpen = in4::IsPanelOpen();
+    if (!mainOpen && g_showMenu.active && g_showMenu.IsExpired(NowSec())) {
+        g_showMenu.Reset();
+        in4::SetOverlayMouseActive(false);
+    }
+    const bool smVisible = (!mainOpen && g_showMenu.active && g_uiConfig.takeoverShowMenu);
+    if (!mainOpen && !smVisible) return;
 
     ResolveGlProcsOnce();
     GLint prevFbo = 0;
@@ -773,17 +806,24 @@ void RenderOverlayFrame(HDC hdc) {
     unsigned int blurTexId = 0;
     if (in4::GetShdThemePrefs().blurEnabled && fbW > 8 && fbH > 8) {
         float px = 0.0f, py = 0.0f, pw = 0.0f, ph = 0.0f;
-        in4::GetMainPanelRect(static_cast<float>(fbW), static_cast<float>(fbH), px, py, pw, ph);
+        if (mainOpen) {
+            in4::GetMainPanelRect(static_cast<float>(fbW), static_cast<float>(fbH), px, py, pw, ph);
+        } else {
+            in4::ComputeShowMenuRect(static_cast<float>(fbW), static_cast<float>(fbH),
+                                     static_cast<int>(g_showMenu.lines.size()), px, py, pw, ph);
+        }
         blurTexId = g_backdropBlur.CaptureAndBlur(static_cast<int>(px), static_cast<int>(py),
                                                   static_cast<int>(pw), static_cast<int>(ph),
                                                   fbW, fbH);
     }
 
     bool closeReq = false;
+    bool closeSmReq = false;
+    bool disableSmReq = false;
     {
         in4::ScopedImGuiContext scope(g_in4Ctx);
         ImGuiIO& io = ImGui::GetIO();
-        io.MouseDrawCursor = true;
+        io.MouseDrawCursor = mainOpen || in4::IsOverlayMouseActive();
         MaybeRebuildFontAtlasLocked(NowSec());
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplWin32_NewFrame();
@@ -797,7 +837,10 @@ void RenderOverlayFrame(HDC hdc) {
         }
 
         ImGui::NewFrame();
-        if (g_state.activePanel == in4::PanelId::Buy && g_catalogLoaded) {
+        if (!mainOpen && smVisible) {
+            in4::RenderShowMenuOverlay(g_showMenu, NowSec(), in4::IsOverlayMouseActive(),
+                                       &EngineSendClientCmd, &closeSmReq, &disableSmReq, blurTexId);
+        } else if (g_state.activePanel == in4::PanelId::Buy && g_catalogLoaded) {
             if (in4::RenderBuyPanel(g_catalog, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId)) {
                 g_state.activePanel = in4::PanelId::Home;
             }
@@ -841,8 +884,13 @@ void RenderOverlayFrame(HDC hdc) {
             }
         } else if (g_state.activePanel == in4::PanelId::Universal) {
             const bool allowBackToIn4 = g_state.HasIn4DeepCaps() || (g_state.ActiveMode() == in4::UiMode::Standalone && HasAnyIn4Catalog());
-            if (in4::RenderUniversalPanel(g_fallbackMenu, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId, allowBackToIn4, &g_cmdGuardBlocked)) {
+            if (in4::RenderUniversalPanel(g_fallbackMenu, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId,
+                                          allowBackToIn4, &g_cmdGuardBlocked, &g_uiConfig.takeoverShowMenu, &g_showMenuCfgDirty)) {
                 g_state.activePanel = in4::PanelId::Home;
+            }
+            if (g_showMenuCfgDirty) {
+                if (g_cvShowMenu) g_cvShowMenu->value = g_uiConfig.takeoverShowMenu ? 1.0f : 0.0f;
+                SaveConfigIfDirty();
             }
         } else {
             in4::RenderHomePanel(g_catalog, g_ultCatalog, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId);
@@ -860,6 +908,18 @@ void RenderOverlayFrame(HDC hdc) {
 
     if (closeReq) {
         in4::SetPanelOpen(false);
+    }
+    if (closeSmReq) {
+        g_showMenu.Reset();
+        in4::SetOverlayMouseActive(false);
+    }
+    if (disableSmReq) {
+        g_uiConfig.takeoverShowMenu = false;
+        g_showMenuCfgDirty = true;
+        if (g_cvShowMenu) g_cvShowMenu->value = 0.0f;
+        SaveConfigIfDirty();
+        g_showMenu.Reset();
+        in4::SetOverlayMouseActive(false);
     }
 }
 
@@ -951,12 +1011,44 @@ BOOL WINAPI Hooked_WglSwapBuffers(HDC hdc) {
     return g_origWglSwap ? g_origWglSwap(hdc) : FALSE;
 }
 
+int __MsgFunc_ShowMenu(const char* pszName, int iSize, void* pbuf) {
+    if (!g_uiConfig.takeoverShowMenu || !g_imguiReady || !pbuf || iSize < 4) {
+        return g_origShowMenu ? g_origShowMenu(pszName, iSize, pbuf) : 0;
+    }
+    const double now = NowSec();
+    const auto* bytes = static_cast<const uint8_t*>(pbuf);
+    if (!in4::HandleShowMenuPacket(bytes, static_cast<size_t>(iSize), g_showMenu, now)) {
+        return g_origShowMenu ? g_origShowMenu(pszName, iSize, pbuf) : 0;
+    }
+    for (const auto& txt : g_showMenu.pendingGlyphTexts) {
+        g_fontTracker.FeedUtf8(txt);
+    }
+    g_showMenu.pendingGlyphTexts.clear();
+
+    if (g_showMenu.active) {
+        const bool fromUi = !in4::IsPanelOpen() && ((now - g_lastUiPanelCmdAt) <= 2.5);
+        in4::SetOverlayMouseActive(fromUi);
+    } else {
+        in4::SetOverlayMouseActive(false);
+    }
+    return 1;
+}
+
 void HookTextMsgIfReady() {
-    if (g_userMsgHooked || !g_pMetaHookAPI || !g_pMetaHookAPI->HookUserMsg) return;
-    pfnUserMsgHook orig = g_pMetaHookAPI->HookUserMsg("TextMsg", &__MsgFunc_TextMsg);
-    if (orig) {
-        g_origTextMsg = orig;
-        g_userMsgHooked = true;
+    if (!g_pMetaHookAPI || !g_pMetaHookAPI->HookUserMsg) return;
+    if (!g_userMsgHooked) {
+        pfnUserMsgHook orig = g_pMetaHookAPI->HookUserMsg("TextMsg", &__MsgFunc_TextMsg);
+        if (orig) {
+            g_origTextMsg = orig;
+            g_userMsgHooked = true;
+        }
+    }
+    if (!g_showMenuHooked) {
+        pfnUserMsgHook origSm = g_pMetaHookAPI->HookUserMsg("ShowMenu", &__MsgFunc_ShowMenu);
+        if (origSm) {
+            g_origShowMenu = origSm;
+            g_showMenuHooked = true;
+        }
     }
 }
 
@@ -1003,7 +1095,7 @@ void Cmd_Status(void) {
     const char* modeStr = (g_state.ActiveMode() == in4::UiMode::In4Deep) ? "in4_deep"
                         : (g_state.ActiveMode() == in4::UiMode::Universal ? "universal" : "standalone");
     gEngfuncs.Con_Printf(
-        "[In4UI] v3.0.0-universal mode=%s | shop=%d(%u) ult=%d(%u) aw=%d(%u) wm=%d(%u) xp=%d(%u) maps=%d(%u) farm=%d | umenu=%d(srv=%s,ver=%d,cache=%d,pages=%u) | glyphs_extra=%u rebuilds=%u guard_blk=%d | imgui=%d conn=%d admin=%d | key=%s blur=%d alpha=%.2f\n",
+        "[In4UI] v3.0.0-universal mode=%s | shop=%d(%u) ult=%d(%u) aw=%d(%u) wm=%d(%u) xp=%d(%u) maps=%d(%u) farm=%d | umenu=%d(srv=%s,ver=%d,cache=%d,pages=%u) | showmenu=%d(act=%d) | glyphs_extra=%u rebuilds=%u guard_blk=%d | imgui=%d conn=%d admin=%d | key=%s blur=%d alpha=%.2f\n",
         modeStr,
         g_catalogLoaded ? 1 : 0, static_cast<unsigned>(g_catalog.items.size()),
         g_ultLoaded ? 1 : 0, static_cast<unsigned>(g_ultCatalog.guns.size()),
@@ -1017,6 +1109,8 @@ void Cmd_Status(void) {
         g_state.umenu.menuVer,
         g_state.umenu.fromCache ? 1 : 0,
         static_cast<unsigned>(g_state.umenu.menu.pages.size()),
+        g_uiConfig.takeoverShowMenu ? 1 : 0,
+        g_showMenu.active ? 1 : 0,
         static_cast<unsigned>(g_fontTracker.ExtraBakedCount()),
         static_cast<unsigned>(g_fontTracker.RebuildCount()),
         g_cmdGuardBlocked,
@@ -1052,6 +1146,7 @@ void HUD_Init(void) {
 
     if (gEngfuncs.pfnRegisterVariable) {
         g_cvHotkey = gEngfuncs.pfnRegisterVariable("in4_ui_key", g_uiConfig.hotkey.c_str(), FCVAR_CLIENTDLL | FCVAR_ARCHIVE);
+        g_cvShowMenu = gEngfuncs.pfnRegisterVariable("in4_ui_showmenu", g_uiConfig.takeoverShowMenu ? "1" : "0", FCVAR_CLIENTDLL | FCVAR_ARCHIVE);
         ApplyHotkeyString(g_uiConfig.hotkey);
     }
     if (gEngfuncs.pfnAddCommand) {
@@ -1068,12 +1163,15 @@ void HUD_Init(void) {
 
 int HUD_VidInit(void) {
     in4::SetPanelOpen(false);
+    in4::SetOverlayMouseActive(false);
+    g_showMenu.Reset();
     const bool keepOptOut = g_state.userOptedOut;
     g_state.ResetSession();
     g_state.userOptedOut = keepOptOut;
     in4::ResetFarmUiSession();
     in4::ResetUniversalUiSession();
     RefreshHotkeyFromCvar();
+    RefreshShowMenuFromCvar();
     int ret = gExportfuncs.HUD_VidInit ? gExportfuncs.HUD_VidInit() : 1;
     HookTextMsgIfReady();
     HookSwapBuffersIfReady();
@@ -1091,12 +1189,16 @@ int HUD_Redraw(float time, int intermission) {
 
 void HUD_Reset(void) {
     in4::SetPanelOpen(false);
+    in4::SetOverlayMouseActive(false);
+    g_showMenu.Reset();
     if (gExportfuncs.HUD_Reset) gExportfuncs.HUD_Reset();
 }
 
 void HUD_Shutdown(void) {
     SaveConfigIfDirty();
     in4::SetPanelOpen(false);
+    in4::SetOverlayMouseActive(false);
+    g_showMenu.Reset();
     in4::ResetFarmUiSession();
     g_state.ResetSession();
     if (gExportfuncs.HUD_Shutdown) gExportfuncs.HUD_Shutdown();
@@ -1109,9 +1211,31 @@ int HUD_Key_Event(int down, int keynum, const char* pszCurrentBinding) {
         }
         return 0;
     }
-    if (down && keynum == g_toggleHlKey && (!gEngfuncs.Con_IsVisible || !gEngfuncs.Con_IsVisible())) {
+    const bool conVis = (gEngfuncs.Con_IsVisible && gEngfuncs.Con_IsVisible());
+    if (!conVis && g_showMenu.active && g_uiConfig.takeoverShowMenu && down) {
+        if ((keynum >= '1' && keynum <= '9') || keynum == '0') {
+            const int slot = (keynum == '0') ? 10 : (keynum - '0');
+            if (g_showMenu.IsSlotValid(slot)) {
+                const std::string cmd = in4::EncodeMenuSelectCmd(slot);
+                if (!cmd.empty()) EngineSendClientCmd(cmd.c_str());
+                g_showMenu.Reset();
+                in4::SetOverlayMouseActive(false);
+                return 0;
+            }
+        } else if (keynum == kKeyEscape && in4::IsOverlayMouseActive()) {
+            if (g_showMenu.IsSlotValid(10)) {
+                EngineSendClientCmd("menuselect 10");
+            }
+            g_showMenu.Reset();
+            in4::SetOverlayMouseActive(false);
+            return 0;
+        }
+    }
+    if (down && keynum == g_toggleHlKey && !conVis) {
         RefreshHotkeyFromCvar();
+        RefreshShowMenuFromCvar();
         if (CanSafelyOpenPanel()) {
+            in4::SetOverlayMouseActive(false);
             SafeOpenPanel(in4::PanelId::Home);
             return 0;
         }

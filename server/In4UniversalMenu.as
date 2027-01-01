@@ -51,24 +51,26 @@ class UmItem
 
 class UmSection
 {
-    string title     = "";
-    int    cols      = 4;
-    bool   adminOnly = false;
+    string title         = "";
+    int    cols          = 4;
+    bool   adminOnly     = false;
+    string requirePlugin = "";
     array<UmItem@> items;
 }
 
 class UmPage
 {
-    string id         = "";
-    string kicker     = "UNIVERSAL";
-    string title      = "";
-    string desc       = "";
-    string cmdHint    = "";
-    int    accent     = 0;
-    bool   adminOnly  = false;
-    bool   searchable = false;
-    int    cols       = 4;
-    int    layout     = 0; // 0=grid 1=list 2=maps
+    string id            = "";
+    string kicker        = "UNIVERSAL";
+    string title         = "";
+    string desc          = "";
+    string cmdHint       = "";
+    int    accent        = 0;
+    bool   adminOnly     = false;
+    bool   searchable    = false;
+    int    cols          = 4;
+    int    layout        = 0; // 0=grid 1=list 2=maps
+    string requirePlugin = "";
     array<UmSection@> sections;
 }
 
@@ -84,6 +86,7 @@ class UmMenuDef
     int    homeCols     = 2;
     bool   autoMaps     = true;
     int    autoMapsMax  = 300;
+    bool   autoPresets  = true;
     string mapCmdTmpl   = "say nom {map}";
     array<string> chatTriggers;
     array<UmPage@> pages;
@@ -137,6 +140,7 @@ class UmPlayerState
     string lastMapVar    = "";
     string lastPlrVar    = "";
     string lastSrvVar    = "";
+    string lastPlgVar    = "";
 
     void ResetStream()
     {
@@ -150,6 +154,7 @@ class UmPlayerState
         lastMapVar = "";
         lastPlrVar = "";
         lastSrvVar = "";
+        lastPlgVar = "";
     }
 
     void ResetCooldowns()
@@ -162,6 +167,7 @@ class UmPlayerState
 UmMenuDef                g_cfg;
 UmCompiled               g_pubManifest;
 UmCompiled               g_admManifest;
+array<string>            g_loadedPlugins;
 int                      g_menuVer      = 1;
 array<UmPlayerState@>    g_um(33);
 CClientCommand@          g_cmdHello     = null;
@@ -639,6 +645,7 @@ bool LoadConfigFile(const string& in path, UmMenuDef@ outDef)
             else if (key == "home_cols") def.homeCols = ClampInt(atoi(val), 1, 3);
             else if (key == "auto_maps") def.autoMaps = ParseBool(val);
             else if (key == "auto_maps_max") def.autoMapsMax = ClampInt(atoi(val), 0, 600);
+            else if (key == "auto_presets") def.autoPresets = ParseBool(val);
             else if (key == "map_cmd") def.mapCmdTmpl = CleanField(val);
             else if (key == "chat_triggers")
             {
@@ -660,6 +667,7 @@ bool LoadConfigFile(const string& in path, UmMenuDef@ outDef)
             else if (key == "cmd_hint" || key == "hint") pg.cmdHint = CleanField(val);
             else if (key == "accent") pg.accent = ParseAccent(val);
             else if (key == "admin" || key == "admin_only") pg.adminOnly = ParseBool(val);
+            else if (key == "require_plugin") pg.requirePlugin = CleanField(val);
             else if (key == "searchable" || key == "search") pg.searchable = ParseBool(val);
             else if (key == "cols") pg.cols = ClampInt(atoi(val), 1, 6);
             else if (key == "layout") pg.layout = ParseLayout(val);
@@ -679,6 +687,7 @@ bool LoadConfigFile(const string& in path, UmMenuDef@ outDef)
             if (key == "title") sec.title = CleanField(val);
             else if (key == "cols") sec.cols = ClampInt(atoi(val), 1, 6);
             else if (key == "admin" || key == "admin_only") sec.adminOnly = ParseBool(val);
+            else if (key == "require_plugin") sec.requirePlugin = CleanField(val);
             else if (key == "item") itemSeq = AppendItemFromLine(@def, @sec, val, itemSeq);
         }
     }
@@ -787,6 +796,170 @@ void AppendAutoMapsPage(UmMenuDef@ def)
     }
 }
 
+void RefreshLoadedPlugins()
+{
+    g_loadedPlugins.resize(0);
+    array<string>@ rawList = g_PluginManager.GetPluginList();
+    if (rawList is null) return;
+    for (uint i = 0; i < rawList.length(); ++i)
+    {
+        string nm = rawList[i];
+        nm.Trim();
+        nm.ToLowercase();
+        if (!nm.IsEmpty() && g_loadedPlugins.find(nm) < 0)
+            g_loadedPlugins.insertLast(nm);
+    }
+}
+
+bool HasAnyLoadedPlugin(const string& in csvList)
+{
+    string trimmed = csvList;
+    trimmed.Trim();
+    if (trimmed.IsEmpty()) return true;
+    array<string>@ parts = trimmed.Split(",");
+    for (uint i = 0; i < parts.length(); ++i)
+    {
+        string want = parts[i];
+        want.Trim();
+        want.ToLowercase();
+        if (want.IsEmpty()) continue;
+        for (uint j = 0; j < g_loadedPlugins.length(); ++j)
+        {
+            if (g_loadedPlugins[j] == want || g_loadedPlugins[j].Find(want) != String::INVALID_INDEX)
+                return true;
+        }
+    }
+    return false;
+}
+
+UmItem@ MakePresetItem(int kind, const string& in id, const string& in label, const string& in sub,
+                       const string& in cmd, uint flags, int accent, const string& in extra = "")
+{
+    UmItem it;
+    it.kind = kind; it.id = id; it.label = label; it.sub = sub;
+    it.cmd = cmd; it.flags = flags; it.accent = accent; it.extra = extra;
+    return @it;
+}
+
+void AppendAutoPresets(UmMenuDef@ def)
+{
+    if (!def.autoPresets) return;
+
+    // Public detected plugin presets
+    if (def.FindPageIdx("detected") < 0 && def.pages.length() < uint(UM_MAX_PAGES))
+    {
+        UmPage pg;
+        pg.id = "detected";
+        pg.kicker = "AUTO DETECTED";
+        pg.title = "自动探测插件";
+        pg.desc = "根据服务器已加载插件自动生成的快捷入口";
+        pg.cmdHint = "g_PluginManager";
+        pg.accent = 4;
+        pg.searchable = true;
+        pg.cols = 4;
+        pg.layout = 0;
+
+        if (HasAnyLoadedPlugin("rockthevote,rtv"))
+        {
+            UmSection s; s.title = "ROCK THE VOTE / 换图投票"; s.cols = 4;
+            s.items.insertLast(MakePresetItem(0, "ap_rtv", "发起换图 (rtv)", "发起换图投票", "say rtv", 1, 0));
+            s.items.insertLast(MakePresetItem(0, "ap_unrtv", "取消投票 (unrtv)", "撤回当前投票", "say unrtv", 0, 1));
+            s.items.insertLast(MakePresetItem(3, "ap_nom", "提名地图 (nom)", "输入图名提名", "say nom {input}", 0, 2, "输入地图名..."));
+            s.items.insertLast(MakePresetItem(0, "ap_mlist", "地图列表 (maplist)", "查看可用地图", "say maplist", 1, 4));
+            pg.sections.insertLast(@s);
+        }
+        if (HasAnyLoadedPlugin("teleport"))
+        {
+            UmSection s; s.title = "TELEPORT / 传送"; s.cols = 3;
+            s.items.insertLast(MakePresetItem(0, "ap_tp", "传送菜单 (/tp)", "打开传送指令", "say /tp", 1, 4));
+            s.items.insertLast(MakePresetItem(0, "ap_tpa", "接受传送 (/tpa)", "同意队友传送", "say /tpa", 0, 2));
+            pg.sections.insertLast(@s);
+        }
+        if (HasAnyLoadedPlugin("vox"))
+        {
+            UmSection s; s.title = "VOX / 语音播报"; s.cols = 2;
+            s.items.insertLast(MakePresetItem(3, "ap_vox", "播放语音 (/vox)", "输入 VOX 关键词", "say /vox {input}", 0, 1, "如: alert"));
+            pg.sections.insertLast(@s);
+        }
+        if (HasAnyLoadedPlugin("goto"))
+        {
+            UmSection s; s.title = "GOTO / 传送队友"; s.cols = 2;
+            s.items.insertLast(MakePresetItem(0, "ap_goto", "传送队友 (!goto)", "打开选人菜单", "say !goto", 1, 2));
+            pg.sections.insertLast(@s);
+        }
+        if (HasAnyLoadedPlugin("saveload"))
+        {
+            UmSection s; s.title = "SAVELOAD / 存读点"; s.cols = 2;
+            s.items.insertLast(MakePresetItem(0, "ap_save", "保存位置 (!s)", "保存当前位置", "say !s", 0, 2));
+            s.items.insertLast(MakePresetItem(0, "ap_load", "返回存点 (!p)", "瞬回保存位置", "say !p", 0, 0));
+            pg.sections.insertLast(@s);
+        }
+        if (HasAnyLoadedPlugin("rollthedice,rtd"))
+        {
+            UmSection s; s.title = "RTD / 幸运骰子"; s.cols = 2;
+            s.items.insertLast(MakePresetItem(0, "ap_rtd", "摇幸运骰子 (!rtd)", "触发随机效果", "say !rtd", 0, 0));
+            pg.sections.insertLast(@s);
+        }
+        if (HasAnyLoadedPlugin("personalnightvision,nightvision"))
+        {
+            UmSection s; s.title = "NIGHT VISION / 个人夜视仪"; s.cols = 3;
+            s.items.insertLast(MakePresetItem(0, "ap_nv", "切换夜视 (!nv)", "开关夜视仪", "say !nv", 0, 2));
+            s.items.insertLast(MakePresetItem(0, "ap_nvoff", "关闭夜视 (!nv off)", "立即关闭", "say !nv off", 0, 5));
+            s.items.insertLast(MakePresetItem(0, "ap_nvauto", "自动补光 (!nv auto)", "暗处自动补光", "say !nv auto", 0, 1));
+            pg.sections.insertLast(@s);
+        }
+        if (HasAnyLoadedPlugin("killsoundfx"))
+        {
+            UmSection s; s.title = "KILL SOUND / 击杀音效"; s.cols = 2;
+            s.items.insertLast(MakePresetItem(0, "ap_sfx", "音效开关 (!sfx)", "静音/开启音效", "say !sfx", 0, 0));
+            s.items.insertLast(MakePresetItem(0, "ap_sfxt", "试听音效 (!sfx test)", "播放测试音效", "say !sfx test", 0, 2));
+            pg.sections.insertLast(@s);
+        }
+        if (HasAnyLoadedPlugin("buymenu"))
+        {
+            UmSection s; s.title = "SHOP / 商店"; s.cols = 2;
+            s.items.insertLast(MakePresetItem(0, "ap_buy", "打开商店 (!buy)", "查看商店菜单", "say !buy", 1, 0));
+            pg.sections.insertLast(@s);
+        }
+        if (HasAnyLoadedPlugin("playermodels,models"))
+        {
+            UmSection s; s.title = "MODELS / 人物模型"; s.cols = 2;
+            s.items.insertLast(MakePresetItem(0, "ap_mdl", "模型菜单 (!models)", "切换玩家皮肤", "say !models", 1, 4));
+            pg.sections.insertLast(@s);
+        }
+        if (HasAnyLoadedPlugin("afkdetector,afkkick"))
+        {
+            UmSection s; s.title = "AFK / 挂机检测"; s.cols = 2;
+            s.items.insertLast(MakePresetItem(0, "ap_afk", "挂机状态 (!afk)", "查询挂机信息", "say !afk", 0, 1));
+            pg.sections.insertLast(@s);
+        }
+
+        if (pg.sections.length() > 0)
+            def.pages.insertLast(@pg);
+    }
+
+    // Admin preset for official PlayerManagement plugin
+    if (HasAnyLoadedPlugin("playermanagement"))
+    {
+        int admIdx = def.FindPageIdx("admin");
+        if (admIdx < 0 && def.pages.length() < uint(UM_MAX_PAGES))
+        {
+            UmPage apg; apg.id = "admin"; apg.kicker = "ADMIN CONSOLE"; apg.title = "管理员控制";
+            apg.desc = "仅管理员可见"; apg.cmdHint = "ADMIN"; apg.accent = 3; apg.adminOnly = true; apg.cols = 3;
+            admIdx = int(def.pages.length());
+            def.pages.insertLast(@apg);
+        }
+        if (admIdx >= 0 && def.pages[admIdx].sections.length() < uint(UM_MAX_SECS_PAGE))
+        {
+            UmSection s; s.title = "PLAYER MANAGEMENT / 官方玩家管理"; s.cols = 3; s.adminOnly = true; s.requirePlugin = "playermanagement";
+            s.items.insertLast(MakePresetItem(0, "ap_plrmgr_s", "管理菜单 (.plrmgr)", "打开官方管理菜单", ".plrmgr", 3, 3));
+            s.items.insertLast(MakePresetItem(0, "ap_plrmgr_k", "踢人列表 (.plrmgr_kick)", "快捷打开踢人指令", ".plrmgr_kick", 3, 1));
+            s.items.insertLast(MakePresetItem(0, "ap_plrmgr_t", "传送列表 (.plrmgr_tp)", "快捷传送管理", ".plrmgr_tp", 3, 4));
+            def.pages[admIdx].sections.insertLast(@s);
+        }
+    }
+}
+
 void CompileManifest(UmMenuDef@ def, bool includeAdmin, UmCompiled@ outComp)
 {
     outComp.Clear();
@@ -802,6 +975,7 @@ void CompileManifest(UmMenuDef@ def, bool includeAdmin, UmCompiled@ outComp)
     {
         UmPage@ pg = def.pages[pi];
         if (!includeAdmin && pg.adminOnly) continue;
+        if (!HasAnyLoadedPlugin(pg.requirePlugin)) continue;
 
         raw += "P\t" + CleanField(pg.id)
              + "\t" + CleanField(pg.kicker)
@@ -819,6 +993,7 @@ void CompileManifest(UmMenuDef@ def, bool includeAdmin, UmCompiled@ outComp)
         {
             UmSection@ sec = pg.sections[si];
             if (!includeAdmin && sec.adminOnly) continue;
+            if (!HasAnyLoadedPlugin(sec.requirePlugin)) continue;
 
             raw += "S\t" + CleanField(pg.id)
                  + "\t" + CleanField(sec.title)
@@ -870,6 +1045,7 @@ void CompileManifest(UmMenuDef@ def, bool includeAdmin, UmCompiled@ outComp)
 void RebuildMenus(bool bumpVersion)
 {
     if (bumpVersion) ++g_menuVer;
+    RefreshLoadedPlugins();
     UmMenuDef loaded;
     if (LoadConfigFile(UM_CFG_PRIMARY, @loaded))
         g_cfg = loaded;
@@ -878,11 +1054,13 @@ void RebuildMenus(bool bumpVersion)
     else
         g_cfg = BuildDefaultConfig();
 
+    AppendAutoPresets(@g_cfg);
     AppendAutoMapsPage(@g_cfg);
     CompileManifest(@g_cfg, false, @g_pubManifest);
     CompileManifest(@g_cfg, true,  @g_admManifest);
     g_Log.PrintF("[In4UM] Ready v" + g_menuVer
                  + " srv=" + g_cfg.serverId
+                 + " plugins=" + g_loadedPlugins.length()
                  + " pub=" + g_pubManifest.rawBytes + "B/" + g_pubManifest.chunks.length() + "C hash=" + g_pubManifest.hashHex
                  + " adm=" + g_admManifest.rawBytes + "B/" + g_admManifest.chunks.length() + "C hash=" + g_admManifest.hashHex + "\n");
 }
@@ -907,6 +1085,7 @@ void PushLiveVars(CBasePlayer@ p, UmPlayerState@ st, bool force)
     }
     string plrStr = "" + online + "/" + g_Engine.maxClients;
     string srvStr = CleanWireVal(g_cfg.serverName);
+    string plgStr = "" + g_loadedPlugins.length();
 
     if (force || curMap != st.lastMapVar)
     {
@@ -922,6 +1101,11 @@ void PushLiveVars(CBasePlayer@ p, UmPlayerState@ st, bool force)
     {
         st.lastSrvVar = srvStr;
         SendWire(p, "UMV|server|" + TruncateUtf8(srvStr, 64), true);
+    }
+    if (force || plgStr != st.lastPlgVar)
+    {
+        st.lastPlgVar = plgStr;
+        SendWire(p, "UMV|plugins|" + plgStr, true);
     }
 }
 

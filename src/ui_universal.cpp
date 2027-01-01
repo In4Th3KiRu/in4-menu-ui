@@ -476,7 +476,9 @@ bool RenderUniversalPanel(const UniversalMenu& fallbackMenu,
                           bool* requestClose,
                           unsigned int blurTexId,
                           bool allowBackToIn4Home,
-                          int* blockedCmdCounter) {
+                          int* blockedCmdCounter,
+                          bool* showMenuTakeover,
+                          bool* showMenuDirty) {
     float wx = 0.0f, wy = 0.0f, ww = 0.0f, wh = 0.0f;
     if (!BeginShdGlassWindow("##in4_universal_panel", blurTexId, wx, wy, ww, wh)) {
         ImGui::End();
@@ -566,20 +568,45 @@ bool RenderUniversalPanel(const UniversalMenu& fallbackMenu,
         }
     }
 
-    // Optional refresh button on Universal Home when connected to a server menu.
-    if (isHome && state.connected && state.hasUmenuCap) {
-        ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextMuted);
-        ImGui::TextUnformatted("点击卡片进入功能模块（所有命令均经过客户端安全白名单校验）：");
-        ImGui::PopStyleColor();
-        ImGui::SameLine(std::max(ShdS(20.0f), innerW - ShdS(102.0f)));
-        if (ImGui::Button("刷新菜单##um_sync", ImVec2(ShdS(96.0f), ShdS(24.0f)))) {
-            if (sendCmd) sendCmd(EncodeUcmdSync().c_str());
-            PushToast(state, nowSec, "已请求重新同步服务端菜单", false);
+    // Optional ShowMenu takeover & refresh buttons on Universal Home bar.
+    if (isHome) {
+        if (state.connected && state.hasUmenuCap) {
+            ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextMuted);
+            ImGui::TextUnformatted("点击卡片进入功能模块（所有命令均经过客户端安全白名单校验）：");
+            ImGui::PopStyleColor();
+        } else {
+            ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextMuted);
+            ImGui::TextUnformatted("通用独立模式：所有命令均经过客户端安全白名单校验，可在任意服务器使用。");
+            ImGui::PopStyleColor();
         }
-    } else if (isHome) {
-        ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextMuted);
-        ImGui::TextUnformatted("通用独立模式：所有命令均经过客户端安全白名单校验，可在任意服务器使用。");
-        ImGui::PopStyleColor();
+        float rightBtnX = innerW;
+        if (state.connected && state.hasUmenuCap) {
+            const float refW = ShdS(92.0f);
+            rightBtnX -= refW;
+            ImGui::SameLine(std::max(ShdS(20.0f), rightBtnX));
+            if (ImGui::Button("刷新菜单##um_sync", ImVec2(refW, ShdS(24.0f)))) {
+                if (sendCmd) sendCmd(EncodeUcmdSync().c_str());
+                PushToast(state, nowSec, "已请求重新同步服务端菜单", false);
+            }
+            rightBtnX -= ShdS(8.0f);
+        }
+        if (showMenuTakeover) {
+            const bool smOn = *showMenuTakeover;
+            const char* smLbl = smOn ? "接管原版菜单: 开" : "接管原版菜单: 关";
+            const float smW = std::max(ShdS(126.0f), ImGui::CalcTextSize(smLbl).x + ShdS(18.0f));
+            rightBtnX -= smW;
+            ImGui::SameLine(std::max(ShdS(20.0f), rightBtnX));
+            if (smOn) {
+                ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange);
+                ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
+            }
+            if (ImGui::Button(smLbl, ImVec2(smW, ShdS(24.0f)))) {
+                *showMenuTakeover = !smOn;
+                if (showMenuDirty) *showMenuDirty = true;
+                PushToast(state, nowSec, *showMenuTakeover ? "已开启原版文字菜单视觉接管" : "已关闭原版文字菜单接管", false);
+            }
+            if (smOn) ImGui::PopStyleColor(2);
+        }
     }
 
     if (state.connected && state.hasUmenuCap && !state.umenu.ready && state.umenu.transfer.inProgress) {

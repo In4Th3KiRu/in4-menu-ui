@@ -29,7 +29,7 @@ cl /nologo /std:c++17 /utf-8 /EHsc /W4 /O2 /MT ^
     /DIN4_MAPS_CATALOG_PATH=\"catalog/maps_v1.json\" ^
     /DIN4_FARM_CATALOG_PATH=\"catalog/farm_v1.json\" ^
     /DIN4_UNIVERSAL_CFG_PATH=\"server/in4_universal_menu.cfg\" ^
-    src\in4_net.cpp src\in4_cmd_guard.cpp src\in4_font.cpp src\in4_umenu.cpp src\catalog_loader.cpp src\in4_config.cpp tests\test_protocol.cpp ^
+    src\in4_net.cpp src\in4_cmd_guard.cpp src\in4_font.cpp src\in4_showmenu.cpp src\in4_umenu.cpp src\catalog_loader.cpp src\in4_config.cpp tests\test_protocol.cpp ^
     /Fe:build-obj\in4_protocol_tests.exe /Fo:build-obj\
 if errorlevel 1 goto :fail
 build-obj\in4_protocol_tests.exe
@@ -43,8 +43,8 @@ cl /nologo /std:c++17 /utf-8 /EHsc /W3 /wd4828 /O2 /MT /LD ^
     /I"%MH%\include\HLSDK\common" /I"%MH%\include\HLSDK\engine" ^
     /I"%MH%\include\HLSDK\cl_dll" /I"%MH%\include\HLSDK\public" ^
     /I"%MH%\include\HLSDK\pm_shared" ^
-    src\in4_net.cpp src\in4_cmd_guard.cpp src\in4_font.cpp src\in4_umenu.cpp src\catalog_loader.cpp src\in4_config.cpp src\in4_input.cpp ^
-    src\shd_blur.cpp src\shd_theme.cpp src\ui_home.cpp src\ui_buy.cpp src\ui_ult.cpp src\ui_aw.cpp src\ui_wm.cpp src\ui_xp.cpp src\ui_tools.cpp src\ui_maps.cpp src\ui_farm.cpp src\ui_universal.cpp src\plugin_main.cpp ^
+    src\in4_net.cpp src\in4_cmd_guard.cpp src\in4_font.cpp src\in4_showmenu.cpp src\in4_umenu.cpp src\catalog_loader.cpp src\in4_config.cpp src\in4_input.cpp ^
+    src\shd_blur.cpp src\shd_theme.cpp src\ui_home.cpp src\ui_buy.cpp src\ui_ult.cpp src\ui_aw.cpp src\ui_wm.cpp src\ui_xp.cpp src\ui_tools.cpp src\ui_maps.cpp src\ui_farm.cpp src\ui_universal.cpp src\ui_showmenu.cpp src\plugin_main.cpp ^
     "%MH%\include\HLSDK\common\interface.cpp" ^
     "%IMGUI%\imgui.cpp" "%IMGUI%\imgui_draw.cpp" "%IMGUI%\imgui_tables.cpp" "%IMGUI%\imgui_widgets.cpp" ^
     "%IMGUI%\backends\imgui_impl_win32.cpp" "%IMGUI%\backends\imgui_impl_opengl3.cpp" ^

@@ -11,6 +11,7 @@ add_library(in4_core STATIC
     src/in4_net.cpp
     src/in4_cmd_guard.cpp
     src/in4_font.cpp
+    src/in4_showmenu.cpp
     src/in4_umenu.cpp
     src/catalog_loader.cpp
     src/in4_config.cpp
@@ -78,6 +79,7 @@ if(IN4_BUILD_PLUGIN)
         src/ui_maps.cpp
         src/ui_farm.cpp
         src/ui_universal.cpp
+        src/ui_showmenu.cpp
         ${MH_DIR}/include/HLSDK/common/interface.cpp
     )
     target_link_libraries(in4_ui PRIVATE in4_core in4_imgui opengl32 user32 gdi32)

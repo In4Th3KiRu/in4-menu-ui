@@ -497,6 +497,9 @@ bool ParseUniversalConfigIni(std::string_view iniText, UniversalMenu& out, std::
             } else if (key == "schema_ver") {
                 int sv = kUMenuSchemaVer;
                 if (ParseIntField(val, sv, 1, 99)) parsed.schemaVer = sv;
+            } else if (key == "auto_presets" || key == "auto_maps" || key == "auto_maps_max"
+                       || key == "map_cmd" || key == "chat_triggers" || key == "server_name") {
+                // Server-side-only directive; safely ignored by client INI parser.
             }
         } else if (curType == SecType::Page && curPageIdx >= 0) {
             auto& pg = parsed.pages[static_cast<size_t>(curPageIdx)];
@@ -506,6 +509,7 @@ bool ParseUniversalConfigIni(std::string_view iniText, UniversalMenu& out, std::
             else if (key == "cmd_hint" || key == "hint") pg.cmdHint = SanitizeField(val);
             else if (key == "accent") pg.accent = ParseAccent(val);
             else if (key == "admin" || key == "admin_only") pg.adminOnly = ParseBoolFlag(val);
+            else if (key == "require_plugin") { /* Server-side-only filter */ }
             else if (key == "searchable" || key == "search") pg.searchable = ParseBoolFlag(val);
             else if (key == "cols") {
                 int c = 4;
@@ -536,6 +540,7 @@ bool ParseUniversalConfigIni(std::string_view iniText, UniversalMenu& out, std::
                 int c = 4;
                 if (ParseIntField(val, c, 1, 6)) sec.cols = c;
             } else if (key == "admin" || key == "admin_only") sec.adminOnly = ParseBoolFlag(val);
+            else if (key == "require_plugin") { /* Server-side-only filter */ }
             else if (key == "item" && parsed.TotalItemCount() < static_cast<size_t>(kUMaxItems)) {
                 // item = kind|label|sub|cmd|flags|accent|extra
                 const auto f = SplitChar(val, '|');

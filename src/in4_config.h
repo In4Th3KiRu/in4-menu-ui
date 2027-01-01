@@ -4,9 +4,10 @@
 namespace in4 {
 
 struct UiConfig {
-    bool  blurEnabled = true;
-    float glassAlpha  = 0.60f;
-    std::string hotkey = "O";
+    bool  blurEnabled      = true;
+    float glassAlpha       = 0.60f;
+    std::string hotkey     = "O";
+    bool  takeoverShowMenu = true;
 };
 
 bool LoadUiConfig(const std::string& path, UiConfig& out);

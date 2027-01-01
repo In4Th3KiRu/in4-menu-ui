@@ -11,9 +11,13 @@
 | `src/in4_font.h/.cpp` | 运行时 BMP 动态补字库追踪器（防 `?` 缺字，节流重建图集，上限 `8192`） |
 | `src/in4_umenu.h/.cpp` | 通用声明式菜单数据模型、FNV-1a / Base64URL、TSV 清单与 INI 配置解析、分片重组、`in4_cache/*.umenu` 磁盘缓存、变量展开 |
 | `src/ui_universal.h/.cpp` | 通用声明式 UI 渲染器（8 类控件、3 种布局、同步进度条、二次确认、白名单拦截徽标） |
-| `server/In4UniversalMenu.as` | 任意 Sven Co-op 5.26 服务器通用服务端引擎（Public/Admin 双清单、自动 `mapvote` 加载、实时 `UMV` 变量、热重载） |
+| `server/In4UniversalMenu.as` | 任意 Sven Co-op 5.26 服务器通用服务端引擎（Public/Admin 双清单、自动 `mapvote` 加载、`g_PluginManager.GetPluginList()` 自动探测预设、`require_plugin`、实时 `UMV` 变量、热重载） |
+| `server/In4UniversalEmit.as` | 第三方插件无状态 `#include` SDK（`In4UM::SetVar/SetToggle/Toast/OpenPage`） |
 | `server/in4_universal_menu.cfg` | 通用菜单声明式配置模板（UTF-8 / 纯 LF） |
-| `server/README.md` | 第三方服主 3 步部署与扩展指南 |
+| `server/README.md` | 第三方服主 3 步部署、自动探测与 SDK 扩展指南 |
+| `tools/gen_universal_cfg.py` | 离线扫描 `default_plugins.txt` + `.as` 自动生成 `.cfg` 草稿工具 |
+| `src/in4_showmenu.h/.cpp` | GoldSrc `ShowMenu` 二进制/分片/颜色码解析器与 `menuselect` 编码 |
+| `src/ui_showmenu.h/.cpp` | 可选 `ShowMenu` SHD 毛玻璃面板（战斗中弹窗零抢鼠标，UI 触发 `2.5s` 内可点选） |
 
 - 新增控制台命令：`in4_ui_umenu_clear_cache`（清空 `in4_cache/*.umenu`）。
 - 已顺手修复：`shd_blur.cpp` 还原 `GL_READ_BUFFER`、`plugin_main.cpp` `CanSafelyOpenPanel()` 不再强依赖 `catalog/*.json`、`HUD_VidInit()` 跨服重置会话并保留 `userOptedOut`、`GetVersion()` 同步为 `v3.0.0-universal`。

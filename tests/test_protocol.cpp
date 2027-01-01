@@ -3,6 +3,7 @@
 #include "in4_config.h"
 #include "in4_font.h"
 #include "in4_net.h"
+#include "in4_showmenu.h"
 #include "in4_umenu.h"
 #include "shd_layout.h"
 #include <cassert>
@@ -509,6 +510,56 @@ static void TestUniversalIniAndDualModeFlow() {
     assert(in4::EncodeUcmdSync() == ".in4_ucmd sync");
 }
 
+static void TestShowMenuParserAndConfig() {
+    auto buildPkt = [](uint16_t bits, int8_t time, uint8_t more, const std::string& text) {
+        std::vector<uint8_t> buf;
+        buf.push_back(static_cast<uint8_t>(bits & 0xFF));
+        buf.push_back(static_cast<uint8_t>((bits >> 8) & 0xFF));
+        buf.push_back(static_cast<uint8_t>(time));
+        buf.push_back(more);
+        buf.insert(buf.end(), text.begin(), text.end());
+        buf.push_back(0);
+        return buf;
+    };
+
+    in4::ShowMenuState sm;
+    // Multi-chunk ShowMenu with GoldSrc colors, right-align \R, and slot 10 (0.)
+    const uint16_t mask = static_cast<uint16_t>((1u << 0) | (1u << 2) | (1u << 9)); // slots 1, 3, 10
+    auto c1 = buildPkt(mask, 20, 1, "\\y选择目标\\w\n1. 玩家Alpha\\R[在线]\n");
+    auto c2 = buildPkt(mask, 20, 0, "\\d2. 禁用选项\n\\w3. 玩家Beta\n\\r0. 退出");
+    assert(in4::HandleShowMenuPacket(c1.data(), c1.size(), sm, 10.0));
+    assert(!sm.active);
+    assert(in4::HandleShowMenuPacket(c2.data(), c2.size(), sm, 10.0));
+    assert(sm.active && sm.title == "选择目标");
+    assert(sm.lines.size() == 4);
+    assert(sm.lines[0].slot == 1 && sm.lines[0].selectable && sm.lines[0].rightText == "[在线]");
+    assert(sm.lines[1].slot == 2 && !sm.lines[1].selectable && sm.lines[1].color == in4::ShowMenuColor::Dim);
+    assert(sm.lines[2].slot == 3 && sm.lines[2].selectable);
+    assert(sm.lines[3].slot == 10 && sm.lines[3].selectable && sm.lines[3].color == in4::ShowMenuColor::Red);
+    assert(!sm.IsExpired(29.0) && sm.IsExpired(30.5));
+
+    // Close packet (validSlots == 0)
+    auto cls = buildPkt(0, 0, 0, "");
+    assert(in4::HandleShowMenuPacket(cls.data(), cls.size(), sm, 12.0));
+    assert(!sm.active);
+
+    // MenuSelect encoder
+    assert(in4::EncodeMenuSelectCmd(1) == "menuselect 1");
+    assert(in4::EncodeMenuSelectCmd(10) == "menuselect 10");
+    assert(in4::EncodeMenuSelectCmd(0).empty());
+    assert(in4::EncodeMenuSelectCmd(11).empty());
+
+    // UiConfig showmenu_ui persistence
+    const std::string tmpCfg = "build-obj/test_sm_ui.cfg";
+    in4::UiConfig cfg;
+    cfg.takeoverShowMenu = false;
+    assert(in4::SaveUiConfig(tmpCfg, cfg));
+    in4::UiConfig loaded;
+    assert(in4::LoadUiConfig(tmpCfg, loaded));
+    assert(!loaded.takeoverShowMenu);
+    std::remove(tmpCfg.c_str());
+}
+
 int main() {
     TestIsolationAndIgnored();
     TestUtf8SafeTruncation();
@@ -521,6 +572,7 @@ int main() {
     TestDynamicGlyphTracker();
     TestUniversalCodecAndChunkCache();
     TestUniversalIniAndDualModeFlow();
+    TestShowMenuParserAndConfig();
     {
         in4::MapCatalog mc;
         std::string err;

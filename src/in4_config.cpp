@@ -48,6 +48,8 @@ bool LoadUiConfig(const std::string& path, UiConfig& out) {
             if (!u.empty() && u != "HOME") {
                 out.hotkey = u;
             }
+        } else if (key == "showmenu_ui") {
+            out.takeoverShowMenu = (val != "0" && val != "false");
         }
     }
     return true;
@@ -62,7 +64,8 @@ bool SaveUiConfig(const std::string& path, const UiConfig& cfg) {
     std::snprintf(alphaBuf, sizeof(alphaBuf), "%.2f", std::clamp(cfg.glassAlpha, 0.35f, 0.90f));
     ofs << "blur=" << (cfg.blurEnabled ? "1" : "0") << "\n"
         << "glass_alpha=" << alphaBuf << "\n"
-        << "hotkey=" << hk << "\n";
+        << "hotkey=" << hk << "\n"
+        << "showmenu_ui=" << (cfg.takeoverShowMenu ? "1" : "0") << "\n";
     return ofs.good();
 }
 

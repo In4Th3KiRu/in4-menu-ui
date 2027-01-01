@@ -58,10 +58,29 @@ item = kpi|当前地图|| |0|orange|{map}
 - **客户端白名单**：客户端默认拒绝 `quit`、`bind`、`exec`、`alias`、`connect`、`rcon`、`cl_*`、`in4_ui_*`、`.sdiv_*`、`.in4_hello` 以及 `;` / `"` / 控制字符注入。
 - **零冲突**：不占 HUD 文字通道 `1~4`，不写入任何 `$s_*` `CustomKeyvalues`，与 `ProjectSvenDivision` 完全隔离。
 
-## 4. 扩展自定义动作与实时变量
+## 4. 第二层：运行时自动探测与离线一键扫描
 
-在 `In4UniversalMenu.as` 的 `HandleCustomAction(CBasePlayer@ p, const string& in actionId, const string& in arg)` 中添加你的 `if (actionId == "...")` 分支即可；如需下发自定义实时变量，调用：
+- **`auto_presets = 1`**（默认开启）：`In4UniversalMenu.as` 通过 `g_PluginManager.GetPluginList()` 自动探测服务器已加载插件（如 `PlayerManagement`、`Teleport`、`Vox`、`RockTheVote`、`Goto`、`SaveLoad`、`RollTheDice`、`PersonalNightVision`、`KillSoundFX`、`BuyMenu`、`PlayerModels`、`AfkDetector`），仅对实际已安装的插件自动生成快捷入口页。
+- **`require_plugin = PluginA,PluginB`**：可在任意 `[page:...]` 或 `[section:...]` 上声明依赖插件，未安装时自动剔除、不下发给客户端。
+- **离线扫描脚本**：运行仓库 `tools/gen_universal_cfg.py` 可自动扫描 `default_plugins.txt` 与各 `.as` 脚本中的 `CClientCommand` / `!xxx` 聊天指令，一键生成配置草稿：
+  ```bash
+  python tools/gen_universal_cfg.py --svencoop "C:\...\svencoop" --out "in4_universal_menu.cfg" --server-id my_srv --server-name "My Server"
+  ```
+
+## 5. 第三层：开放插件联动 SDK（`In4UniversalEmit.as`）
+
+将 `In4UniversalEmit.as` 放入 `svencoop/scripts/plugins/`，第三方 AngelScript 插件只需 `#include` 即可实时推送 `{var}` KPI 数值、切换 `toggle` 开关、弹出 Toast 或打开指定页面（未激活玩家零发包，无需修改 `In4Ui.dll`）：
 
 ```angelscript
-SendWire(p, "UMV|my_key|my_value", true);
+#include "In4UniversalEmit"
+
+void OnBuySuccess(CBasePlayer@ p, int money)
+{
+    In4UM::SetVarInt(p, "gold", money);
+    In4UM::Toast(p, 0, "购买成功！");
+}
 ```
+
+## 6. 扩展自定义动作
+
+在 `In4UniversalMenu.as` 的 `HandleCustomAction(CBasePlayer@ p, const string& in actionId, const string& in arg)` 中添加你的 `if (actionId == "...")` 分支即可。

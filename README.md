@@ -31,6 +31,9 @@
 | **分片下发与本地缓存** | Canonical TSV + Base64URL 分片（单包 `<= 168B`）+ 32 位 FNV-1a 校验；客户端按 `server_id` 缓存在 `in4_cache/*.umenu`（命中发 `.in4_ucmd hit`，零重复流量） |
 | **动态补字库** | 运行时自动追踪服务端菜单、实时变量、`UMA` 提示与在线玩家名中的生僻汉字/日文/西里尔等 BMP 字符，节流重建 Dear ImGui 字体图集（防 `?` 缺字，上限 `8192` 防滥用） |
 | **客户端命令安全白名单** | 默认拒绝 `quit` / `bind` / `exec` / `alias` / `connect` / `rcon` / `cl_*` / `in4_ui_*` / `.sdiv_*` / `.in4_hello` 以及 `;` / `"` / 控制字符注入；仅放行 `say` / `say_team`、安全点命令、`act:<id>` 与零参基础玩法指令 |
+| **第 2 层：自动探测与扫描工具** | `In4UniversalMenu.as` 通过 `g_PluginManager.GetPluginList()` 自动识别已加载插件并生成对应快捷入口，支持 `auto_presets = 1` 与 `require_plugin = ...`；附带离线脚本 `tools/gen_universal_cfg.py` 一键扫描插件生成 `.cfg` 草稿 |
+| **第 3 层：开放联动 SDK** | `server/In4UniversalEmit.as` 无状态 `#include` 库，任意第三方插件可零改 DLL 推送 `{var}` 实时变量、切换开关、弹 Toast 或打开指定页面 |
+| **第 4 层：`ShowMenu` 视觉接管** | 可选将任意老插件弹出的 GoldSrc 原版文字菜单转为 SHD 毛玻璃面板（默认开启，可经 `in4_ui_showmenu 0` 或顶栏开关关闭）；仅紧跟 UI 点击 `2.5s` 内弹出的菜单启用鼠标点选，战斗中弹窗零抢鼠标 |
 
 ---
 

@@ -18,6 +18,8 @@ bool RenderUniversalPanel(const UniversalMenu& fallbackMenu,
                           bool* requestClose,
                           unsigned int blurTexId,
                           bool allowBackToIn4Home,
-                          int* blockedCmdCounter = nullptr);
+                          int* blockedCmdCounter = nullptr,
+                          bool* showMenuTakeover = nullptr,
+                          bool* showMenuDirty = nullptr);
 
 } // namespace in4
