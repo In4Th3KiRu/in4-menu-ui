@@ -1,26 +1,30 @@
 # HANDOFF.md — `in4-menu-ui` 架构交接与模板适配指南
 
-> 最后更新：`2027-01-01` | 当前分支：**`feat/universal-menu`（`v3.0.0-universal`）**（双模式全服通用版：兼容既有 `v2.8.0` In4 深度面板 + `In4UniversalMenu.as` 声明式菜单引擎 + 分片缓存 + 动态补字库 + 命令安全白名单）
-> **必读前置**：动手修改或基于本模板二开前，请先阅读 [AGENTS.md](./AGENTS.md)。
+> 最后更新：`2027-01-01` | 当前分支：**`main`（`v3.0.0` 正式版）**（双模式全服通用版：兼容既有 `v2.8.0` In4 深度面板 + `In4UniversalMenu.as` 声明式菜单引擎 + 分片缓存 + 动态补字库 + 命令安全白名单 + 全量中英双语切换）
+> **必读前置**：一键部署或基于本仓库二开前，请先阅读 [AGENTS.md](./AGENTS.md)。
 
-### v3.0.0-universal 新增模块（`feat/universal-menu`）
+### `v3.0.0` 核心新增模块（已合入 `main`）
 
 | 路径 | 职责 |
 |---|---|
 | `src/in4_cmd_guard.h/.cpp` | 客户端命令安全白名单（默认拒绝危险控制台命令与注入字符，保护 `.sdiv_*` 与 `.in4_hello`） |
 | `src/in4_font.h/.cpp` | 运行时 BMP 动态补字库追踪器（防 `?` 缺字，节流重建图集，上限 `8192`） |
+| `src/in4_i18n.h/.cpp` | 通用菜单客户端英文翻译器（支持 `中文;;English` 内联双语 + 预置词典 + 动态模板 + 标题清理） |
+| `src/in4_i18n_in4.h/.cpp` | In4 深度模式全量英文词典（覆盖全部 7 份 JSON 图鉴 572 条 + `in4_net.cpp` ACK/toast，共 644 条） |
 | `src/in4_umenu.h/.cpp` | 通用声明式菜单数据模型、FNV-1a / Base64URL、TSV 清单与 INI 配置解析、分片重组、`in4_cache/*.umenu` 磁盘缓存、变量展开 |
-| `src/ui_universal.h/.cpp` | 通用声明式 UI 渲染器（8 类控件、3 种布局、同步进度条、二次确认、白名单拦截徽标） |
+| `src/ui_universal.h/.cpp` | 通用声明式 UI 渲染器（8 类控件、3 种布局、行对齐网格、文本截断气泡、管理员置底、同步进度条、二次确认、白名单徽标） |
 | `server/In4UniversalMenu.as` | 任意 Sven Co-op 5.26 服务器通用服务端引擎（Public/Admin 双清单、自动 `mapvote` 加载、`g_PluginManager.GetPluginList()` 自动探测预设、`require_plugin`、实时 `UMV` 变量、热重载） |
 | `server/In4UniversalEmit.as` | 第三方插件无状态 `#include` SDK（`In4UM::SetVar/SetToggle/Toast/OpenPage`） |
 | `server/in4_universal_menu.cfg` | 通用菜单声明式配置模板（UTF-8 / 纯 LF） |
 | `server/README.md` | 第三方服主 3 步部署、自动探测与 SDK 扩展指南 |
-| `tools/gen_universal_cfg.py` | 离线扫描 `default_plugins.txt` + `.as` 自动生成 `.cfg` 草稿工具 |
+| `tools/gen_universal_cfg.py` | 离线扫描 `default_plugins.txt` + `.as` 自动生成 `.cfg` 草稿工具（含常见热门插件预设模板） |
 | `src/in4_showmenu.h/.cpp` | GoldSrc `ShowMenu` 二进制/分片/颜色码解析器与 `menuselect` 编码 |
 | `src/ui_showmenu.h/.cpp` | 可选 `ShowMenu` SHD 毛玻璃面板（战斗中弹窗零抢鼠标，UI 触发 `2.5s` 内可点选） |
+| `README_EN.md` / `docs/screenshots/` | 中英文双语 README 与全套 24 张 `1920x1200` JPEG 界面预览图 |
 
-- 新增控制台命令：`in4_ui_umenu_clear_cache`（清空 `in4_cache/*.umenu`）。
-- 已顺手修复：`shd_blur.cpp` 还原 `GL_READ_BUFFER`、`plugin_main.cpp` `CanSafelyOpenPanel()` 不再强依赖 `catalog/*.json`、`HUD_VidInit()` 跨服重置会话并保留 `userOptedOut`、`GetVersion()` 同步为 `v3.0.0-universal`。
+- **发布包拆分**：`dist/In4Ui_v3.0.0_Client.zip`（玩家端）与 `dist/In4Ui_v3.0.0_Server.zip`（服主端）；保留 `v2.8.0` Tag 不动。
+- **新增控制台命令**：`in4_ui_umenu_clear_cache`（清空 `in4_cache/*.umenu`）、`in4_ui_lang zh|en`（持久化界面语言）。
+- **已修复**：`shd_blur.cpp` 还原 `GL_READ_BUFFER`、`plugin_main.cpp` `CanSafelyOpenPanel()` 不再强依赖 `catalog/*.json`、`HUD_VidInit()` 跨服重置会话并保留 `userOptedOut`、`GetVersion()` 同步为 `v3.0.0-universal`、`/DNDEBUG` Release 构建与 `ShowMenu` 输入透传保护。
 
 ---
 
@@ -124,12 +128,12 @@
 
 ---
 
-## 5. 已知小瑕疵与后续待办（v2.6.0 基线）
+## 5. 已知小瑕疵与后续待办
 
-- [ ] `plugin_main.cpp` 中 `CanSafelyOpenPanel()` / `RenderOverlayFrame()` 入口守卫条件漏列 `g_farmLoaded`（有其他任意 JSON 时不受影响，后续顺手补上）。
-- [ ] `shd_blur.cpp` 中 `glReadBuffer(GL_BACK)` 调用前未保存/还原旧 `GL_READ_BUFFER`（默认即 `GL_BACK`，建议补齐以防与其他插件混用）。
+- [x] `plugin_main.cpp` 中 `CanSafelyOpenPanel()` / `RenderOverlayFrame()` 不再强依赖 `catalog/*.json`。
+- [x] `shd_blur.cpp` 中 `glReadBuffer(GL_BACK)` 调用前已保存/还原旧 `GL_READ_BUFFER`。
+- [x] `src/plugin_main.cpp` 的 `IPluginsV4::GetVersion()` 字符串已同步为 `v3.0.0-universal`。
 - [ ] `src/in4_net.cpp` 中 `HELLO` 解析若未来新增 `farmVer` 校验，可补齐 `f.size() >= 10` 字段与 `state.farmVerMismatch`。
 - [ ] `src/ui_farm.cpp` 的 `50 词条开关` 页在 46–50 锁定时（显示 `[关娱乐]`），可增加一行提示 + 一键开启「娱乐词条」快捷按钮。
-- [ ] `src/plugin_main.cpp` 的 `IPluginsV4::GetVersion()` 字符串仍为旧文案，可在下次发版时顺手同步为当前版本号。
-- [ ] 后续可考虑增加按 `HELLO` 服务端标识自动切换本地 `catalog/` Profile 的能力，实现单份 DLL 适配多台服务器。
+- [ ] 后续可考虑在 `README.md` / `README_EN.md` 补充 `ShowMenu` SHD 接管截图与安装目录截图。
 - [ ] 更多路线图详见 [TODO.md](./TODO.md)。
