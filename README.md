@@ -374,7 +374,7 @@ in4-menu-ui/
 
 ## 二次适配与开发指南
 
-- [AGENTS.md](./AGENTS.md) — 工程红线、隔离规范、适配路径与提交前检查清单
+- [AGENTS.md](./AGENTS.md) / [AGENTS_EN.md](./AGENTS_EN.md) — **AI Agent 一键部署与维护规范**（玩家/服主零编译安装、新插件联动、`v3.0.0` 开发红线与排障）
 - [HANDOFF.md](./HANDOFF.md) — 全量模块职责表、协议速查、排障与待办
 - [TODO.md](./TODO.md) — 后续规划路线图
 

@@ -1,5 +1,9 @@
 # AGENTS.md — `in4-menu-ui` (`v3.0.0`) 一键部署与协作规范
 
+**简体中文** | [English](./AGENTS_EN.md)
+
+> *For English instructions (turnkey AI-Agent setup for players, server owners, and developers), see [AGENTS_EN.md](./AGENTS_EN.md).*
+
 欢迎使用 **`in4-menu-ui` `v3.0.0`** —— 面向 **Sven Co-op 5.26** 的独立 **MetaHookSv + Dear ImGui（OpenGL3）全服通用双模式 O 键图形菜单**。
 
 无论你是人类用户，还是用户的 AI Agent（Claude Code / OpenAI Codex / Antigravity / Cursor 等），请先按**第 1 节**确定当前任务所属工作流，再严格遵守**第 6 节**安全与引擎红线。

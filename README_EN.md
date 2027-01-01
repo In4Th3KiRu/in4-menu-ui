@@ -296,6 +296,15 @@ Full 7/7 deep panels remain compatible with `v2.8.0`:
 
 ---
 
+## AI Agent One-Click Setup & Docs
+
+Point your AI coding agent (Claude Code, Codex, Cursor, Antigravity, etc.) at this repository for turnkey player install, server deployment, and post-install plugin linking:
+- **[AGENTS_EN.md](./AGENTS_EN.md)** / [AGENTS.md](./AGENTS.md) — Turnkey AI-Agent workflows (zero-compile install, plugin linking, `v3.0.0` redlines & troubleshooting)
+- **[HANDOFF.md](./HANDOFF.md)** — Module map, wire protocol reference, and known items (Chinese)
+- **[server/README.md](./server/README.md)** — Server engine config & SDK guide (Chinese)
+
+---
+
 ## Credits & License
 
 - **[ProjectSvenDivision](https://github.com/melon5595/ProjectSvenDivision)** — SHD tactical UI style inspiration (strictly isolated, strongly recommended together)
