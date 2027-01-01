@@ -118,12 +118,12 @@ void ExecuteGuardedCmd(AppState& state,
     CmdGuardResult res = ValidateUniversalCommand(rawCmd);
     if (!res.allowed) {
         if (blockedCmdCounter) ++(*blockedCmdCounter);
-        PushToast(state, nowSec, "安全白名单已拦截不允许的客户端命令", true);
+        PushToast(state, nowSec, UiTr("安全白名单已拦截不允许的客户端命令", "Blocked by client command whitelist"), true);
         return;
     }
     g_cmdCooldownUntil = nowSec + 0.25;
     sendCmd(res.sanitizedCmd.c_str());
-    PushToast(state, nowSec, "已执行: " + toastLabel, false);
+    PushToast(state, nowSec, std::string(UiTr("已执行: ", "Executed: ")) + toastLabel, false);
     if (closeAfter && requestClose) *requestClose = true;
 }
 
@@ -145,7 +145,8 @@ void RenderSyncProgress(AppState& state, float innerW, SendCmdFn sendCmd) {
         ? std::clamp(static_cast<float>(tr.receivedCount) / static_cast<float>(tr.totalChunks), 0.0f, 1.0f)
         : 0.0f;
     char msg[128];
-    std::snprintf(msg, sizeof(msg), "正在同步服务端菜单: %d / %d 分片 (%.0f%%)",
+    std::snprintf(msg, sizeof(msg),
+                  UiTr("正在同步服务端菜单: %d / %d 分片 (%.0f%%)", "Syncing server menu: %d / %d chunks (%.0f%%)"),
                   tr.receivedCount, tr.totalChunks, pct * 100.0f);
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const float boxH = ShdS(64.0f);
@@ -166,7 +167,7 @@ void RenderSyncProgress(AppState& state, float innerW, SendCmdFn sendCmd) {
     dl->AddRect(ImVec2(barX, barY), ImVec2(barX + barW, barY + barH), theme::kHairline);
 
     ImGui::SetCursorScreenPos(ImVec2(pMax.x - ShdS(122.0f), p.y + ShdS(22.0f)));
-    if (ImGui::Button("重新拉取##um_repull", ImVec2(ShdS(108.0f), ShdS(28.0f)))) {
+    if (ImGui::Button(UiTr("重新拉取##um_repull", "Re-pull##um_repull"), ImVec2(ShdS(108.0f), ShdS(28.0f)))) {
         if (sendCmd) {
             const std::string pullCmd = EncodeUcmdPull(tr.hashHex, 0);
             if (!pullCmd.empty()) sendCmd(pullCmd.c_str());
@@ -193,7 +194,7 @@ void RenderHomeGrid(const UniversalMenu& menu,
 
     ImGui::BeginChild("##um_home_grid", ImVec2(innerW, bodyH), false);
     if (visibleCount == 0) {
-        ImGui::TextColored(ImColor(theme::kTextMuted).Value, "当前无可用菜单页面。");
+        ImGui::TextColored(ImColor(theme::kTextMuted).Value, "%s", UiTr("当前无可用菜单页面。", "No menu pages available."));
         ImGui::EndChild();
         return;
     }
@@ -233,7 +234,7 @@ void RenderHomeGrid(const UniversalMenu& menu,
         std::string desc   = ExpandUniversalVars(pg.desc, state.umenu.vars);
         std::string hint   = ExpandUniversalVars(pg.cmdHint, state.umenu.vars);
 
-        const char* badgeTxt = pg.adminOnly ? "ADMIN" : "进入";
+        const char* badgeTxt = pg.adminOnly ? "ADMIN" : UiTr("进入", "Open");
         float bw = CalcPillWidth(badgeTxt);
         const float fullTextW = std::max(ShdS(40.0f), cardW - padLeft - ShdS(14.0f));
         const float kickerMaxW = std::max(ShdS(40.0f), cardW - padLeft - bw - ShdS(20.0f));
@@ -281,9 +282,11 @@ void RenderSubPage(const UniversalPage& pg,
     const bool showSearch = pg.searchable || pg.layout == UniversalLayout::Maps;
     if (showSearch) {
         ImGui::SetNextItemWidth(std::min(ShdS(340.0f), innerW * 0.48f));
-        ImGui::InputTextWithHint("##um_search", "搜索标题、说明、指令或分类...", g_searchBuf, sizeof(g_searchBuf));
+        ImGui::InputTextWithHint("##um_search",
+                                 UiTr("搜索标题、说明、指令或分类...", "Search title, desc, command or category..."),
+                                 g_searchBuf, sizeof(g_searchBuf));
         ImGui::SameLine(0.0f, ShdS(8.0f));
-        if (ImGui::Button("清空##um_clr", ImVec2(ShdS(64.0f), ShdS(28.0f)))) {
+        if (ImGui::Button(UiTr("清空##um_clr", "Clear##um_clr"), ImVec2(ShdS(64.0f), ShdS(28.0f)))) {
             g_searchBuf[0] = '\0';
         }
         topUsed += ShdS(36.0f);
@@ -323,7 +326,7 @@ void RenderSubPage(const UniversalPage& pg,
                 if (sel) ImGui::PopStyleColor(2);
                 rowX += tw + ShdS(6.0f);
             };
-            drawTab("全部", "");
+            drawTab(UiTr("全部", "All"), "");
             for (const auto& c : cats) {
                 drawTab(c.c_str(), c);
             }
@@ -450,26 +453,26 @@ void RenderSubPage(const UniversalPage& pg,
                     const float btnW = ShdS(62.0f);
                     ImGui::SetCursorScreenPos(ImVec2(p.x + ShdS(12.0f), ctrlY));
                     ImGui::SetNextItemWidth(std::max(ShdS(70.0f), cw - btnW - ShdS(30.0f)));
-                    const bool enterHit = ImGui::InputTextWithHint("##uinp", it.extra.empty() ? "输入内容..." : it.extra.c_str(),
+                    const bool enterHit = ImGui::InputTextWithHint("##uinp", it.extra.empty() ? UiTr("输入内容...", "Enter text...") : it.extra.c_str(),
                                                                    buf, sizeof(buf), ImGuiInputTextFlags_EnterReturnsTrue);
                     bufStr = buf;
                     ImGui::SetCursorScreenPos(ImVec2(pMax.x - btnW - ShdS(10.0f), ctrlY));
-                    const bool btnHit = ImGui::Button("执行##usnd", ImVec2(btnW, ShdS(26.0f)));
+                    const bool btnHit = ImGui::Button(UiTr("执行##usnd", "Run##usnd"), ImVec2(btnW, ShdS(26.0f)));
                     if (enterHit || btnHit) {
                         CmdGuardResult gres = BuildGuardedInputCommand(it.cmd, bufStr);
                         if (!gres.allowed) {
                             if (blockedCmdCounter) ++(*blockedCmdCounter);
-                            PushToast(state, nowSec, "输入或命令被安全白名单拦截", true);
+                            PushToast(state, nowSec, UiTr("输入或命令被安全白名单拦截", "Input or command blocked by whitelist"), true);
                         } else if (sendCmd && nowSec >= g_cmdCooldownUntil) {
                             g_cmdCooldownUntil = nowSec + 0.25;
                             sendCmd(gres.sanitizedCmd.c_str());
-                            PushToast(state, nowSec, "已执行: " + labelExp, false);
+                            PushToast(state, nowSec, std::string(UiTr("已执行: ", "Executed: ")) + labelExp, false);
                             bufStr.clear();
                             if (it.CloseAfter() && requestClose) *requestClose = true;
                         }
                     }
                     if (ImGui::IsMouseHoveringRect(p, pMax) && !ImGui::IsAnyItemActive() && !subExp.empty()) {
-                        RenderCardTooltip(labelExp, subExp, it.cmd.empty() ? "" : ("参数指令: " + it.cmd));
+                        RenderCardTooltip(labelExp, subExp, it.cmd.empty() ? "" : (std::string(UiTr("参数指令: ", "Param cmd: ")) + it.cmd));
                     }
                 } else if (it.kind == UniversalItemKind::Nav) {
                     bool clicked = ImGui::InvisibleButton("##unav", ImVec2(cw, rowH));
@@ -510,14 +513,14 @@ void RenderSubPage(const UniversalPage& pg,
                     float pillReserve = 0.0f;
                     const char* pillTxt = nullptr;
                     if (blocked) {
-                        pillTxt = "[已拦截]";
+                        pillTxt = UiTr("[已拦截]", "[Blocked]");
                         pillReserve = CalcPillWidth(pillTxt) + ShdS(14.0f);
                     } else if (it.kind == UniversalItemKind::Toggle) {
-                        pillTxt = isOn ? "开" : "关";
+                        pillTxt = isOn ? UiTr("开", "ON") : UiTr("关", "OFF");
                         pillReserve = CalcPillWidth(pillTxt) + ShdS(14.0f);
                     }
 
-                    const std::string titleTxt = isArmed ? "再次点击确认 (5s)" : labelExp;
+                    const std::string titleTxt = isArmed ? UiTr("再次点击确认 (5s)", "Click again (5s)") : labelExp;
                     bool titleTrunc = false, subTrunc = false;
                     const std::string titleDraw = TruncateUtf8ToWidth(titleTxt, std::max(ShdS(40.0f), textMaxW - pillReserve), &titleTrunc);
                     const std::string subSource = (pg.layout != UniversalLayout::Maps) ? subExp : it.extra;
@@ -548,14 +551,14 @@ void RenderSubPage(const UniversalPage& pg,
                     }
 
                     if (hovered && (titleTrunc || subTrunc)) {
-                        RenderCardTooltip(labelExp, subSource, it.cmd.empty() ? "" : ("关联指令: " + it.cmd));
+                        RenderCardTooltip(labelExp, subSource, it.cmd.empty() ? "" : (std::string(UiTr("关联指令: ", "Command: ")) + it.cmd));
                     }
 
                     if (clicked && !blocked) {
                         if (it.kind == UniversalItemKind::Confirm && !isArmed) {
                             g_confirmItemId = it.id;
                             g_confirmUntil = nowSec + 5.0;
-                            PushToast(state, nowSec, "请再次点击确认: " + labelExp, false, true);
+                            PushToast(state, nowSec, std::string(UiTr("请再次点击确认: ", "Click again to confirm: ")) + labelExp, false, true);
                         } else {
                             g_confirmItemId.clear();
                             if (it.kind == UniversalItemKind::Toggle) {
@@ -635,16 +638,17 @@ bool RenderUniversalPanel(const UniversalMenu& fallbackMenu,
     ImU32 pillBdr = theme::kOrange;
     ImU32 pillCol = theme::kAmber;
     if (useServerMenu) {
-        std::snprintf(pillBuf, sizeof(pillBuf), "通用菜单 v%d · %s",
-                      state.umenu.menuVer, state.umenu.fromCache ? "本地缓存" : "已同步");
+        std::snprintf(pillBuf, sizeof(pillBuf), UiTr("通用菜单 v%d · %s", "Universal v%d · %s"),
+                      state.umenu.menuVer,
+                      state.umenu.fromCache ? UiTr("本地缓存", "Cached") : UiTr("已同步", "Synced"));
         pillBg  = GlassCol(46, 204, 113, 0.90f);
         pillBdr = theme::kGreen;
         pillCol = theme::kTextDark;
     } else if (state.connected && state.hasUmenuCap && state.umenu.transfer.inProgress) {
-        std::snprintf(pillBuf, sizeof(pillBuf), "同步分片 %d/%d",
+        std::snprintf(pillBuf, sizeof(pillBuf), UiTr("同步分片 %d/%d", "Syncing %d/%d"),
                       state.umenu.transfer.receivedCount, state.umenu.transfer.totalChunks);
     } else {
-        std::snprintf(pillBuf, sizeof(pillBuf), "通用独立模式");
+        std::snprintf(pillBuf, sizeof(pillBuf), "%s", UiTr("通用独立模式", "Standalone"));
     }
 
     std::string hdrTitle = curPage ? ExpandUniversalVars(curPage->title, state.umenu.vars)
@@ -659,9 +663,9 @@ bool RenderUniversalPanel(const UniversalMenu& fallbackMenu,
     const char* extraLbl = nullptr;
     if (isHome) {
         if (state.connected && state.hasUmenuCap) {
-            extraLbl = "切回原版菜单";
+            extraLbl = UiTr("切回原版菜单", "Classic Menu");
         } else if (state.userOptedOut) {
-            extraLbl = "启用服务端菜单";
+            extraLbl = UiTr("启用服务端菜单", "Enable Server Menu");
         }
     }
 
@@ -701,11 +705,13 @@ bool RenderUniversalPanel(const UniversalMenu& fallbackMenu,
     if (isHome) {
         if (state.connected && state.hasUmenuCap) {
             ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextMuted);
-            ImGui::TextUnformatted("点击卡片进入功能模块（所有命令均经过客户端安全白名单校验）：");
+            ImGui::TextUnformatted(UiTr("点击卡片进入功能模块（所有命令均经过客户端安全白名单校验）：",
+                                        "Select a module (all commands are verified by the client whitelist):"));
             ImGui::PopStyleColor();
         } else {
             ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextMuted);
-            ImGui::TextUnformatted("通用独立模式：所有命令均经过客户端安全白名单校验，可在任意服务器使用。");
+            ImGui::TextUnformatted(UiTr("通用独立模式：所有命令均经过客户端安全白名单校验，可在任意服务器使用。",
+                                        "Standalone mode: command whitelist enabled, works on any Sven Co-op server."));
             ImGui::PopStyleColor();
         }
         float rightBtnX = innerW;
@@ -713,15 +719,15 @@ bool RenderUniversalPanel(const UniversalMenu& fallbackMenu,
             const float refW = ShdS(92.0f);
             rightBtnX -= refW;
             ImGui::SameLine(std::max(ShdS(20.0f), rightBtnX));
-            if (ImGui::Button("刷新菜单##um_sync", ImVec2(refW, ShdS(24.0f)))) {
+            if (ImGui::Button(UiTr("刷新菜单##um_sync", "Refresh##um_sync"), ImVec2(refW, ShdS(24.0f)))) {
                 if (sendCmd) sendCmd(EncodeUcmdSync().c_str());
-                PushToast(state, nowSec, "已请求重新同步服务端菜单", false);
+                PushToast(state, nowSec, UiTr("已请求重新同步服务端菜单", "Requested server menu resync"), false);
             }
             rightBtnX -= ShdS(8.0f);
         }
         if (showMenuTakeover) {
             const bool smOn = *showMenuTakeover;
-            const char* smLbl = smOn ? "接管原版菜单: 开" : "接管原版菜单: 关";
+            const char* smLbl = smOn ? UiTr("接管原版菜单: 开", "Legacy Menu: ON") : UiTr("接管原版菜单: 关", "Legacy Menu: OFF");
             const float smW = std::max(ShdS(126.0f), ImGui::CalcTextSize(smLbl).x + ShdS(18.0f));
             rightBtnX -= smW;
             ImGui::SameLine(std::max(ShdS(20.0f), rightBtnX));
@@ -732,7 +738,10 @@ bool RenderUniversalPanel(const UniversalMenu& fallbackMenu,
             if (ImGui::Button(smLbl, ImVec2(smW, ShdS(24.0f)))) {
                 *showMenuTakeover = !smOn;
                 if (showMenuDirty) *showMenuDirty = true;
-                PushToast(state, nowSec, *showMenuTakeover ? "已开启原版文字菜单视觉接管" : "已关闭原版文字菜单接管", false);
+                PushToast(state, nowSec,
+                          *showMenuTakeover ? UiTr("已开启原版文字菜单视觉接管", "Legacy ShowMenu takeover enabled")
+                                            : UiTr("已关闭原版文字菜单接管", "Legacy ShowMenu takeover disabled"),
+                          false);
             }
             if (smOn) ImGui::PopStyleColor(2);
         }
@@ -752,7 +761,8 @@ bool RenderUniversalPanel(const UniversalMenu& fallbackMenu,
 
     const float footY = ImGui::GetCursorScreenPos().y + ShdS(6.0f);
     DrawShdPanelFooter(dl, innerLeft, innerRight, footY, state, nowSec,
-                       menu.footerHint.empty() ? "[O]/[ESC] 关闭  |  通用安全白名单已启用" : menu.footerHint.c_str());
+                       IsEnglishUi() ? "[O]/[ESC] Close  |  !umenu on/off toggle UI"
+                                     : (menu.footerHint.empty() ? "[O]/[ESC] 关闭  |  通用安全白名单已启用" : menu.footerHint.c_str()));
     ImGui::End();
     return backToIn4Home;
 }

@@ -641,6 +641,68 @@ UniversalMenu BuildBuiltinFallbackMenu() {
     return m;
 }
 
+UniversalMenu BuildBuiltinFallbackMenuEn() {
+    UniversalMenu m;
+    m.schemaVer = kUMenuSchemaVer;
+    m.serverId = "builtin_universal";
+    m.title = "Universal Quick Menu";
+    m.subtitle = "SHD // UNIVERSAL FALLBACK";
+    m.badge = "Standalone";
+    m.footerHint = "[O]/[ESC] Close  |  Command whitelist active";
+    m.homeCols = 2;
+
+    UniversalPage pQuick;
+    pQuick.id = "quick";
+    pQuick.kicker = "QUICK COMMANDS";
+    pQuick.title = "Quick Actions";
+    pQuick.desc = "Vote, nominate maps, and trigger common actions on any Sven Co-op server";
+    pQuick.cmdHint = "rtv / nom / medic";
+    pQuick.accent = UniversalAccent::Orange;
+    pQuick.cols = 4;
+    pQuick.layout = UniversalLayout::Grid;
+
+    UniversalSection sVote;
+    sVote.title = "MAP VOTE & NOMINATION";
+    sVote.cols = 3;
+    sVote.items.push_back({ UniversalItemKind::Cmd, "q_rtv", "Rock The Vote (rtv)", "Send rtv in chat to start a map vote", "say rtv", kUItemCloseAfter, UniversalAccent::Orange, "" });
+    sVote.items.push_back({ UniversalItemKind::Cmd, "q_unrtv", "Cancel Vote (unrtv)", "Withdraw your current map vote", "say unrtv", 0, UniversalAccent::Amber, "" });
+    sVote.items.push_back({ UniversalItemKind::Input, "q_nom", "Nominate Map (nom)", "Enter a map name to nominate", "say nom {input}", 0, UniversalAccent::Green, "Map name..." });
+    pQuick.sections.push_back(std::move(sVote));
+
+    UniversalSection sPlay;
+    sPlay.title = "SURVIVAL & TEAM";
+    sPlay.cols = 4;
+    sPlay.items.push_back({ UniversalItemKind::Cmd, "q_medic", "Call Medic (medic)", "Notify teammates you need healing", "medic", 0, UniversalAccent::Green, "" });
+    sPlay.items.push_back({ UniversalItemKind::Cmd, "q_drop", "Drop Weapon (drop)", "Drop your current weapon", "drop", 0, UniversalAccent::Amber, "" });
+    sPlay.items.push_back({ UniversalItemKind::Cmd, "q_spec", "Spectate (spectate)", "Switch to spectator camera", "spectate", kUItemCloseAfter, UniversalAccent::Cyan, "" });
+    sPlay.items.push_back({ UniversalItemKind::Cmd, "q_vmenu", "Vote Menu (votemenu)", "Open the default game vote menu", "votemenu", kUItemCloseAfter, UniversalAccent::Muted, "" });
+    sPlay.items.push_back({ UniversalItemKind::Confirm, "q_kill", "Respawn (kill)", "Respawn if stuck (5s confirm)", "kill", kUItemCloseAfter, UniversalAccent::Red, "" });
+    sPlay.items.push_back({ UniversalItemKind::Cmd, "q_score", "Scoreboard (showscores)", "Show the current scoreboard", "showscores", kUItemCloseAfter, UniversalAccent::Muted, "" });
+    pQuick.sections.push_back(std::move(sPlay));
+
+    UniversalPage pInfo;
+    pInfo.id = "about";
+    pInfo.kicker = "UNIVERSAL GUIDE";
+    pInfo.title = "About Universal Mode";
+    pInfo.desc = "How to enable dynamic O-key menus on your own server";
+    pInfo.cmdHint = "In4UniversalMenu.as";
+    pInfo.accent = UniversalAccent::Cyan;
+    pInfo.cols = 2;
+    pInfo.layout = UniversalLayout::List;
+
+    UniversalSection sInfo;
+    sInfo.title = "HOW IT WORKS";
+    sInfo.cols = 1;
+    sInfo.items.push_back({ UniversalItemKind::Text, "info_1", "Zero-Config Standalone", "This server did not push a menu config, so the built-in quick menu is active. Place universal_menu.cfg beside the DLL for local customization.", "", 0, UniversalAccent::Green, "" });
+    sInfo.items.push_back({ UniversalItemKind::Text, "info_2", "Server Integration", "Deploy server/In4UniversalMenu.as and in4_universal_menu.cfg on your server to sync custom menus and cache them locally for every In4Ui.dll player.", "", 0, UniversalAccent::Orange, "" });
+    sInfo.items.push_back({ UniversalItemKind::Text, "info_3", "Command Whitelist", "Dangerous commands (quit / bind / exec / alias / connect / rcon) are blocked by default. Only chat, dot-commands, and safe zero-arg actions are allowed.", "", 0, UniversalAccent::Cyan, "" });
+    pInfo.sections.push_back(std::move(sInfo));
+
+    m.pages.push_back(std::move(pQuick));
+    m.pages.push_back(std::move(pInfo));
+    return m;
+}
+
 void UniversalTransferState::Reset() {
     inProgress = false;
     serverId.clear();

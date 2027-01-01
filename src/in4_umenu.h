@@ -132,6 +132,7 @@ bool LoadUniversalConfigIniFromFile(const std::string& path, UniversalMenu& out,
 
 // Built-in fallback menu for zero-config standalone use on any Sven Co-op server.
 UniversalMenu BuildBuiltinFallbackMenu();
+UniversalMenu BuildBuiltinFallbackMenuEn();
 
 // Chunked transfer reassembler.
 struct UniversalTransferState {

@@ -24,10 +24,13 @@ namespace theme {
 struct ShdThemePrefs {
     bool  blurEnabled = true;
     float glassAlpha  = 0.60f;
+    bool  englishUi   = false; // default: Chinese (zh)
     bool  dirty       = false;
 };
 
 ShdThemePrefs& GetShdThemePrefs();
+inline bool IsEnglishUi() { return GetShdThemePrefs().englishUi; }
+inline const char* UiTr(const char* zh, const char* en) { return IsEnglishUi() ? en : zh; }
 ImU32 GlassCol(int r, int g, int b, float alphaScale);
 
 void GetMainPanelRect(float dispW, float dispH, float& outX, float& outY, float& outW, float& outH);

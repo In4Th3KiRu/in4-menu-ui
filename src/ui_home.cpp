@@ -41,7 +41,9 @@ void RenderHomePanel(const ShopCatalog& shopCat,
     const float innerRight = wx + ww - padX;
     const float innerW = innerRight - innerLeft;
 
-    const char* pillTxt = state.connected ? "桥接已连接 v6" : "等待握手 (.in4_hello 1)";
+    const char* pillTxt = state.connected
+        ? UiTr("桥接已连接 v6", "Bridge Online v6")
+        : UiTr("等待握手 (.in4_hello 1)", "Awaiting Handshake");
     ImU32 pillBg  = state.connected ? GlassCol(46, 204, 113, 0.90f) : GlassCol(245, 130, 31, 0.20f);
     ImU32 pillBdr = state.connected ? theme::kGreen : theme::kOrange;
     ImU32 pillCol = state.connected ? theme::kTextDark : theme::kAmber;
@@ -61,9 +63,11 @@ void RenderHomePanel(const ShopCatalog& shopCat,
     }
 
     bool switchBridge = false;
-    const char* switchLbl = state.connected ? "切回原版菜单" : "启用图形菜单";
+    const char* switchLbl = state.connected
+        ? UiTr("切回原版菜单", "Classic Menu")
+        : UiTr("启用图形菜单", "Enable UI");
     DrawShdPanelHeader(dl, innerLeft, innerRight, ImGui::GetCursorScreenPos().y,
-                       "SHD // IN4 TERMINAL DIRECTORY", "主目录",
+                       "SHD // IN4 TERMINAL DIRECTORY", UiTr("主目录", "Directory"),
                        false,
                        pillTxt, pillBg, pillBdr, pillCol,
                        rightBadge.c_str(), theme::kAmber,
@@ -87,23 +91,42 @@ void RenderHomePanel(const ShopCatalog& shopCat,
 
     // Directory intro line
     ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextMuted);
-    ImGui::TextUnformatted("选择要进入的功能模块（所有子菜单左上角均可「<- 返回目录」，聊天指令也可直达）：");
+    ImGui::TextUnformatted(UiTr("选择要进入的功能模块（所有子菜单左上角均可「<- 返回目录」，聊天指令也可直达）：",
+                                "Select a module (all sub-pages have a \"<- Home\" button; chat commands also jump directly):"));
     ImGui::PopStyleColor();
     ImGui::Dummy(ImVec2(innerW, ShdS(6.0f)));
 
     std::vector<DirCard> cards = {
-        { "BLACK MESA ARMORY",   "黑山商店",         "28 件武器/补给、核心套装、全图鉴满配、重买与幸运骰子", "!buy",        true,  PanelId::Buy,       false },
-        { "ULTIMATE LOADOUT",    "武器大招终端",     "28 把武器 × 3 种大招可视化选择、手持高亮与自动装备开关", "!ult",        true,  PanelId::Ult,       false },
-        { "AWAKENING TERMINAL",  "觉醒进度与设置",   "28 把武器五阶觉醒进度、冠名等级、HUD/弹道开关与 R 键模式", "!aw",        true,  PanelId::Aw,        false },
-        { "WEAPON MASTERY",      "武器专精 & 纪录",  "18 组专精进度、19 项特效与外观、个人战绩纪录",        "!wm / !fx",   true,  PanelId::Wm,        false },
-        { "PRESTIGE & SKILLS",   "经验值与转生",     "等级进度、转生强化血甲上限（300）与 11 大转生技能",    "!xp",         true,  PanelId::Xp,        false },
-        { "UTILITY & EVENTS",    "常用工具与玩法",   "幸运骰子、夜视、音效、存读点、传送、怪潮事件与投票",    "!rtd / !goto",true,  PanelId::Tools,     false },
-        { "ADMIN CONSOLE",       "管理员命令",       "暗黑怪潮 (!farm)、导演事件 (!event) 与清场二次确认",    "ADMIN",       true,  PanelId::Farm,      true  },
+        { "BLACK MESA ARMORY",   UiTr("黑山商店", "Black Mesa Armory"),
+          UiTr("28 件武器/补给、核心套装、全图鉴满配、重买与幸运骰子", "28 weapons/supplies, kits, full loadout, rebuy & RTD"),
+          "!buy", true, PanelId::Buy, false },
+        { "ULTIMATE LOADOUT",    UiTr("武器大招终端", "Ultimate Loadout"),
+          UiTr("28 把武器 × 3 种大招可视化选择、手持高亮与自动装备开关", "28 weapons x 3 ultimates, held highlight & auto-equip"),
+          "!ult", true, PanelId::Ult, false },
+        { "AWAKENING TERMINAL",  UiTr("觉醒进度与设置", "Awakening Terminal"),
+          UiTr("28 把武器五阶觉醒进度、冠名等级、HUD/弹道开关与 R 键模式", "5-tier weapon awakening progress, HUD/FX toggles & R-key mode"),
+          "!aw", true, PanelId::Aw, false },
+        { "WEAPON MASTERY",      UiTr("武器专精 & 纪录", "Weapon Mastery"),
+          UiTr("18 组专精进度、19 项特效与外观、个人战绩纪录", "18 mastery groups, 19 FX/skins & lifetime records"),
+          "!wm / !fx", true, PanelId::Wm, false },
+        { "PRESTIGE & SKILLS",   UiTr("经验值与转生", "Prestige & Skills"),
+          UiTr("等级进度、转生强化血甲上限（300）与 11 大转生技能", "Level progress, HP/AP cap upgrades (300) & 11 prestige skills"),
+          "!xp", true, PanelId::Xp, false },
+        { "UTILITY & EVENTS",    UiTr("常用工具与玩法", "Utility & Events"),
+          UiTr("幸运骰子、夜视、音效、存读点、传送、怪潮事件与投票", "RTD, night vision, FX, save/load, goto, events & map vote"),
+          "!rtd / !goto", true, PanelId::Tools, false },
+        { "ADMIN CONSOLE",       UiTr("管理员命令", "Admin Console"),
+          UiTr("暗黑怪潮 (!farm)、导演事件 (!event) 与清场二次确认", "DarkRealm (!farm), director events (!event) & safe clear"),
+          "ADMIN", true, PanelId::Farm, true },
     };
     if (state.connected && state.hasUmenuCap && state.umenu.ready) {
-        cards.push_back({ "UNIVERSAL MENU", "通用扩展菜单", "服务端动态下发的通用声明式菜单与实时变量面板", "!menu", true, PanelId::Universal, false });
+        cards.push_back({ "UNIVERSAL MENU", UiTr("通用扩展菜单", "Universal Menu"),
+                          UiTr("服务端动态下发的通用声明式菜单与实时变量面板", "Server-pushed declarative menu & live variable dashboard"),
+                          "!menu", true, PanelId::Universal, false });
     } else if (!state.connected) {
-        cards.push_back({ "UNIVERSAL MODE", "打开通用菜单", "切换到全服通用菜单（其他服务器同样可用）", "UNIVERSAL", true, PanelId::Universal, false });
+        cards.push_back({ "UNIVERSAL MODE", UiTr("打开通用菜单", "Open Universal Menu"),
+                          UiTr("切换到全服通用菜单（其他服务器同样可用）", "Switch to universal menu (works on any server)"),
+                          "UNIVERSAL", true, PanelId::Universal, false });
     }
 
     (void)shopCat;
@@ -160,7 +183,7 @@ void RenderHomePanel(const ShopCatalog& shopCat,
         cdl->AddText(ImVec2(cp.x + padLeft, cp.y + padTop), c.ready ? bar : theme::kTextMuted, c.kicker);
 
         // Status badge top-right
-        const char* statusTxt = c.ready ? "可用" : "后续接入";
+        const char* statusTxt = c.ready ? UiTr("可用", "Ready") : UiTr("后续接入", "Soon");
         float sw = CalcPillWidth(statusTxt);
         DrawAlignedPill(cdl, cMax.x - sw - ShdS(14.0f), cp.y + padTop + ShdS(10.0f), statusTxt,
                         c.ready ? GlassCol(46, 204, 113, 0.85f) : GlassCol(24, 30, 38, 0.65f),
@@ -183,7 +206,8 @@ void RenderHomePanel(const ShopCatalog& shopCat,
 
     const float footY = ImGui::GetCursorScreenPos().y + ShdS(6.0f);
     DrawShdPanelFooter(dl, innerLeft, innerRight, footY, state, nowSec,
-                       "[O]/[ESC] 关闭  |  !in4 off 切回经典菜单  |  仿 ProjectSvenDivision SHD 风格");
+                       UiTr("[O]/[ESC] 关闭  |  !in4 off 切回经典菜单  |  仿 ProjectSvenDivision SHD 风格",
+                            "[O]/[ESC] Close  |  !in4 off classic menu  |  SHD style inspired by ProjectSvenDivision"));
     ImGui::End();
 }
 

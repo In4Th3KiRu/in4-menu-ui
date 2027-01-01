@@ -8,6 +8,7 @@ struct UiConfig {
     float glassAlpha       = 0.60f;
     std::string hotkey     = "O";
     bool  takeoverShowMenu = true;
+    bool  englishUi        = false; // default: Chinese (zh)
 };
 
 bool LoadUiConfig(const std::string& path, UiConfig& out);

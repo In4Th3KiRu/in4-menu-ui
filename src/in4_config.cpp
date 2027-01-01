@@ -50,6 +50,9 @@ bool LoadUiConfig(const std::string& path, UiConfig& out) {
             }
         } else if (key == "showmenu_ui") {
             out.takeoverShowMenu = (val != "0" && val != "false");
+        } else if (key == "lang") {
+            std::string u = ToUpper(val);
+            out.englishUi = (u == "EN" || u == "ENGLISH" || u == "1" || u == "TRUE");
         }
     }
     return true;
@@ -65,7 +68,8 @@ bool SaveUiConfig(const std::string& path, const UiConfig& cfg) {
     ofs << "blur=" << (cfg.blurEnabled ? "1" : "0") << "\n"
         << "glass_alpha=" << alphaBuf << "\n"
         << "hotkey=" << hk << "\n"
-        << "showmenu_ui=" << (cfg.takeoverShowMenu ? "1" : "0") << "\n";
+        << "showmenu_ui=" << (cfg.takeoverShowMenu ? "1" : "0") << "\n"
+        << "lang=" << (cfg.englishUi ? "en" : "zh") << "\n";
     return ofs.good();
 }
 

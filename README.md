@@ -4,6 +4,8 @@
 
 **面向 Sven Co-op 5.26 的独立 MetaHookSv + Dear ImGui（OpenGL3）全服通用双模式 O 键图形菜单**
 
+**简体中文** | [English](./README_EN.md)
+
 [![Latest Release](https://img.shields.io/badge/release-v3.0.0-F5821F?style=flat-square)](https://github.com/In4Th3KiRu/in4-menu-ui/releases)
 [![Legacy In4](https://img.shields.io/badge/In4%20legacy-v2.8.0-2ECC71?style=flat-square)](https://github.com/In4Th3KiRu/in4-menu-ui/releases/tag/v2.8.0)
 [![Game](https://img.shields.io/badge/Sven%20Co--op-5.26-4BA5FF?style=flat-square)](#玩家安装与使用指南)
@@ -116,11 +118,13 @@ In4Ui.dll
 | 按键 / 指令 | 作用 |
 |---|---|
 | `O` / `Esc` | 打开图形主目录 / 关闭当前面板（硬保护禁占 `Home`） |
+| **`中文 / EN`** 按钮（右下角） | 一键切换菜单中英文界面（默认中文），立即保存至 `in4_ui.cfg` 重启游戏依然记住 |
 | 卡片悬停 / 底部滑块 | 标题或说明被截断时悬停自动弹出完整气泡；右下角可随时开关 **`毛玻璃`** 与调节 **`透明度`**（自动保存到 `in4_ui.cfg`） |
 | `!menu` / `/menu` | 通用模式下打开服务端声明式菜单 |
 | `!umenu on / off / sync` | 启用、关闭或重新同步通用菜单（管理员还可执行 `!umenu reload` 热重载） |
 | `!buy` / `!ult` / `!aw` / `!wm` / `!fx` / `!record` / `!xp` | In4 深度模式下直达对应子面板（左上角可「`<- 返回目录`」） |
 | `!xxx fallback` / `!in4 off` | 临时或持久切回经典文字菜单 |
+| `in4_ui_lang <zh\|en>` | 客户端控制台切换并记住界面语言（默认 `zh`） |
 | `in4_ui_key <键名>` | 客户端控制台改热键（如 `in4_ui_key F7`，禁止设为 `HOME`） |
 | `in4_ui_showmenu <0\|1>` | 开关原版 `1~0` 文字菜单 SHD 视觉接管（默认 `1`；战斗中弹窗仅允许按键直选，绝不抢鼠标） |
 | `in4_ui_umenu_clear_cache` | 清空 `in4_cache\*.umenu` 本地菜单缓存 |

@@ -93,7 +93,7 @@ void RenderShowMenuOverlay(ShowMenuState& menu,
     dl->AddText(ImVec2(innerLeft, titleY), theme::kTextMain, menu.title.c_str());
 
     if (mouseInteractive) {
-        const char* origLbl = "原版";
+        const char* origLbl = UiTr("原版", "Vanilla");
         const float bw = std::max(ShdS(48.0f), ImGui::CalcTextSize(origLbl).x + ShdS(14.0f));
         ImGui::SetCursorScreenPos(ImVec2(innerRight - bw, titleY - ShdS(2.0f)));
         if (ImGui::Button(origLbl, ImVec2(bw, ShdS(22.0f)))) {
@@ -176,8 +176,8 @@ void RenderShowMenuOverlay(ShowMenuState& menu,
     ImGui::EndChild();
 
     const char* hint = mouseInteractive
-        ? "鼠标点击或 [1-9/0] 选择  |  [ESC] 关闭"
-        : "[1-9/0] 按键直选  |  不影响战斗瞄准";
+        ? UiTr("鼠标点击或 [1-9/0] 选择  |  [ESC] 关闭", "Click or press [1-9/0]  |  [ESC] Close")
+        : UiTr("[1-9/0] 按键直选  |  不影响战斗瞄准", "Press [1-9/0]  |  Aim unaffected");
     const float fy = std::floor(wy + wh - ImGui::GetStyle().WindowPadding.y - ShdS(16.0f));
     dl->AddText(ImVec2(innerLeft, fy), theme::kTextMuted, hint);
     ImGui::End();

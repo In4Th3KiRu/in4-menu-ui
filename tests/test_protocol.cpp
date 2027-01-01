@@ -63,9 +63,11 @@ static void TestUtf8SafeTruncation() {
 static void TestConfigPersistence() {
     const std::string tmpPath = "build-obj/test_in4_ui.cfg";
     in4::UiConfig cfg;
+    assert(cfg.englishUi == false); // default: Chinese
     cfg.blurEnabled = false;
     cfg.glassAlpha = 0.72f;
     cfg.hotkey = "HOME"; // MUST be rejected and coerced to "O"
+    cfg.englishUi = true;
     assert(in4::SaveUiConfig(tmpPath, cfg));
 
     in4::UiConfig loaded;
@@ -73,6 +75,13 @@ static void TestConfigPersistence() {
     assert(loaded.blurEnabled == false);
     assert(loaded.glassAlpha > 0.71f && loaded.glassAlpha < 0.73f);
     assert(loaded.hotkey == "O");
+    assert(loaded.englishUi == true);
+
+    loaded.englishUi = false;
+    assert(in4::SaveUiConfig(tmpPath, loaded));
+    in4::UiConfig loadedZh;
+    assert(in4::LoadUiConfig(tmpPath, loadedZh));
+    assert(loadedZh.englishUi == false);
     std::remove(tmpPath.c_str());
 }
 

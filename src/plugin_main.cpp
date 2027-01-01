@@ -77,6 +77,7 @@ pfnUserMsgHook      g_origTextMsg       = nullptr;
 pfnUserMsgHook      g_origShowMenu      = nullptr;
 cvar_t*             g_cvHotkey          = nullptr;
 cvar_t*             g_cvShowMenu        = nullptr;
+cvar_t*             g_cvLang            = nullptr;
 GlBindFramebufferFn g_glBindFramebuffer = nullptr;
 GlActiveTextureFn   g_glActiveTexture   = nullptr;
 bool                g_glProcsLoaded     = false;
@@ -95,6 +96,8 @@ in4::XpCatalog        g_xpCatalog;
 in4::MapCatalog       g_mapCatalog;
 in4::FarmCatalog      g_farmCatalog;
 in4::UniversalMenu    g_fallbackMenu;
+in4::UniversalMenu    g_fallbackMenuEn;
+bool                  g_fallbackFromDisk = false;
 in4::DynamicGlyphTracker g_fontTracker;
 in4::ShowMenuState    g_showMenu;
 in4::UiConfig         g_uiConfig;
@@ -188,7 +191,26 @@ void SaveConfigIfDirty() {
     g_showMenuCfgDirty = false;
     g_uiConfig.blurEnabled = prefs.blurEnabled;
     g_uiConfig.glassAlpha = prefs.glassAlpha;
+    g_uiConfig.englishUi = prefs.englishUi;
+    if (g_cvLang && gEngfuncs.Cvar_Set) {
+        const char* want = prefs.englishUi ? "en" : "zh";
+        if (!g_cvLang->string || std::strcmp(g_cvLang->string, want) != 0) {
+            gEngfuncs.Cvar_Set("in4_ui_lang", const_cast<char*>(want));
+        }
+    }
     in4::SaveUiConfig(g_configPath, g_uiConfig);
+}
+
+void RefreshLangFromCvar() {
+    if (!g_cvLang || !g_cvLang->string || !g_cvLang->string[0]) return;
+    std::string val(g_cvLang->string);
+    std::transform(val.begin(), val.end(), val.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    const bool wantEn = (val == "en" || val == "english" || val == "1" || val == "true");
+    if (wantEn != g_uiConfig.englishUi || wantEn != in4::GetShdThemePrefs().englishUi) {
+        g_uiConfig.englishUi = wantEn;
+        in4::GetShdThemePrefs().englishUi = wantEn;
+        if (!g_configPath.empty()) in4::SaveUiConfig(g_configPath, g_uiConfig);
+    }
 }
 
 void RefreshShowMenuFromCvar() {
@@ -482,6 +504,10 @@ void LoadCatalogsNextToDll() {
     }
     if (!loadedCfg) {
         g_fallbackMenu = in4::BuildBuiltinFallbackMenu();
+        g_fallbackMenuEn = in4::BuildBuiltinFallbackMenuEn();
+        g_fallbackFromDisk = false;
+    } else {
+        g_fallbackFromDisk = true;
     }
 }
 
@@ -956,7 +982,8 @@ void RenderOverlayFrame(HDC hdc) {
             }
         } else if (g_state.activePanel == in4::PanelId::Universal) {
             const bool allowBackToIn4 = g_state.HasIn4DeepCaps() || (g_state.ActiveMode() == in4::UiMode::Standalone && HasAnyIn4Catalog());
-            if (in4::RenderUniversalPanel(g_fallbackMenu, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId,
+            const in4::UniversalMenu& fbMenu = (!g_fallbackFromDisk && in4::IsEnglishUi()) ? g_fallbackMenuEn : g_fallbackMenu;
+            if (in4::RenderUniversalPanel(fbMenu, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId,
                                           allowBackToIn4, &g_cmdGuardBlocked, &g_uiConfig.takeoverShowMenu, &g_showMenuCfgDirty)) {
                 g_state.activePanel = in4::PanelId::Home;
             }
@@ -1013,6 +1040,9 @@ void RenderOverlayFrame(HDC hdc) {
         BootLog(logBuf);
     }
 
+    if (in4::GetShdThemePrefs().dirty) {
+        SaveConfigIfDirty();
+    }
     if (closeReq) {
         in4::SetPanelOpen(false);
     }
@@ -1216,8 +1246,9 @@ void Cmd_Status(void) {
     const char* modeStr = (g_state.ActiveMode() == in4::UiMode::In4Deep) ? "in4_deep"
                         : (g_state.ActiveMode() == in4::UiMode::Universal ? "universal" : "standalone");
     gEngfuncs.Con_Printf(
-        "[In4UI] v3.0.0-universal mode=%s | shop=%d(%u) ult=%d(%u) aw=%d(%u) wm=%d(%u) xp=%d(%u) maps=%d(%u) farm=%d | umenu=%d(srv=%s,ver=%d,cache=%d,pages=%u) | showmenu=%d(act=%d) | glyphs_extra=%u rebuilds=%u guard_blk=%d | imgui=%d conn=%d admin=%d | key=%s blur=%d alpha=%.2f\n",
+        "[In4UI] v3.0.0 mode=%s lang=%s | shop=%d(%u) ult=%d(%u) aw=%d(%u) wm=%d(%u) xp=%d(%u) maps=%d(%u) farm=%d | umenu=%d(srv=%s,ver=%d,cache=%d,pages=%u) | showmenu=%d(act=%d) | glyphs_extra=%u rebuilds=%u guard_blk=%d | imgui=%d conn=%d admin=%d | key=%s blur=%d alpha=%.2f\n",
         modeStr,
+        in4::IsEnglishUi() ? "en" : "zh",
         g_catalogLoaded ? 1 : 0, static_cast<unsigned>(g_catalog.items.size()),
         g_ultLoaded ? 1 : 0, static_cast<unsigned>(g_ultCatalog.guns.size()),
         g_awLoaded ? 1 : 0, static_cast<unsigned>(g_awCatalog.guns.size()),
@@ -1253,6 +1284,7 @@ void HUD_Init(void) {
     if (!g_configPath.empty() && in4::LoadUiConfig(g_configPath, g_uiConfig)) {
         in4::GetShdThemePrefs().blurEnabled = g_uiConfig.blurEnabled;
         in4::GetShdThemePrefs().glassAlpha  = g_uiConfig.glassAlpha;
+        in4::GetShdThemePrefs().englishUi   = g_uiConfig.englishUi;
         BootLog("HUD_Init: loaded in4_ui.cfg");
     }
 
@@ -1268,6 +1300,7 @@ void HUD_Init(void) {
     if (gEngfuncs.pfnRegisterVariable) {
         g_cvHotkey = gEngfuncs.pfnRegisterVariable("in4_ui_key", g_uiConfig.hotkey.c_str(), FCVAR_CLIENTDLL | FCVAR_ARCHIVE);
         g_cvShowMenu = gEngfuncs.pfnRegisterVariable("in4_ui_showmenu", g_uiConfig.takeoverShowMenu ? "1" : "0", FCVAR_CLIENTDLL | FCVAR_ARCHIVE);
+        g_cvLang = gEngfuncs.pfnRegisterVariable("in4_ui_lang", g_uiConfig.englishUi ? "en" : "zh", FCVAR_CLIENTDLL | FCVAR_ARCHIVE);
         ApplyHotkeyString(g_uiConfig.hotkey);
     }
     if (gEngfuncs.pfnAddCommand) {
@@ -1294,6 +1327,7 @@ int HUD_VidInit(void) {
     BootLog("HUD_VidInit: session reset");
     RefreshHotkeyFromCvar();
     RefreshShowMenuFromCvar();
+    RefreshLangFromCvar();
     int ret = gExportfuncs.HUD_VidInit ? gExportfuncs.HUD_VidInit() : 1;
     HookTextMsgIfReady();
     HookSwapBuffersIfReady();
@@ -1356,6 +1390,7 @@ int HUD_Key_Event(int down, int keynum, const char* pszCurrentBinding) {
     if (down && keynum == g_toggleHlKey && !conVis) {
         RefreshHotkeyFromCvar();
         RefreshShowMenuFromCvar();
+        RefreshLangFromCvar();
         if (CanSafelyOpenPanel()) {
             in4::SetOverlayMouseActive(false);
             SafeOpenPanel(in4::PanelId::Home);

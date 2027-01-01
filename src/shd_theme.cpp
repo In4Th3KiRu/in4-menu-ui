@@ -1,6 +1,7 @@
 #include "shd_theme.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace in4 {
 
@@ -155,7 +156,7 @@ bool DrawShdPanelHeader(ImDrawList* dl,
     float leftX = innerLeft;
 
     if (showBackBtn) {
-        const char* backLabel = "<- 返回目录";
+        const char* backLabel = UiTr("<- 返回目录", "<- Home");
         const float backW = std::max(ShdS(96.0f), ImGui::CalcTextSize(backLabel).x + ShdS(20.0f));
         const float backH = ShdS(28.0f);
         ImVec2 bMin(leftX, std::floor(rowCenterY - backH * 0.5f));
@@ -193,14 +194,17 @@ bool DrawShdPanelHeader(ImDrawList* dl,
     }
 
     float rightX = innerRight;
-    const float closeW = std::max(ShdS(80.0f), ImGui::CalcTextSize(closeLabel).x + ShdS(20.0f));
+    const char* effectiveCloseLabel = (closeLabel && std::strcmp(closeLabel, "关闭 [O]") == 0)
+        ? UiTr("关闭 [O]", "Close [O]")
+        : closeLabel;
+    const float closeW = std::max(ShdS(80.0f), ImGui::CalcTextSize(effectiveCloseLabel).x + ShdS(20.0f));
     const float closeH = ShdS(28.0f);
     ImVec2 closeMin(rightX - closeW, std::floor(rowCenterY - closeH * 0.5f));
     ImVec2 closeMax(closeMin.x + closeW, closeMin.y + closeH);
     ImGui::SetCursorScreenPos(closeMin);
     bool cHov = ImGui::IsMouseHoveringRect(closeMin, closeMax);
     if (cHov) ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
-    if (ImGui::Button(closeLabel, ImVec2(closeW, closeH))) {
+    if (ImGui::Button(effectiveCloseLabel, ImVec2(closeW, closeH))) {
         if (requestClose) *requestClose = true;
     }
     if (cHov) ImGui::PopStyleColor();
@@ -242,13 +246,28 @@ void DrawShdPanelFooter(ImDrawList* dl,
     }
 
     const bool wasBlurOn = g_themePrefs.blurEnabled;
-    const char* blurLbl  = wasBlurOn ? "毛玻璃: 开" : "毛玻璃: 关";
-    const char* alphaLbl = "透明度";
+    const bool wasEn     = g_themePrefs.englishUi;
+    const char* langLbl  = wasEn ? "EN / 中文" : "中文 / EN";
+    const char* blurLbl  = wasBlurOn ? UiTr("毛玻璃: 开", "Blur: ON") : UiTr("毛玻璃: 关", "Blur: OFF");
+    const char* alphaLbl = UiTr("透明度", "Alpha");
+    const float langBtnW  = std::max(ShdS(82.0f), ImGui::CalcTextSize(langLbl).x + ShdS(16.0f));
     const float blurBtnW  = std::max(ShdS(96.0f), ImGui::CalcTextSize(blurLbl).x + ShdS(20.0f));
     const float alphaLblW = ImGui::CalcTextSize(alphaLbl).x;
-    const float groupStart = innerRight - sliderW - lblGap - alphaLblW - groupGap - blurBtnW;
+    const float blurStart = innerRight - sliderW - lblGap - alphaLblW - groupGap - blurBtnW;
+    const float langStart = blurStart - ShdS(8.0f) - langBtnW;
 
-    ImGui::SetCursorScreenPos(ImVec2(groupStart, footY));
+    ImGui::SetCursorScreenPos(ImVec2(langStart, footY));
+    if (wasEn) {
+        ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange);
+        ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
+    }
+    if (ImGui::Button(langLbl, ImVec2(langBtnW, ctrlH))) {
+        g_themePrefs.englishUi = !wasEn;
+        g_themePrefs.dirty = true;
+    }
+    if (wasEn) ImGui::PopStyleColor(2);
+
+    ImGui::SetCursorScreenPos(ImVec2(blurStart, footY));
     if (wasBlurOn) {
         ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange);
         ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
@@ -260,7 +279,7 @@ void DrawShdPanelFooter(ImDrawList* dl,
     if (wasBlurOn) ImGui::PopStyleColor(2);
 
     ImVec2 aSz = ImGui::CalcTextSize(alphaLbl);
-    dl->AddText(ImVec2(groupStart + blurBtnW + groupGap, std::floor(footCenterY - aSz.y * 0.5f)),
+    dl->AddText(ImVec2(blurStart + blurBtnW + groupGap, std::floor(footCenterY - aSz.y * 0.5f)),
                 theme::kTextMuted, alphaLbl);
     ImGui::SetCursorScreenPos(ImVec2(innerRight - sliderW, footY));
     ImGui::SetNextItemWidth(sliderW);
