@@ -24,6 +24,7 @@ int    g_wmTargetSlot = 0;       // 0 = all online players, 1..32 = specific pla
 int    g_lastInspectedSlot = -1;
 int    g_dataSyncSlot = -1;
 int    g_wmSyncSlot = -1;
+double g_inspectRetryAt = 0.0;
 int    g_editLevel = 1;
 int    g_editPrestige = 0;
 int    g_editXpAdd = 100000;
@@ -409,13 +410,21 @@ void SelectTargetSlot(AppState& state, double nowSec, SendCmdFn sendCmd, int slo
     g_wmAllConfirmUntil = 0.0;
     g_xpResetConfirmUntil = 0.0;
     g_awAllZeroConfirmUntil = 0.0;
-    if (slot != g_lastInspectedSlot) {
-        g_lastInspectedSlot = slot;
-        g_dataSyncSlot = -1;
-        g_wmSyncSlot = -1;
-        if (state.connected && state.IsAdmin()) {
-            SendPadmCmd(state, nowSec, sendCmd, EncodePadmInspect(slot), true);
-        }
+    g_lastInspectedSlot = slot;
+    g_dataSyncSlot = -1;
+    g_wmSyncSlot = -1;
+    g_inspectRetryAt = nowSec + 1.0;
+    if (state.connected && state.IsAdmin()) {
+        SendPadmCmd(state, nowSec, sendCmd, EncodePadmInspect(slot), true);
+    }
+}
+
+void EnsureTargetInspected(AppState& state, double nowSec, SendCmdFn sendCmd, bool hasData) {
+    if (!state.connected || !state.IsAdmin() || g_wmTargetSlot <= 0) return;
+    if (g_lastInspectedSlot != g_wmTargetSlot || (!hasData && nowSec >= g_inspectRetryAt)) {
+        g_lastInspectedSlot = g_wmTargetSlot;
+        g_inspectRetryAt = nowSec + 1.0;
+        SendPadmCmd(state, nowSec, sendCmd, EncodePadmInspect(g_wmTargetSlot), true);
     }
 }
 
@@ -514,13 +523,9 @@ void RenderPlayerDataTab(AppState& state, double nowSec, SendCmdFn sendCmd, floa
 
     RenderTargetPicker(state, nowSec, sendCmd, aw, gap, "TARGET PLAYER / 选择要实时编辑的在线玩家（与网页管理台一致）：");
 
-    if (g_wmTargetSlot > 0 && g_lastInspectedSlot != g_wmTargetSlot && canCtrl) {
-        g_lastInspectedSlot = g_wmTargetSlot;
-        SendPadmCmd(state, nowSec, sendCmd, EncodePadmInspect(g_wmTargetSlot), true);
-    }
-
     const auto& tg = state.farm.target;
     const bool hasTargetData = (g_wmTargetSlot > 0 && tg.valid && tg.slot == g_wmTargetSlot);
+    EnsureTargetInspected(state, nowSec, sendCmd, hasTargetData);
     if (hasTargetData && g_dataSyncSlot != g_wmTargetSlot) {
         g_dataSyncSlot = g_wmTargetSlot;
         g_editLevel = tg.level;
@@ -735,14 +740,10 @@ void RenderMasteryEditorTab(const WmCatalog& wmCatalog, const AwCatalog& awCatal
 
     RenderTargetPicker(state, nowSec, sendCmd, aw, gap, "TARGET PLAYER / 选择要实时编辑武器专精与觉醒的在线玩家：");
 
-    if (g_wmTargetSlot > 0 && g_lastInspectedSlot != g_wmTargetSlot && canCtrl) {
-        g_lastInspectedSlot = g_wmTargetSlot;
-        SendPadmCmd(state, nowSec, sendCmd, EncodePadmInspect(g_wmTargetSlot), true);
-    }
-
     const auto& tg = state.farm.target;
     const bool hasWm = (g_wmTargetSlot > 0 && tg.slot == g_wmTargetSlot && tg.hasWm);
     const bool hasAw = (g_wmTargetSlot > 0 && tg.slot == g_wmTargetSlot && tg.hasAw);
+    EnsureTargetInspected(state, nowSec, sendCmd, hasWm && hasAw);
     if (hasWm && g_wmSyncSlot != g_wmTargetSlot) {
         g_wmSyncSlot = g_wmTargetSlot;
         if (g_wmSelectedGrp >= 0 && g_wmSelectedGrp < kWmSkillCount) {
@@ -941,6 +942,13 @@ void RenderMasteryEditorTab(const WmCatalog& wmCatalog, const AwCatalog& awCatal
 }
 
 } // namespace
+
+void ResetFarmUiSession() {
+    g_lastInspectedSlot = -1;
+    g_dataSyncSlot = -1;
+    g_wmSyncSlot = -1;
+    g_inspectRetryAt = 0.0;
+}
 
 bool RenderFarmPanel(const FarmCatalog& catalog,
                      const WmCatalog& wmCatalog,

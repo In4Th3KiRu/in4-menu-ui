@@ -807,7 +807,7 @@ void Cmd_Hello(void) {
 void Cmd_Status(void) {
     if (!gEngfuncs.Con_Printf) return;
     gEngfuncs.Con_Printf(
-        "[In4UI] v2.6 | shop=%d(%u) ult=%d(%u) aw=%d(%u) wm=%d(%u) xp=%d(%u) maps=%d(%u) farm=%d | imgui=%d | conn=%d caps=%d%d%d%d%d admin=%d | key=%s blur=%d alpha=%.2f\n",
+        "[In4UI] v2.8 | shop=%d(%u) ult=%d(%u) aw=%d(%u) wm=%d(%u) xp=%d(%u) maps=%d(%u) farm=%d | imgui=%d | conn=%d caps=%d%d%d%d%d admin=%d adm=%d(s=%d,wm=%d,aw=%d) | key=%s blur=%d alpha=%.2f\n",
         g_catalogLoaded ? 1 : 0, static_cast<unsigned>(g_catalog.items.size()),
         g_ultLoaded ? 1 : 0, static_cast<unsigned>(g_ultCatalog.guns.size()),
         g_awLoaded ? 1 : 0, static_cast<unsigned>(g_awCatalog.guns.size()),
@@ -823,6 +823,10 @@ void Cmd_Status(void) {
         g_state.hasWmCap ? 1 : 0,
         g_state.hasXpCap ? 1 : 0,
         g_state.IsAdmin() ? 1 : 0,
+        g_state.farm.target.valid ? 1 : 0,
+        g_state.farm.target.slot,
+        g_state.farm.target.hasWm ? 1 : 0,
+        g_state.farm.target.hasAw ? 1 : 0,
         g_uiConfig.hotkey.c_str(),
         in4::GetShdThemePrefs().blurEnabled ? 1 : 0,
         in4::GetShdThemePrefs().glassAlpha);
@@ -867,6 +871,8 @@ void HUD_Init(void) {
 
 int HUD_VidInit(void) {
     in4::SetPanelOpen(false);
+    g_state.farm.target = in4::FarmSnapshot::AdminTargetSnapshot{};
+    in4::ResetFarmUiSession();
     RefreshHotkeyFromCvar();
     int ret = gExportfuncs.HUD_VidInit ? gExportfuncs.HUD_VidInit() : 1;
     HookTextMsgIfReady();
@@ -891,6 +897,7 @@ void HUD_Reset(void) {
 void HUD_Shutdown(void) {
     SaveConfigIfDirty();
     in4::SetPanelOpen(false);
+    in4::ResetFarmUiSession();
     g_state.ResetSession();
     if (gExportfuncs.HUD_Shutdown) gExportfuncs.HUD_Shutdown();
 }

@@ -13,4 +13,7 @@ bool RenderFarmPanel(const FarmCatalog& catalog,
                      bool* requestClose,
                      unsigned int blurTexId);
 
+// Resets transient inspect/sync state on map change or reconnect.
+void ResetFarmUiSession();
+
 } // namespace in4
