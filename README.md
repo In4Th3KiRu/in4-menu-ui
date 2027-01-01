@@ -18,6 +18,8 @@
 > **双端配套说明**：仅玩家侧本地安装 `in4-menu-ui` **无法单独使用**，还需服务端（服主）同步部署配套的 **`In4Bridge.as v6.2`** 桥接与相关插件（可在 [In4-SvenCoop-Addons](https://github.com/In4Th3KiRu/In4-SvenCoop-Addons) 获取）。
 >
 > **风格与隔离说明**：界面**仿照 [ProjectSvenDivision](https://github.com/melon5595/ProjectSvenDivision) 的 SHD 战术 HUD 美术风格设计**（SHD 橙细框 + 半透明毛玻璃），但未 fork 或修改其源码；网络协议、握手命令、配置文件、`ImGuiContext*` 与快捷键（默认 `O` 键，硬保护禁占 `Home`）**完全独立隔离**，强烈推荐与 **[ProjectSvenDivision](https://github.com/melon5595/ProjectSvenDivision)** 搭配使用！
+>
+> **全服通用版预览（`v3.0.0-universal-beta`）**：正在开发面向**任意 Sven Co-op 5.26 服务器**的四层通用双模式分支 **[`feat/universal-menu`](https://github.com/In4Th3KiRu/in4-menu-ui/tree/feat/universal-menu)**（声明式菜单引擎 + 分片缓存 + `g_PluginManager` 自动探测预设与离线扫描脚本 + `In4UniversalEmit.as` 联动 SDK + 可选原版 `ShowMenu` SHD 视觉接管 + 动态补字库 + 客户端命令安全白名单）。本 `main` 分支（`v2.8.0`）继续保留为 **In4 服务器玩家稳定版**，欢迎在 **[Releases](https://github.com/In4Th3KiRu/in4-menu-ui/releases)** 下载对应版本。
 
 ---
 
