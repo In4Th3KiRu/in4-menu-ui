@@ -78,7 +78,7 @@
 
 ### 0. 前置条件
 - 已安装 **Sven Co-op 5.26** 与 **[MetaHookSv](https://github.com/MetaHookSv/MetaHookSv)** 启动器（本插件为 32 位 x86 静态 CRT 编译，无需额外安装 VC++ 运行库）。
-- 前往 **[Releases](https://github.com/In4Th3KiRu/in4-menu-ui/releases)** 下载 **`In4Ui_v3.0.0.zip`**。
+- 前往 **[Releases](https://github.com/In4Th3KiRu/in4-menu-ui/releases)** 下载玩家端压缩包：**`In4Ui_v3.0.0_Client.zip`**。
 
 ### 1. 复制客户端文件
 打开你的 Sven Co-op 客户端目录：
@@ -87,10 +87,10 @@
 ```
 
 - **方式 A — 通用模式（任意 Sven Co-op 5.26 服务器都能用，推荐）**：
-  - 只需把压缩包中 `client/In4Ui.dll` 复制到上述 `plugins\` 目录。
+  - 只需把 **`In4Ui_v3.0.0_Client.zip`** 根目录里的 **`In4Ui.dll`** 复制到上述 `plugins\` 目录。
   - 若目标服务器装有 `In4UniversalMenu.as`，进服按 **`O` 键**就会自动同步该服专属图形菜单并缓存到 `in4_cache\*.umenu`（下次进服秒开）；若目标服没装任何配套插件，也会提供内置的通用快捷菜单。
 - **方式 B — In4 深度模式（连接部署了 `In4Bridge.as v6.2` 的服务器）**：
-  - 将 **`In4Ui.dll`** 与全部 7 份图鉴 JSON（`shop_v1.json`、`ult_v1.json`、`aw_v1.json`、`wm_v1.json`、`xp_v1.json`、`maps_v1.json`、`farm_v1.json`）一并复制到 `plugins\` 目录。
+  - 将 **`In4Ui.dll`** 与 `in4_deep_catalogs\` 里的全部 7 份图鉴 JSON（`shop_v1.json`、`ult_v1.json`、`aw_v1.json`、`wm_v1.json`、`xp_v1.json`、`maps_v1.json`、`farm_v1.json`）一并复制到 `plugins\` 目录。
 
 ### 2. 注册插件到 `plugins.lst`
 用记事本打开：
@@ -130,19 +130,15 @@ In4Ui.dll
 
 ## 服主快速部署（3 步接入）
 
-只需在服务端安装一个轻量 AngelScript 插件，**无需改写既有插件源码，也无需让玩家重新下载不同版本的 DLL**。
+只需前往 **[Releases](https://github.com/In4Th3KiRu/in4-menu-ui/releases)** 下载服主端压缩包 **`In4Ui_v3.0.0_Server.zip`**，在服务端安装一个轻量 AngelScript 插件，**无需改写既有插件源码，也无需让玩家重新下载不同版本的 DLL**。
 
-1. **上传服务端脚本**
-   将发布包 `server/In4UniversalMenu.as`（以及可选的联动 SDK `server/In4UniversalEmit.as`）复制到：
-   ```text
-   svencoop/scripts/plugins/
-   ```
-2. **上传或生成菜单配置文件**
-   将 `server/in4_universal_menu.cfg` 复制到：
-   ```text
-   svencoop/scripts/plugins/cfg/in4_universal_menu.cfg
-   ```
-   > 强烈建议先用发布包里的离线扫描脚本，一键扫描你服里已装的所有插件生成草稿：
+1. **直接解压覆盖服务端 `svencoop/` 目录**
+   压缩包内已按真实目录排好：
+   - `svencoop/scripts/plugins/In4UniversalMenu.as`（核心引擎）
+   - `svencoop/scripts/plugins/In4UniversalEmit.as`（可选联动 SDK）
+   - `svencoop/scripts/plugins/cfg/in4_universal_menu.cfg`（配置模板）
+2. **（推荐）一键扫描你服里已装插件生成专属 `.cfg`**
+   > 压缩包内附带 `tools/gen_universal_cfg.py`，可一键扫描你服里已装的所有插件生成草稿：
    > ```bash
    > python tools/gen_universal_cfg.py \
    >   --svencoop "/path/to/svencoop" \
