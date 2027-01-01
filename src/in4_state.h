@@ -137,6 +137,20 @@ enum FarmAckCode : int {
     kFmAckRL     = 10,
 };
 
+enum PadmAckCode : int {
+    kPadmAckXpSet   = 1,
+    kPadmAckXpAdd   = 2,
+    kPadmAckCoin    = 3,
+    kPadmAckXpReset = 4,
+    kPadmAckMoney   = 5,
+    kPadmAckWm      = 6,
+    kPadmAckAw      = 7,
+    kPadmAckUlt     = 8,
+    kPadmAckBad     = 9,
+    kPadmAckRL      = 10,
+    kPadmAckHeal    = 11,
+};
+
 struct ShopCategory {
     int id = 0;
     std::string name;
@@ -395,8 +409,24 @@ struct FarmSnapshot {
         int slot = 0;
         std::string name;
     };
+    struct AdminTargetSnapshot {
+        bool valid = false;
+        int seq = 0;
+        int slot = 0;
+        int prestige = 0;
+        int level = 1;
+        int coins = 0;
+        int money = 0;
+        int hpTier = 0;
+        int apTier = 0;
+        bool hasWm = false;
+        int wmLv[kWmSkillCount] = {};
+        bool hasAw = false;
+        int awRank[kAwGunCount] = {};
+    };
     int onlinePlayersSeq = 0;
     std::vector<OnlinePlayer> onlinePlayers;
+    AdminTargetSnapshot target;
 
     bool IsOptOn(int idx) const noexcept   { return idx >= 0 && idx < 15 && (optMask & (1u << idx)) != 0; }
     bool IsTuneOn(int idx) const noexcept  { return idx >= 0 && idx < 7  && (tuneMask & (1u << idx)) != 0; }

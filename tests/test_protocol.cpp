@@ -329,8 +329,41 @@ int main() {
         assert(st.farm.onlinePlayers[1].slot == 3 && st.farm.onlinePlayers[1].name == "Beta");
         assert(in4::HandleWireMessage("\x01IN4|PLRS|8", shop, st, 1.3) == in4::ParseResult::Consumed);
         assert(st.farm.onlinePlayersSeq == 8 && st.farm.onlinePlayers.empty());
+
+        // PADM live target snapshots (ADM1 / ADMW / ADMA / ACK|padm) & encoders
+        assert(in4::HandleWireMessage("\x01IN4|ADM1|12|1|51|186|42|250000|8|7", shop, st, 1.4) == in4::ParseResult::Consumed);
+        assert(st.farm.target.valid && st.farm.target.slot == 1 && st.farm.target.prestige == 51 && st.farm.target.level == 186);
+        assert(st.farm.target.coins == 42 && st.farm.target.money == 250000 && st.farm.target.hpTier == 8 && st.farm.target.apTier == 7);
+        assert(in4::HandleWireMessage("\x01IN4|ADMW|12|1|100,80,50,10,0,0,0,0,0,0,0,0,0,0,0,0,25,100", shop, st, 1.4) == in4::ParseResult::Consumed);
+        assert(st.farm.target.hasWm && st.farm.target.wmLv[0] == 100 && st.farm.target.wmLv[1] == 80 && st.farm.target.wmLv[17] == 100);
+        assert(in4::HandleWireMessage("\x01IN4|ADMA|12|1|5321000000000000000000000005", shop, st, 1.4) == in4::ParseResult::Consumed);
+        assert(st.farm.target.hasAw && st.farm.target.awRank[0] == 5 && st.farm.target.awRank[1] == 3 && st.farm.target.awRank[27] == 5);
+        assert(in4::HandleWireMessage("\x01IN4|ACK|padm|1|6|1", shop, st, 1.5) == in4::ParseResult::Consumed);
+        assert(st.toast.active && !st.toast.isError);
+        assert(in4::HandleWireMessage("\x01IN4|ADM1|0|0|0|0|0|0|0|0", shop, st, 1.6) == in4::ParseResult::Consumed);
+        assert(!st.farm.target.valid && st.farm.target.slot == 0);
+
+        assert(in4::EncodePadmInspect(1) == ".in4_cmd padm inspect 1");
+        assert(in4::EncodePadmInspect(33).empty());
+        assert(in4::EncodePadmXpSet(1, 200, 10) == ".in4_cmd padm xp_set 1 200 10");
+        assert(in4::EncodePadmXpSet(0, 200, 10).empty());
+        assert(in4::EncodePadmXpAdd(1, 50000) == ".in4_cmd padm xp_add 1 50000");
+        assert(in4::EncodePadmCoinSet(1, 20) == ".in4_cmd padm coin_set 1 20");
+        assert(in4::EncodePadmCoinAdd(1, -5) == ".in4_cmd padm coin_add 1 -5");
+        assert(in4::EncodePadmCoinAdd(1, 0).empty());
+        assert(in4::EncodePadmXpReset(1) == ".in4_cmd padm xp_reset 1");
+        assert(in4::EncodePadmMoneySet(1, 500000) == ".in4_cmd padm money_set 1 500000");
+        assert(in4::EncodePadmMoneyAdd(0, 100000) == ".in4_cmd padm money_add 0 100000");
+        assert(in4::EncodePadmWmSet(1, 2, 75) == ".in4_cmd padm wm_set 1 2 75");
+        assert(in4::EncodePadmWmSet(0, 0, 100) == ".in4_cmd padm wm_set 0 0 100");
+        assert(in4::EncodePadmWmSet(1, 19, 100).empty());
+        assert(in4::EncodePadmAwSet(1, -1, 5) == ".in4_cmd padm aw_set 1 -1 5");
+        assert(in4::EncodePadmAwSet(1, 28, 5).empty());
+        assert(in4::EncodePadmUltOp(1, 1) == ".in4_cmd padm ult_op 1 1");
+        assert(in4::EncodePadmUltOp(0, 9).empty());
+        assert(in4::EncodePadmHeal(0) == ".in4_cmd padm heal 0");
     }
     TestAdaptivePanelLayout();
-    std::cout << "in4_protocol_tests (v2.7.0): ALL PASSED\n";
+    std::cout << "in4_protocol_tests (v2.8.0): ALL PASSED\n";
     return 0;
 }

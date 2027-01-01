@@ -134,6 +134,14 @@ void SetFarmToast(AppState& state, int code, double nowSec) {
     state.toast.expireAt = nowSec + 3.5;
 }
 
+void SetPadmToast(AppState& state, int code, double nowSec) {
+    state.toast.active = true;
+    state.toast.isError = (code == kPadmAckBad);
+    state.toast.isWarn  = (code == kPadmAckRL);
+    state.toast.text = PadmAckCodeToText(code);
+    state.toast.expireAt = nowSec + 3.5;
+}
+
 bool ParseCommaInts(std::string_view s, int* out, int expected, int minVal, int maxVal) noexcept {
     int count = 0;
     size_t start = 0;
@@ -547,8 +555,84 @@ ParseResult HandleWireMessage(std::string_view raw,
         return ParseResult::Consumed;
     }
 
+    if (type == "ADM1") {
+        // ADM1|<seq>|<slot>|<pres>|<lv>|<coins>|<money>|<hpTier>|<apTier>
+        if (f.size() < 9) return ParseResult::ConsumedBad;
+        int v[8];
+        for (int i = 0; i < 8; ++i) {
+            if (!ParseIntStrict(f[1 + i], v[i], 0, 999999999)) return ParseResult::ConsumedBad;
+        }
+        if (v[1] == 0) {
+            state.farm.target = FarmSnapshot::AdminTargetSnapshot{};
+            return ParseResult::Consumed;
+        }
+        if (v[1] > 32) return ParseResult::ConsumedBad;
+        if (state.farm.target.slot != v[1]) {
+            state.farm.target = FarmSnapshot::AdminTargetSnapshot{};
+        }
+        state.farm.target.valid = true;
+        state.farm.target.seq = v[0];
+        state.farm.target.slot = v[1];
+        state.farm.target.prestige = v[2];
+        state.farm.target.level = v[3] < 1 ? 1 : v[3];
+        state.farm.target.coins = v[4];
+        state.farm.target.money = v[5];
+        state.farm.target.hpTier = v[6] > 8 ? 8 : v[6];
+        state.farm.target.apTier = v[7] > 8 ? 8 : v[7];
+        return ParseResult::Consumed;
+    }
+
+    if (type == "ADMW") {
+        // ADMW|<seq>|<slot>|<lv0,...,lv17>
+        if (f.size() < 4) return ParseResult::ConsumedBad;
+        int seq = 0, slot = 0;
+        if (!ParseIntStrict(f[1], seq, 1, 999999999)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[2], slot, 1, 32)) return ParseResult::ConsumedBad;
+        int lvs[kWmSkillCount];
+        if (!ParseCommaInts(f[3], lvs, kWmSkillCount, 0, 100)) return ParseResult::ConsumedBad;
+        if (state.farm.target.slot != slot) {
+            state.farm.target = FarmSnapshot::AdminTargetSnapshot{};
+            state.farm.target.slot = slot;
+        }
+        state.farm.target.hasWm = true;
+        state.farm.target.seq = seq;
+        for (int i = 0; i < kWmSkillCount; ++i) state.farm.target.wmLv[i] = lvs[i];
+        return ParseResult::Consumed;
+    }
+
+    if (type == "ADMA") {
+        // ADMA|<seq>|<slot>|<28-char ranks 0..5>
+        if (f.size() < 4) return ParseResult::ConsumedBad;
+        int seq = 0, slot = 0;
+        if (!ParseIntStrict(f[1], seq, 1, 999999999)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[2], slot, 1, 32)) return ParseResult::ConsumedBad;
+        if (f[3].size() != kAwGunCount) return ParseResult::ConsumedBad;
+        int rnks[kAwGunCount];
+        for (int i = 0; i < kAwGunCount; ++i) {
+            char ch = f[3][i];
+            if (ch < '0' || ch > '5') return ParseResult::ConsumedBad;
+            rnks[i] = ch - '0';
+        }
+        if (state.farm.target.slot != slot) {
+            state.farm.target = FarmSnapshot::AdminTargetSnapshot{};
+            state.farm.target.slot = slot;
+        }
+        state.farm.target.hasAw = true;
+        state.farm.target.seq = seq;
+        for (int i = 0; i < kAwGunCount; ++i) state.farm.target.awRank[i] = rnks[i];
+        return ParseResult::Consumed;
+    }
+
     if (type == "ACK") {
         if (f.size() < 5) return ParseResult::ConsumedBad;
+        if (f[1] == "padm") {
+            int seq = 0, code = 0, val = 0;
+            if (!ParseIntStrict(f[2], seq, 0, 255)) return ParseResult::ConsumedBad;
+            if (!ParseIntStrict(f[3], code, 0, 255)) return ParseResult::ConsumedBad;
+            if (!ParseIntStrict(f[4], val, 0, 255)) return ParseResult::ConsumedBad;
+            SetPadmToast(state, code, nowSec);
+            return ParseResult::Consumed;
+        }
         if (f[1] == "farm") {
             int seq = 0, code = 0, val = 0;
             if (!ParseIntStrict(f[2], seq, 0, 255)) return ParseResult::ConsumedBad;
@@ -733,6 +817,66 @@ std::string EncodeFarmCmd(int action, int arg) {
     return ".in4_cmd farm " + std::to_string(action) + " " + std::to_string(arg);
 }
 
+std::string EncodePadmInspect(int slot) {
+    if (slot < 0 || slot > 32) return {};
+    return ".in4_cmd padm inspect " + std::to_string(slot);
+}
+
+std::string EncodePadmXpSet(int slot, int level, int prestige) {
+    if (slot < 1 || slot > 32 || level < 1 || level > 99999999 || prestige < 0 || prestige > 999999) return {};
+    return ".in4_cmd padm xp_set " + std::to_string(slot) + " " + std::to_string(level) + " " + std::to_string(prestige);
+}
+
+std::string EncodePadmXpAdd(int slot, int amount) {
+    if (slot < 1 || slot > 32 || amount < 1 || amount > 99999999) return {};
+    return ".in4_cmd padm xp_add " + std::to_string(slot) + " " + std::to_string(amount);
+}
+
+std::string EncodePadmCoinSet(int slot, int coins) {
+    if (slot < 1 || slot > 32 || coins < 0 || coins > 999999) return {};
+    return ".in4_cmd padm coin_set " + std::to_string(slot) + " " + std::to_string(coins);
+}
+
+std::string EncodePadmCoinAdd(int slot, int delta) {
+    if (slot < 1 || slot > 32 || delta == 0 || delta < -999999 || delta > 999999) return {};
+    return ".in4_cmd padm coin_add " + std::to_string(slot) + " " + std::to_string(delta);
+}
+
+std::string EncodePadmXpReset(int slot) {
+    if (slot < 1 || slot > 32) return {};
+    return ".in4_cmd padm xp_reset " + std::to_string(slot);
+}
+
+std::string EncodePadmMoneySet(int slot, int amount) {
+    if (slot < 1 || slot > 32 || amount < 0 || amount > 999999999) return {};
+    return ".in4_cmd padm money_set " + std::to_string(slot) + " " + std::to_string(amount);
+}
+
+std::string EncodePadmMoneyAdd(int slot, int amount) {
+    if (slot < 0 || slot > 32 || amount < 1 || amount > 999999999) return {};
+    return ".in4_cmd padm money_add " + std::to_string(slot) + " " + std::to_string(amount);
+}
+
+std::string EncodePadmWmSet(int slot, int grp, int level) {
+    if (slot < 0 || slot > 32 || grp < 0 || grp > kWmSkillCount || level < 0 || level > 100) return {};
+    return ".in4_cmd padm wm_set " + std::to_string(slot) + " " + std::to_string(grp) + " " + std::to_string(level);
+}
+
+std::string EncodePadmAwSet(int slot, int gunIdx, int rank) {
+    if (slot < 0 || slot > 32 || gunIdx < -1 || gunIdx >= kAwGunCount || rank < 0 || rank > 5) return {};
+    return ".in4_cmd padm aw_set " + std::to_string(slot) + " " + std::to_string(gunIdx) + " " + std::to_string(rank);
+}
+
+std::string EncodePadmUltOp(int slot, int subOp) {
+    if (slot < 0 || slot > 32 || subOp < 1 || subOp > 8) return {};
+    return ".in4_cmd padm ult_op " + std::to_string(slot) + " " + std::to_string(subOp);
+}
+
+std::string EncodePadmHeal(int slot) {
+    if (slot < 0 || slot > 32) return {};
+    return ".in4_cmd padm heal " + std::to_string(slot);
+}
+
 std::string EncodeSyncCmd(std::string_view scope) {
     if (scope != "buy" && scope != "ult" && scope != "aw" && scope != "wm" && scope != "xp" && scope != "farm" && scope != "all") return {};
     return ".in4_cmd sync " + std::string(scope);
@@ -830,6 +974,23 @@ const char* FarmAckCodeToText(int code) noexcept {
         case kFmAckBad:    return "无权限或无效的管理参数";
         case kFmAckRL:     return "操作过快，请稍后再试";
         default:           return "未知管理返回状态";
+    }
+}
+
+const char* PadmAckCodeToText(int code) noexcept {
+    switch (code) {
+        case kPadmAckXpSet:   return "已调整玩家等级与转生（实时生效）";
+        case kPadmAckXpAdd:   return "已向玩家发放经验（实时生效）";
+        case kPadmAckCoin:    return "已调整玩家转生币（实时生效）";
+        case kPadmAckXpReset: return "已重置玩家等级/转生/技能/转生币";
+        case kPadmAckMoney:   return "已调整玩家金币/发放红包（实时生效）";
+        case kPadmAckWm:      return "已更新武器专精等级（实时生效）";
+        case kPadmAckAw:      return "已更新武器觉醒阶段（实时生效）";
+        case kPadmAckUlt:     return "已执行大招/特效管理操作";
+        case kPadmAckHeal:    return "已恢复目标玩家满血满甲";
+        case kPadmAckBad:     return "无权限、目标离线或参数无效";
+        case kPadmAckRL:      return "操作过快，请稍后再试";
+        default:              return "未知玩家管理返回状态";
     }
 }
 

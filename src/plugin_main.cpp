@@ -470,6 +470,7 @@ void LoadCjkFontLocked(float bakeFontPx) {
         "沿用战场管理图形化支持针锋相对蓝色行动官方精选社区扩展"
         "主线挂机状态取消撤票换图延迟保护延长倒计时立即预设默认开启关闭再次确认挑战增益空袭泄漏断电惊魂异常赏金礼盒纳米修复弹药狂潮"
         "撤回活跃人数查询"
+        "玩家数据管理实时编辑与网页一致重新读取数值同步中次数金币上限发放万红包恢复重置临时免停大招装饰特效保底离线参数无效应用目标觉"
     );
     builder.AddText(
         "经验值与转生等级转生币立即需保留全部技能漏斗池强化血量护甲最大生命档已满级"
@@ -696,7 +697,7 @@ void RenderOverlayFrame(HDC hdc) {
                 g_state.activePanel = in4::PanelId::Home;
             }
         } else if (g_state.activePanel == in4::PanelId::Farm) {
-            if (in4::RenderFarmPanel(g_farmCatalog, g_wmCatalog, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId)) {
+            if (in4::RenderFarmPanel(g_farmCatalog, g_wmCatalog, g_awCatalog, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId)) {
                 g_state.activePanel = in4::PanelId::Home;
             }
         } else {

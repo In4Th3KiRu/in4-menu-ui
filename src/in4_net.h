@@ -57,6 +57,18 @@ std::string EncodeAwCmd(int action, int arg = 0);
 std::string EncodeWmCmd(int action, int arg = 0);
 std::string EncodeXpCmd(int action, int arg = 0);
 std::string EncodeFarmCmd(int action, int arg = 0);
+std::string EncodePadmInspect(int slot);
+std::string EncodePadmXpSet(int slot, int level, int prestige);
+std::string EncodePadmXpAdd(int slot, int amount);
+std::string EncodePadmCoinSet(int slot, int coins);
+std::string EncodePadmCoinAdd(int slot, int delta);
+std::string EncodePadmXpReset(int slot);
+std::string EncodePadmMoneySet(int slot, int amount);
+std::string EncodePadmMoneyAdd(int slot, int amount);
+std::string EncodePadmWmSet(int slot, int grp, int level);
+std::string EncodePadmAwSet(int slot, int gunIdx, int rank);
+std::string EncodePadmUltOp(int slot, int subOp);
+std::string EncodePadmHeal(int slot);
 std::string EncodeSyncCmd(std::string_view scope);
 
 const char* AckCodeToText(int code) noexcept;
@@ -65,5 +77,6 @@ const char* AwAckCodeToText(int code) noexcept;
 const char* WmAckCodeToText(int code) noexcept;
 const char* XpAckCodeToText(int code) noexcept;
 const char* FarmAckCodeToText(int code) noexcept;
+const char* PadmAckCodeToText(int code) noexcept;
 
 } // namespace in4

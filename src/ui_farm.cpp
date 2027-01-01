@@ -10,17 +10,36 @@ namespace in4 {
 
 namespace {
 
-int    g_farmTab = 0;       // 0=overview/events, 1=15 opts, 2=difficulty, 3=50 traits, 4=wm reset
+int    g_farmTab = 0;       // 0=overview/events, 1=15 opts, 2=difficulty, 3=50 traits, 4=player data, 5=wm & aw editor
 int    g_traitCat = 0;      // 0=all, 1=1..14, 2=15..22, 3=23..30, 4=31..36, 5=37..45, 6=46..50
 char   g_traitSearch[64] = "";
 double g_farmSayCooldown = 0.0;
 double g_clearConfirmUntil = 0.0;
 double g_sweepConfirmUntil = 0.0;
 double g_cdNowConfirmUntil = 0.0;
-int    g_wmTargetSlot = 0;  // 0 = all online players, 1..32 = specific player slot
-int    g_wmSelectedGrp = 0; // 0..17 weapon mastery group index
+double g_padmCooldown = 0.0;
+
+// Shared player picker & live editor state
+int    g_wmTargetSlot = 0;       // 0 = all online players, 1..32 = specific player slot
+int    g_lastInspectedSlot = -1;
+int    g_dataSyncSlot = -1;
+int    g_wmSyncSlot = -1;
+int    g_editLevel = 1;
+int    g_editPrestige = 0;
+int    g_editXpAdd = 100000;
+int    g_editCoins = 0;
+int    g_editMoney = 200000;
+int    g_editMoneyAdd = 100000;
+double g_xpResetConfirmUntil = 0.0;
+
+int    g_wmSelectedGrp = 0;      // 0..17 weapon mastery group index
+int    g_editWmLv = 100;         // 0..100
 double g_wmGrpConfirmUntil = 0.0;
 double g_wmAllConfirmUntil = 0.0;
+
+int    g_awSelectedGun = 0;      // 0..27 weapon awakening gun index
+double g_awAllZeroConfirmUntil = 0.0;
+double g_ultStopConfirmUntil = 0.0;
 
 bool ContainsCI(const std::string& hay, const char* needle) {
     if (!needle || needle[0] == '\0') return true;
@@ -375,22 +394,50 @@ void RenderTraitsTab(const FarmCatalog& catalog, AppState& state, double nowSec,
     ImGui::EndChild();
 }
 
-void RenderMasteryResetTab(const WmCatalog& wmCatalog, AppState& state, double nowSec, SendCmdFn sendCmd, float innerW, float bodyH) {
-    ImGui::PushStyleColor(ImGuiCol_Border, theme::kHairline);
-    ImGui::BeginChild("##farm_wm_reset", ImVec2(innerW, bodyH), true);
-    ImGui::PopStyleColor();
+void SendPadmCmd(AppState& state, double nowSec, SendCmdFn sendCmd, const std::string& cmd, bool allowFast = false) {
+    if (!sendCmd || !state.IsAdmin() || cmd.empty()) return;
+    if (!allowFast && nowSec < g_padmCooldown) return;
+    if (!allowFast) g_padmCooldown = nowSec + 0.16;
+    sendCmd(cmd.c_str());
+}
 
-    const float aw = ImGui::GetContentRegionAvail().x;
-    const float gap = ShdS(8.0f);
+void SelectTargetSlot(AppState& state, double nowSec, SendCmdFn sendCmd, int slot) {
+    if (slot < 0) slot = 0;
+    if (slot > 32) slot = 32;
+    g_wmTargetSlot = slot;
+    g_wmGrpConfirmUntil = 0.0;
+    g_wmAllConfirmUntil = 0.0;
+    g_xpResetConfirmUntil = 0.0;
+    g_awAllZeroConfirmUntil = 0.0;
+    if (slot != g_lastInspectedSlot) {
+        g_lastInspectedSlot = slot;
+        g_dataSyncSlot = -1;
+        g_wmSyncSlot = -1;
+        if (state.connected && state.IsAdmin()) {
+            SendPadmCmd(state, nowSec, sendCmd, EncodePadmInspect(slot), true);
+        }
+    }
+}
+
+void RenderTargetPicker(AppState& state, double nowSec, SendCmdFn sendCmd, float aw, float gap, const char* titleText) {
     const bool canCtrl = state.connected && state.IsAdmin();
-
-    // Online player target row
-    ImGui::TextColored(ImColor(theme::kAmber).Value, "TARGET PLAYER / 选择要清除武器专精的在线玩家：");
+    ImGui::TextColored(ImColor(theme::kAmber).Value, "%s", titleText);
     if (!canCtrl) ImGui::BeginDisabled();
     if (ImGui::Button("刷新玩家列表", ImVec2(ShdS(126.0f), ShdS(28.0f)))) {
-        if (sendCmd) sendCmd(EncodeSyncCmd("farm").c_str());
+        if (sendCmd) {
+            sendCmd(EncodeSyncCmd("farm").c_str());
+            if (g_wmTargetSlot > 0) SendPadmCmd(state, nowSec, sendCmd, EncodePadmInspect(g_wmTargetSlot), true);
+        }
     }
     ImGui::SameLine(0.0f, gap);
+    if (g_wmTargetSlot > 0) {
+        if (ImGui::Button("重新读取数值", ImVec2(ShdS(120.0f), ShdS(28.0f)))) {
+            g_dataSyncSlot = -1;
+            g_wmSyncSlot = -1;
+            SendPadmCmd(state, nowSec, sendCmd, EncodePadmInspect(g_wmTargetSlot), true);
+        }
+        ImGui::SameLine(0.0f, gap);
+    }
     ImGui::TextColored(ImColor(theme::kTextMuted).Value, "当前选中:");
     ImGui::SameLine(0.0f, ShdS(6.0f));
     std::string targetDesc = "全服在线 (all)";
@@ -409,7 +456,7 @@ void RenderMasteryResetTab(const WmCatalog& wmCatalog, AppState& state, double n
     ImGui::Dummy(ImVec2(aw, ShdS(4.0f)));
     const bool allSel = (g_wmTargetSlot == 0);
     if (allSel) { ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange); ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark); }
-    if (ImGui::Button("全服在线 (all)", ImVec2(ShdS(130.0f), ShdS(28.0f)))) { g_wmTargetSlot = 0; g_wmGrpConfirmUntil = 0.0; g_wmAllConfirmUntil = 0.0; }
+    if (ImGui::Button("全服在线 (all)", ImVec2(ShdS(130.0f), ShdS(28.0f)))) SelectTargetSlot(state, nowSec, sendCmd, 0);
     if (allSel) ImGui::PopStyleColor(2);
 
     int col = 1;
@@ -420,11 +467,7 @@ void RenderMasteryResetTab(const WmCatalog& wmCatalog, AppState& state, double n
         std::snprintf(lbl, sizeof(lbl), "#%d %s", pl.slot, pl.name.c_str());
         if (sel) { ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange); ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark); }
         ImGui::PushID(1100 + pl.slot);
-        if (ImGui::Button(lbl, ImVec2(ShdS(170.0f), ShdS(28.0f)))) {
-            g_wmTargetSlot = pl.slot;
-            g_wmGrpConfirmUntil = 0.0;
-            g_wmAllConfirmUntil = 0.0;
-        }
+        if (ImGui::Button(lbl, ImVec2(ShdS(170.0f), ShdS(28.0f)))) SelectTargetSlot(state, nowSec, sendCmd, pl.slot);
         ImGui::PopID();
         if (sel) ImGui::PopStyleColor(2);
         ++col;
@@ -435,22 +478,286 @@ void RenderMasteryResetTab(const WmCatalog& wmCatalog, AppState& state, double n
     }
 
     ImGui::Dummy(ImVec2(aw, ShdS(4.0f)));
+    ImGui::AlignTextToFramePadding();
     ImGui::TextColored(ImColor(theme::kTextMuted).Value, "手动指定玩家编号 (0=all, 1~32):");
     ImGui::SameLine(0.0f, gap);
-    ImGui::SetNextItemWidth(ShdS(100.0f));
+    ImGui::SetNextItemWidth(ShdS(110.0f));
     int manualSlot = g_wmTargetSlot;
     if (ImGui::InputInt("##wm_slot_input", &manualSlot)) {
-        if (manualSlot < 0) manualSlot = 0;
-        if (manualSlot > 32) manualSlot = 32;
-        g_wmTargetSlot = manualSlot;
+        SelectTargetSlot(state, nowSec, sendCmd, manualSlot);
+    }
+    if (!canCtrl) ImGui::EndDisabled();
+}
+
+void FormatMoneyStr(int money, char* buf, size_t bufSz) {
+    if (money < 0) money = 0;
+    std::string raw = std::to_string(money);
+    std::string fmt = "$";
+    int n = static_cast<int>(raw.size());
+    for (int i = 0; i < n; ++i) {
+        if (i > 0 && (n - i) % 3 == 0) fmt.push_back(',');
+        fmt.push_back(raw[i]);
+    }
+    std::snprintf(buf, bufSz, "%s", fmt.c_str());
+}
+
+void RenderPlayerDataTab(AppState& state, double nowSec, SendCmdFn sendCmd, float innerW, float bodyH) {
+    ImGui::PushStyleColor(ImGuiCol_Border, theme::kHairline);
+    ImGui::BeginChild("##farm_player_data", ImVec2(innerW, bodyH), true);
+    ImGui::PopStyleColor();
+
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float aw = ImGui::GetContentRegionAvail().x;
+    const float gap = ShdS(8.0f);
+    const float barW = std::max(3.0f, ShdS(3.0f));
+    const bool canCtrl = state.connected && state.IsAdmin();
+
+    RenderTargetPicker(state, nowSec, sendCmd, aw, gap, "TARGET PLAYER / 选择要实时编辑的在线玩家（与网页管理台一致）：");
+
+    if (g_wmTargetSlot > 0 && g_lastInspectedSlot != g_wmTargetSlot && canCtrl) {
+        g_lastInspectedSlot = g_wmTargetSlot;
+        SendPadmCmd(state, nowSec, sendCmd, EncodePadmInspect(g_wmTargetSlot), true);
+    }
+
+    const auto& tg = state.farm.target;
+    const bool hasTargetData = (g_wmTargetSlot > 0 && tg.valid && tg.slot == g_wmTargetSlot);
+    if (hasTargetData && g_dataSyncSlot != g_wmTargetSlot) {
+        g_dataSyncSlot = g_wmTargetSlot;
+        g_editLevel = tg.level;
+        g_editPrestige = tg.prestige;
+        g_editCoins = tg.coins;
+        g_editMoney = tg.money;
     }
 
     ImGui::Dummy(ImVec2(aw, ShdS(8.0f)));
     ImGui::Separator();
     ImGui::Dummy(ImVec2(aw, ShdS(6.0f)));
 
-    // 18 Weapon Mastery group selector
-    ImGui::TextColored(ImColor(theme::kAmber).Value, "WEAPON MASTERY GROUP / 选择要清零的专精组（18 组）：");
+    // Live KPI bar for selected player
+    if (g_wmTargetSlot > 0) {
+        const float statH = ShdS(56.0f);
+        const float sw = (aw - gap * 4.0f) / 5.0f;
+        char k0[40], k1[40], k2[40], k3[40], k4[40];
+        if (hasTargetData) {
+            std::snprintf(k0, sizeof(k0), "P%d", tg.prestige);
+            std::snprintf(k1, sizeof(k1), "Lv.%d", tg.level);
+            std::snprintf(k2, sizeof(k2), "%d 枚", tg.coins);
+            FormatMoneyStr(tg.money, k3, sizeof(k3));
+            std::snprintf(k4, sizeof(k4), "%d / %d", 100 + tg.hpTier * 25, 100 + tg.apTier * 25);
+        } else {
+            std::snprintf(k0, sizeof(k0), "同步中...");
+            std::snprintf(k1, sizeof(k1), "同步中...");
+            std::snprintf(k2, sizeof(k2), "同步中...");
+            std::snprintf(k3, sizeof(k3), "同步中...");
+            std::snprintf(k4, sizeof(k4), "同步中...");
+        }
+        struct Kpi { const char* k; const char* v; };
+        const Kpi kpis[5] = {
+            { "当前转生", k0 },
+            { "当前等级", k1 },
+            { "可用转生币", k2 },
+            { "当前金币", k3 },
+            { "血量/护甲上限", k4 },
+        };
+        for (int i = 0; i < 5; ++i) {
+            if (i > 0) ImGui::SameLine(0.0f, gap);
+            ImVec2 p = ImGui::GetCursorScreenPos();
+            ImVec2 pMax(p.x + sw, p.y + statH);
+            dl->AddRectFilled(p, pMax, GlassCol(16, 20, 26, 0.28f));
+            dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), theme::kOrange);
+            dl->AddRect(p, pMax, theme::kHairline, 0.0f, 0, 1.0f);
+            dl->AddText(ImVec2(p.x + ShdS(10.0f), p.y + ShdS(7.0f)), theme::kTextMuted, kpis[i].k);
+            dl->AddText(ImVec2(p.x + ShdS(10.0f), p.y + ShdS(28.0f)), theme::kAmber, kpis[i].v);
+            ImGui::Dummy(ImVec2(sw, statH));
+        }
+        ImGui::Dummy(ImVec2(aw, ShdS(8.0f)));
+    } else {
+        ImGui::TextColored(ImColor(theme::kAmber).Value, "当前选中「全服在线 (all)」：下方仅开放全服发红包与全员满血满甲恢复；如需编辑个人等级/转生/转生币/金币请先点击上方具体玩家。");
+        ImGui::Dummy(ImVec2(aw, ShdS(6.0f)));
+    }
+
+    if (!canCtrl) ImGui::BeginDisabled();
+
+    // Single-player XP / Prestige / Coins editor
+    if (g_wmTargetSlot > 0) {
+        ImGui::TextColored(ImColor(theme::kAmber).Value, "LEVEL & PRESTIGE / 等级与转生（实时生效并写盘）：");
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("等级:");
+        ImGui::SameLine(0.0f, ShdS(6.0f));
+        ImGui::SetNextItemWidth(ShdS(130.0f));
+        ImGui::InputInt("##pd_lv", &g_editLevel);
+        if (g_editLevel < 1) g_editLevel = 1;
+        if (g_editLevel > 99999999) g_editLevel = 99999999;
+
+        ImGui::SameLine(0.0f, ShdS(14.0f));
+        ImGui::TextUnformatted("转生次数:");
+        ImGui::SameLine(0.0f, ShdS(6.0f));
+        ImGui::SetNextItemWidth(ShdS(130.0f));
+        ImGui::InputInt("##pd_pres", &g_editPrestige);
+        if (g_editPrestige < 0) g_editPrestige = 0;
+        if (g_editPrestige > 999999) g_editPrestige = 999999;
+
+        ImGui::SameLine(0.0f, ShdS(12.0f));
+        ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange);
+        ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
+        if (ImGui::Button("应用等级与转生", ImVec2(ShdS(150.0f), ShdS(28.0f)))) {
+            SendPadmCmd(state, nowSec, sendCmd, EncodePadmXpSet(g_wmTargetSlot, g_editLevel, g_editPrestige));
+        }
+        ImGui::PopStyleColor(2);
+
+        ImGui::Dummy(ImVec2(aw, ShdS(6.0f)));
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("发放经验:");
+        ImGui::SameLine(0.0f, ShdS(6.0f));
+        ImGui::SetNextItemWidth(ShdS(140.0f));
+        ImGui::InputInt("##pd_xpadd", &g_editXpAdd);
+        if (g_editXpAdd < 1) g_editXpAdd = 1;
+        if (g_editXpAdd > 99999999) g_editXpAdd = 99999999;
+        ImGui::SameLine(0.0f, gap);
+        if (ImGui::Button("发放 XP", ImVec2(ShdS(92.0f), ShdS(28.0f)))) {
+            SendPadmCmd(state, nowSec, sendCmd, EncodePadmXpAdd(g_wmTargetSlot, g_editXpAdd));
+        }
+        ImGui::SameLine(0.0f, gap);
+        if (ImGui::Button("+1万", ImVec2(ShdS(70.0f), ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmXpAdd(g_wmTargetSlot, 10000));
+        ImGui::SameLine(0.0f, gap);
+        if (ImGui::Button("+10万", ImVec2(ShdS(76.0f), ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmXpAdd(g_wmTargetSlot, 100000));
+        ImGui::SameLine(0.0f, gap);
+        if (ImGui::Button("+100万", ImVec2(ShdS(82.0f), ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmXpAdd(g_wmTargetSlot, 1000000));
+
+        ImGui::Dummy(ImVec2(aw, ShdS(8.0f)));
+        ImGui::TextColored(ImColor(theme::kAmber).Value, "PRESTIGE COINS / 转生币编辑：");
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("目标数量:");
+        ImGui::SameLine(0.0f, ShdS(6.0f));
+        ImGui::SetNextItemWidth(ShdS(130.0f));
+        ImGui::InputInt("##pd_coins", &g_editCoins);
+        if (g_editCoins < 0) g_editCoins = 0;
+        if (g_editCoins > 999999) g_editCoins = 999999;
+        ImGui::SameLine(0.0f, gap);
+        if (ImGui::Button("设为目标值##coin", ImVec2(ShdS(106.0f), ShdS(28.0f)))) {
+            SendPadmCmd(state, nowSec, sendCmd, EncodePadmCoinSet(g_wmTargetSlot, g_editCoins));
+        }
+        ImGui::SameLine(0.0f, ShdS(12.0f));
+        if (ImGui::Button("-1 币", ImVec2(ShdS(64.0f), ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmCoinAdd(g_wmTargetSlot, -1));
+        ImGui::SameLine(0.0f, gap);
+        if (ImGui::Button("+1 币", ImVec2(ShdS(64.0f), ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmCoinAdd(g_wmTargetSlot, 1));
+        ImGui::SameLine(0.0f, gap);
+        if (ImGui::Button("+5 币", ImVec2(ShdS(64.0f), ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmCoinAdd(g_wmTargetSlot, 5));
+        ImGui::SameLine(0.0f, gap);
+        if (ImGui::Button("+10 币", ImVec2(ShdS(70.0f), ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmCoinAdd(g_wmTargetSlot, 10));
+
+        ImGui::Dummy(ImVec2(aw, ShdS(8.0f)));
+        ImGui::TextColored(ImColor(theme::kAmber).Value, "ECONOMY / 金币编辑：");
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("目标金币:");
+        ImGui::SameLine(0.0f, ShdS(6.0f));
+        ImGui::SetNextItemWidth(ShdS(145.0f));
+        ImGui::InputInt("##pd_money", &g_editMoney);
+        if (g_editMoney < 0) g_editMoney = 0;
+        if (g_editMoney > 999999999) g_editMoney = 999999999;
+        ImGui::SameLine(0.0f, gap);
+        if (ImGui::Button("设为目标值##money", ImVec2(ShdS(106.0f), ShdS(28.0f)))) {
+            SendPadmCmd(state, nowSec, sendCmd, EncodePadmMoneySet(g_wmTargetSlot, g_editMoney));
+        }
+        ImGui::SameLine(0.0f, ShdS(12.0f));
+        if (ImGui::Button("+$10,000", ImVec2(ShdS(92.0f), ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmMoneyAdd(g_wmTargetSlot, 10000));
+        ImGui::SameLine(0.0f, gap);
+        if (ImGui::Button("+$100,000", ImVec2(ShdS(98.0f), ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmMoneyAdd(g_wmTargetSlot, 100000));
+        ImGui::SameLine(0.0f, gap);
+        if (ImGui::Button("+$1,000,000", ImVec2(ShdS(110.0f), ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmMoneyAdd(g_wmTargetSlot, 1000000));
+    } else {
+        ImGui::TextColored(ImColor(theme::kAmber).Value, "RED PACKET / 全服发放金币红包：");
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted("红包金额:");
+        ImGui::SameLine(0.0f, ShdS(6.0f));
+        ImGui::SetNextItemWidth(ShdS(150.0f));
+        ImGui::InputInt("##pd_redpkt", &g_editMoneyAdd);
+        if (g_editMoneyAdd < 1) g_editMoneyAdd = 1;
+        if (g_editMoneyAdd > 999999999) g_editMoneyAdd = 999999999;
+        ImGui::SameLine(0.0f, gap);
+        ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange);
+        ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
+        if (ImGui::Button("全服发红包 (+$)", ImVec2(ShdS(140.0f), ShdS(28.0f)))) {
+            SendPadmCmd(state, nowSec, sendCmd, EncodePadmMoneyAdd(0, g_editMoneyAdd));
+        }
+        ImGui::PopStyleColor(2);
+        ImGui::SameLine(0.0f, gap);
+        if (ImGui::Button("+$50,000", ImVec2(ShdS(92.0f), ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmMoneyAdd(0, 50000));
+        ImGui::SameLine(0.0f, gap);
+        if (ImGui::Button("+$200,000", ImVec2(ShdS(98.0f), ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmMoneyAdd(0, 200000));
+        ImGui::SameLine(0.0f, gap);
+        if (ImGui::Button("+$1,000,000", ImVec2(ShdS(110.0f), ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmMoneyAdd(0, 1000000));
+    }
+
+    ImGui::Dummy(ImVec2(aw, ShdS(10.0f)));
+    ImGui::Separator();
+    ImGui::Dummy(ImVec2(aw, ShdS(6.0f)));
+
+    // Quick heal + destructive XP reset
+    ImGui::PushStyleColor(ImGuiCol_Button, GlassCol(46, 204, 113, 0.85f));
+    ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
+    if (ImGui::Button(g_wmTargetSlot == 0 ? "全员满血满甲恢复" : "恢复该玩家满血满甲", ImVec2(ShdS(190.0f), ShdS(34.0f)))) {
+        SendPadmCmd(state, nowSec, sendCmd, EncodePadmHeal(g_wmTargetSlot));
+    }
+    ImGui::PopStyleColor(2);
+
+    if (g_wmTargetSlot > 0) {
+        ImGui::SameLine(0.0f, ShdS(12.0f));
+        const bool cfRst = (nowSec < g_xpResetConfirmUntil);
+        ImGui::PushStyleColor(ImGuiCol_Button, cfRst ? theme::kRed : GlassCol(255, 90, 82, 0.30f));
+        if (cfRst) ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
+        if (ImGui::Button(cfRst ? "再次确认: 重置全部 XP/转生/技能/币!" : "重置玩家 XP/转生/技能/转生币", ImVec2(ShdS(270.0f), ShdS(34.0f)))) {
+            if (cfRst) {
+                g_xpResetConfirmUntil = 0.0;
+                SendPadmCmd(state, nowSec, sendCmd, EncodePadmXpReset(g_wmTargetSlot));
+            } else {
+                g_xpResetConfirmUntil = nowSec + 5.0;
+            }
+        }
+        if (cfRst) ImGui::PopStyleColor();
+        ImGui::PopStyleColor();
+    }
+
+    if (!canCtrl) ImGui::EndDisabled();
+    ImGui::Dummy(ImVec2(aw, ShdS(6.0f)));
+    ImGui::TextColored(ImColor(theme::kTextMuted).Value, "说明：所有数值直接写入服务端已有管理队列并立即保存生效，顶部数值约 0.5 秒内自动同步回显；服务端二次校验管理员权限。");
+    ImGui::EndChild();
+}
+
+void RenderMasteryEditorTab(const WmCatalog& wmCatalog, const AwCatalog& awCatalog, AppState& state, double nowSec, SendCmdFn sendCmd, float innerW, float bodyH) {
+    ImGui::PushStyleColor(ImGuiCol_Border, theme::kHairline);
+    ImGui::BeginChild("##farm_wm_reset", ImVec2(innerW, bodyH), true);
+    ImGui::PopStyleColor();
+
+    const float aw = ImGui::GetContentRegionAvail().x;
+    const float gap = ShdS(8.0f);
+    const bool canCtrl = state.connected && state.IsAdmin();
+
+    RenderTargetPicker(state, nowSec, sendCmd, aw, gap, "TARGET PLAYER / 选择要实时编辑武器专精与觉醒的在线玩家：");
+
+    if (g_wmTargetSlot > 0 && g_lastInspectedSlot != g_wmTargetSlot && canCtrl) {
+        g_lastInspectedSlot = g_wmTargetSlot;
+        SendPadmCmd(state, nowSec, sendCmd, EncodePadmInspect(g_wmTargetSlot), true);
+    }
+
+    const auto& tg = state.farm.target;
+    const bool hasWm = (g_wmTargetSlot > 0 && tg.slot == g_wmTargetSlot && tg.hasWm);
+    const bool hasAw = (g_wmTargetSlot > 0 && tg.slot == g_wmTargetSlot && tg.hasAw);
+    if (hasWm && g_wmSyncSlot != g_wmTargetSlot) {
+        g_wmSyncSlot = g_wmTargetSlot;
+        if (g_wmSelectedGrp >= 0 && g_wmSelectedGrp < kWmSkillCount) {
+            g_editWmLv = tg.wmLv[g_wmSelectedGrp];
+        }
+    }
+
+    ImGui::Dummy(ImVec2(aw, ShdS(8.0f)));
+    ImGui::Separator();
+    ImGui::Dummy(ImVec2(aw, ShdS(6.0f)));
+
+    if (!canCtrl) ImGui::BeginDisabled();
+
+    // 18 Weapon Mastery group selector with LIVE levels
+    ImGui::TextColored(ImColor(theme::kAmber).Value, "WEAPON MASTERY / 18 组武器专精手动编辑（点击选中组，实时显示当前等级）：");
     const int grpCount = static_cast<int>(wmCatalog.skills.size());
     if (g_wmSelectedGrp >= grpCount && grpCount > 0) g_wmSelectedGrp = 0;
     const int cols = 6;
@@ -459,65 +766,177 @@ void RenderMasteryResetTab(const WmCatalog& wmCatalog, AppState& state, double n
     for (int i = 0; i < grpCount; ++i) {
         if (i % cols != 0) ImGui::SameLine(0.0f, gap);
         const bool sel = (g_wmSelectedGrp == i);
-        char lbl[64];
-        std::snprintf(lbl, sizeof(lbl), "%02d %s", i + 1, wmCatalog.skills[i].name.c_str());
+        char lbl[80];
+        if (hasWm && i < kWmSkillCount) std::snprintf(lbl, sizeof(lbl), "%02d %s [Lv.%d]", i + 1, wmCatalog.skills[i].name.c_str(), tg.wmLv[i]);
+        else std::snprintf(lbl, sizeof(lbl), "%02d %s", i + 1, wmCatalog.skills[i].name.c_str());
         if (sel) { ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange); ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark); }
         ImGui::PushID(1200 + i);
         if (ImGui::Button(lbl, ImVec2(gw, gh))) {
             g_wmSelectedGrp = i;
             g_wmGrpConfirmUntil = 0.0;
+            if (hasWm && i < kWmSkillCount) g_editWmLv = tg.wmLv[i];
         }
         ImGui::PopID();
         if (sel) ImGui::PopStyleColor(2);
     }
 
-    ImGui::Dummy(ImVec2(aw, ShdS(10.0f)));
+    ImGui::Dummy(ImVec2(aw, ShdS(6.0f)));
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextUnformatted("目标等级:");
+    ImGui::SameLine(0.0f, ShdS(6.0f));
+    ImGui::SetNextItemWidth(ShdS(200.0f));
+    ImGui::SliderInt("##wm_lv_slider", &g_editWmLv, 0, 100);
+    ImGui::SameLine(0.0f, gap);
+    ImGui::SetNextItemWidth(ShdS(92.0f));
+    ImGui::InputInt("##wm_lv_input", &g_editWmLv);
+    if (g_editWmLv < 0) g_editWmLv = 0;
+    if (g_editWmLv > 100) g_editWmLv = 100;
+
+    const int lvPresets[5] = { 0, 25, 50, 75, 100 };
+    for (int i = 0; i < 5; ++i) {
+        ImGui::SameLine(0.0f, ShdS(5.0f));
+        char plbl[16];
+        std::snprintf(plbl, sizeof(plbl), "Lv.%d", lvPresets[i]);
+        if (ImGui::Button(plbl, ImVec2(ShdS(58.0f), ShdS(28.0f)))) {
+            g_editWmLv = lvPresets[i];
+            g_wmGrpConfirmUntil = 0.0;
+            g_wmAllConfirmUntil = 0.0;
+        }
+    }
+
+    ImGui::Dummy(ImVec2(aw, ShdS(6.0f)));
     const char* selGrpName = (g_wmSelectedGrp >= 0 && g_wmSelectedGrp < grpCount)
         ? wmCatalog.skills[g_wmSelectedGrp].name.c_str()
         : "未知";
 
-    // Two-step destructive buttons (5s confirm)
-    const bool cfGrp = (nowSec < g_wmGrpConfirmUntil);
+    const bool needConfirmGrp = (g_editWmLv == 0);
+    const bool cfGrp = needConfirmGrp && (nowSec < g_wmGrpConfirmUntil);
     char grpBtn[128];
     if (cfGrp) std::snprintf(grpBtn, sizeof(grpBtn), "再次确认: 清零「%s」Lv.0", selGrpName);
-    else std::snprintf(grpBtn, sizeof(grpBtn), "清除选中专精「%s」Lv.0", selGrpName);
-    ImGui::PushStyleColor(ImGuiCol_Button, cfGrp ? theme::kRed : GlassCol(255, 90, 82, 0.28f));
-    if (cfGrp) ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
-    if (ImGui::Button(grpBtn, ImVec2(ShdS(270.0f), ShdS(36.0f)))) {
-        if (cfGrp) {
+    else std::snprintf(grpBtn, sizeof(grpBtn), "应用「%s」为 Lv.%d", selGrpName, g_editWmLv);
+    ImGui::PushStyleColor(ImGuiCol_Button, cfGrp ? theme::kRed : (needConfirmGrp ? GlassCol(255, 90, 82, 0.28f) : theme::kOrange));
+    if (cfGrp || !needConfirmGrp) ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
+    if (ImGui::Button(grpBtn, ImVec2(ShdS(260.0f), ShdS(34.0f)))) {
+        if (!needConfirmGrp || cfGrp) {
             g_wmGrpConfirmUntil = 0.0;
-            char cmd[64];
-            if (g_wmTargetSlot == 0) std::snprintf(cmd, sizeof(cmd), "!wm set 0 all %d", g_wmSelectedGrp + 1);
-            else std::snprintf(cmd, sizeof(cmd), "!wm set 0 #%d %d", g_wmTargetSlot, g_wmSelectedGrp + 1);
-            FireSayAdmin(state, nowSec, sendCmd, cmd);
+            SendPadmCmd(state, nowSec, sendCmd, EncodePadmWmSet(g_wmTargetSlot, g_wmSelectedGrp + 1, g_editWmLv));
         } else {
             g_wmGrpConfirmUntil = nowSec + 5.0;
         }
     }
-    if (cfGrp) ImGui::PopStyleColor();
+    if (cfGrp || !needConfirmGrp) ImGui::PopStyleColor();
     ImGui::PopStyleColor();
 
     ImGui::SameLine(0.0f, ShdS(10.0f));
-    const bool cfAll = (nowSec < g_wmAllConfirmUntil);
-    ImGui::PushStyleColor(ImGuiCol_Button, cfAll ? theme::kRed : GlassCol(255, 90, 82, 0.34f));
-    if (cfAll) ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
-    if (ImGui::Button(cfAll ? "再次确认: 清空该目标全部专精 Lv.0!" : "清空该目标全部专精 Lv.0 (慎用)", ImVec2(ShdS(280.0f), ShdS(36.0f)))) {
-        if (cfAll) {
+    const bool cfAll = needConfirmGrp && (nowSec < g_wmAllConfirmUntil);
+    char allBtn[128];
+    if (cfAll) std::snprintf(allBtn, sizeof(allBtn), "再次确认: 清空全部 18 组 Lv.0!");
+    else std::snprintf(allBtn, sizeof(allBtn), "应用全部 18 组为 Lv.%d%s", g_editWmLv, needConfirmGrp ? " (慎用)" : "");
+    ImGui::PushStyleColor(ImGuiCol_Button, cfAll ? theme::kRed : (needConfirmGrp ? GlassCol(255, 90, 82, 0.34f) : GlassCol(46, 204, 113, 0.85f)));
+    if (cfAll || !needConfirmGrp) ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
+    if (ImGui::Button(allBtn, ImVec2(ShdS(280.0f), ShdS(34.0f)))) {
+        if (!needConfirmGrp || cfAll) {
             g_wmAllConfirmUntil = 0.0;
-            char cmd[64];
-            if (g_wmTargetSlot == 0) std::snprintf(cmd, sizeof(cmd), "!wm set 0 all");
-            else std::snprintf(cmd, sizeof(cmd), "!wm set 0 #%d", g_wmTargetSlot);
-            FireSayAdmin(state, nowSec, sendCmd, cmd);
+            SendPadmCmd(state, nowSec, sendCmd, EncodePadmWmSet(g_wmTargetSlot, 0, g_editWmLv));
         } else {
             g_wmAllConfirmUntil = nowSec + 5.0;
         }
     }
-    if (cfAll) ImGui::PopStyleColor();
+    if (cfAll || !needConfirmGrp) ImGui::PopStyleColor();
     ImGui::PopStyleColor();
+
+    ImGui::Dummy(ImVec2(aw, ShdS(10.0f)));
+    ImGui::Separator();
+    ImGui::Dummy(ImVec2(aw, ShdS(6.0f)));
+
+    // 28 Weapon Awakening editor
+    const int gunCount = static_cast<int>(awCatalog.guns.size());
+    if (g_awSelectedGun >= gunCount && gunCount > 0) g_awSelectedGun = 0;
+    ImGui::TextColored(ImColor(theme::kAmber).Value, "WEAPON AWAKENING / 28 把武器觉醒阶段设置（0~5 觉，实时生效）：");
+    if (gunCount > 0) {
+        const int awCols = 7;
+        const float awW = std::floor((aw - gap * (awCols - 1)) / awCols);
+        const float awH = ShdS(28.0f);
+        for (int j = 0; j < gunCount; ++j) {
+            if (j % awCols != 0) ImGui::SameLine(0.0f, gap);
+            const bool sel = (g_awSelectedGun == j);
+            char lbl[64];
+            if (hasAw && j < kAwGunCount) std::snprintf(lbl, sizeof(lbl), "%s [%d觉]", awCatalog.guns[j].name.c_str(), tg.awRank[j]);
+            else std::snprintf(lbl, sizeof(lbl), "%s", awCatalog.guns[j].name.c_str());
+            if (sel) { ImGui::PushStyleColor(ImGuiCol_Button, theme::kOrange); ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark); }
+            ImGui::PushID(1400 + j);
+            if (ImGui::Button(lbl, ImVec2(awW, awH))) {
+                g_awSelectedGun = j;
+                g_awAllZeroConfirmUntil = 0.0;
+            }
+            ImGui::PopID();
+            if (sel) ImGui::PopStyleColor(2);
+        }
+
+        ImGui::Dummy(ImVec2(aw, ShdS(5.0f)));
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(ImColor(theme::kTextMuted).Value, "选中「%s」设为:", awCatalog.guns[g_awSelectedGun].name.c_str());
+        for (int r = 0; r <= 5; ++r) {
+            ImGui::SameLine(0.0f, ShdS(5.0f));
+            char rlbl[24];
+            std::snprintf(rlbl, sizeof(rlbl), "%d觉", r);
+            ImGui::PushID(1500 + r);
+            if (ImGui::Button(rlbl, ImVec2(ShdS(54.0f), ShdS(28.0f)))) {
+                SendPadmCmd(state, nowSec, sendCmd, EncodePadmAwSet(g_wmTargetSlot, g_awSelectedGun, r));
+            }
+            ImGui::PopID();
+        }
+        ImGui::SameLine(0.0f, ShdS(14.0f));
+        const bool cfAw0 = (nowSec < g_awAllZeroConfirmUntil);
+        ImGui::PushStyleColor(ImGuiCol_Button, cfAw0 ? theme::kRed : GlassCol(255, 90, 82, 0.28f));
+        if (cfAw0) ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
+        if (ImGui::Button(cfAw0 ? "再次确认: 全0觉" : "全武器0觉", ImVec2(ShdS(110.0f), ShdS(28.0f)))) {
+            if (cfAw0) { g_awAllZeroConfirmUntil = 0.0; SendPadmCmd(state, nowSec, sendCmd, EncodePadmAwSet(g_wmTargetSlot, -1, 0)); }
+            else { g_awAllZeroConfirmUntil = nowSec + 5.0; }
+        }
+        if (cfAw0) ImGui::PopStyleColor();
+        ImGui::PopStyleColor();
+        ImGui::SameLine(0.0f, ShdS(6.0f));
+        if (ImGui::Button("全武器1觉", ImVec2(ShdS(88.0f), ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmAwSet(g_wmTargetSlot, -1, 1));
+        ImGui::SameLine(0.0f, ShdS(6.0f));
+        if (ImGui::Button("全武器5觉", ImVec2(ShdS(88.0f), ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmAwSet(g_wmTargetSlot, -1, 5));
+    }
+
+    ImGui::Dummy(ImVec2(aw, ShdS(10.0f)));
+    ImGui::Separator();
+    ImGui::Dummy(ImVec2(aw, ShdS(6.0f)));
+
+    // Ultimate & FX quick controls
+    ImGui::TextColored(ImColor(theme::kAmber).Value, "ULTIMATE & FX DEBUG / 大招与特效管理：");
+    const float uBtnW = std::floor((aw - gap * 7.0f) / 8.0f);
+    if (ImGui::Button("重置冷却", ImVec2(uBtnW, ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmUltOp(g_wmTargetSlot, 1));
+    ImGui::SameLine(0.0f, gap);
+    if (ImGui::Button("临时满级开", ImVec2(uBtnW, ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmUltOp(g_wmTargetSlot, 2));
+    ImGui::SameLine(0.0f, gap);
+    if (ImGui::Button("临时满级关", ImVec2(uBtnW, ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmUltOp(g_wmTargetSlot, 3));
+    ImGui::SameLine(0.0f, gap);
+    if (ImGui::Button("免CD开", ImVec2(uBtnW, ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmUltOp(g_wmTargetSlot, 4));
+    ImGui::SameLine(0.0f, gap);
+    if (ImGui::Button("免CD关", ImVec2(uBtnW, ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmUltOp(g_wmTargetSlot, 5));
+    ImGui::SameLine(0.0f, gap);
+    const bool cfStop = (nowSec < g_ultStopConfirmUntil);
+    ImGui::PushStyleColor(ImGuiCol_Button, cfStop ? theme::kRed : GlassCol(255, 90, 82, 0.28f));
+    if (cfStop) ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
+    if (ImGui::Button(cfStop ? "确认停大招" : "全服停大招", ImVec2(uBtnW, ShdS(28.0f)))) {
+        if (cfStop) { g_ultStopConfirmUntil = 0.0; SendPadmCmd(state, nowSec, sendCmd, EncodePadmUltOp(0, 6)); }
+        else { g_ultStopConfirmUntil = nowSec + 5.0; }
+    }
+    if (cfStop) ImGui::PopStyleColor();
+    ImGui::PopStyleColor();
+    ImGui::SameLine(0.0f, gap);
+    if (ImGui::Button("暂停特效", ImVec2(uBtnW, ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmUltOp(0, 7));
+    ImGui::SameLine(0.0f, gap);
+    if (ImGui::Button("恢复特效", ImVec2(uBtnW, ShdS(28.0f)))) SendPadmCmd(state, nowSec, sendCmd, EncodePadmUltOp(0, 8));
+
     if (!canCtrl) ImGui::EndDisabled();
 
     ImGui::Dummy(ImVec2(aw, ShdS(6.0f)));
-    ImGui::TextColored(ImColor(theme::kTextMuted).Value, "说明：清除专精会同步清零对应武器觉醒点并立即写盘，仅作用于当前在线玩家；服务端会再次校验管理员权限。");
+    ImGui::TextColored(ImColor(theme::kTextMuted).Value, "说明：设为 Lv.0 会同步清零对应武器觉醒点并写盘；设为 100 时觉醒点保底 500；所有操作经服务端二次校验并立即生效。");
     ImGui::EndChild();
 }
 
@@ -525,6 +944,7 @@ void RenderMasteryResetTab(const WmCatalog& wmCatalog, AppState& state, double n
 
 bool RenderFarmPanel(const FarmCatalog& catalog,
                      const WmCatalog& wmCatalog,
+                     const AwCatalog& awCatalog,
                      AppState& state,
                      double nowSec,
                      SendCmdFn sendCmd,
@@ -562,15 +982,15 @@ bool RenderFarmPanel(const FarmCatalog& catalog,
         return backClicked;
     }
 
-    // 5 Underline Tabs
+    // 6 Underline Tabs
     const float tabY = ImGui::GetCursorScreenPos().y;
     const float tabH = ShdS(30.0f);
     float tabX = innerLeft;
-    const char* tabNames[5] = { "总览与事件", "玩法开关 (15项)", "难度调整", "50 词条开关", "专精管理" };
-    for (int t = 0; t < 5; ++t) {
+    const char* tabNames[6] = { "总览与事件", "玩法开关 (15项)", "难度调整", "50 词条开关", "玩家数据管理", "专精与觉醒管理" };
+    for (int t = 0; t < 6; ++t) {
         const bool active = (g_farmTab == t);
         ImVec2 ts = ImGui::CalcTextSize(tabNames[t]);
-        const float tw = ts.x + ShdS(26.0f);
+        const float tw = ts.x + ShdS(22.0f);
         ImGui::SetCursorScreenPos(ImVec2(tabX, tabY));
         ImGui::PushID(980 + t);
         bool clicked = ImGui::InvisibleButton("##ftab", ImVec2(tw, tabH));
@@ -582,7 +1002,7 @@ bool RenderFarmPanel(const FarmCatalog& catalog,
         } else if (hov) {
             dl->AddRectFilled(ImVec2(tabX, tabY), ImVec2(tabX + tw, tabY + tabH), GlassCol(255, 255, 255, 0.06f));
         }
-        dl->AddText(ImVec2(tabX + ShdS(13.0f), std::floor(tabY + (tabH - ts.y) * 0.5f)),
+        dl->AddText(ImVec2(tabX + ShdS(11.0f), std::floor(tabY + (tabH - ts.y) * 0.5f)),
                     active ? theme::kOrange : (hov ? theme::kTextMain : theme::kTextMuted), tabNames[t]);
         if (clicked) g_farmTab = t;
         tabX += tw + ShdS(4.0f);
@@ -597,7 +1017,8 @@ bool RenderFarmPanel(const FarmCatalog& catalog,
     else if (g_farmTab == 1) RenderFeaturesTab(catalog, state, nowSec, sendCmd, innerW, bodyH);
     else if (g_farmTab == 2) RenderDifficultyTab(catalog, state, nowSec, sendCmd, innerW, bodyH);
     else if (g_farmTab == 3) RenderTraitsTab(catalog, state, nowSec, sendCmd, innerW, bodyH);
-    else RenderMasteryResetTab(wmCatalog, state, nowSec, sendCmd, innerW, bodyH);
+    else if (g_farmTab == 4) RenderPlayerDataTab(state, nowSec, sendCmd, innerW, bodyH);
+    else RenderMasteryEditorTab(wmCatalog, awCatalog, state, nowSec, sendCmd, innerW, bodyH);
 
     DrawShdPanelFooter(dl, innerLeft, innerRight, 0.0f, state, nowSec,
                        "[O]/[ESC] 关闭  |  破坏性清场带 5 秒二次确认  |  全部操作经服务端校验");
