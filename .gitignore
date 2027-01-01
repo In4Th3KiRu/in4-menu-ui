@@ -12,6 +12,7 @@ third_party/metahooksv/
 *.obj
 *.log
 *.cfg
+!server/in4_universal_menu.cfg
 *.user
 *.suo
 .vs/

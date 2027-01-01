@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 namespace in4 {
 
@@ -90,21 +91,26 @@ void RenderHomePanel(const ShopCatalog& shopCat,
     ImGui::PopStyleColor();
     ImGui::Dummy(ImVec2(innerW, ShdS(6.0f)));
 
-    static const DirCard kCards[] = {
-        { "BLACK MESA ARMORY",   "黑山商店",         "28 件武器/补给、核心套装、全图鉴满配、重买与幸运骰子", "!buy",        true,  PanelId::Buy,  false },
-        { "ULTIMATE LOADOUT",    "武器大招终端",     "28 把武器 × 3 种大招可视化选择、手持高亮与自动装备开关", "!ult",        true,  PanelId::Ult,  false },
-        { "AWAKENING TERMINAL",  "觉醒进度与设置",   "28 把武器五阶觉醒进度、冠名等级、HUD/弹道开关与 R 键模式", "!aw",        true,  PanelId::Aw,   false },
-        { "WEAPON MASTERY",      "武器专精 & 纪录",  "18 组专精进度、19 项特效与外观、个人战绩纪录",        "!wm / !fx",   true,  PanelId::Wm,   false },
-        { "PRESTIGE & SKILLS",   "经验值与转生",     "等级进度、转生强化血甲上限（300）与 11 大转生技能",    "!xp",         true,  PanelId::Xp,   false },
-        { "UTILITY & EVENTS",    "常用工具与玩法",   "幸运骰子、夜视、音效、存读点、传送、怪潮事件与投票",    "!rtd / !goto",true,  PanelId::Tools,false },
-        { "ADMIN CONSOLE",       "管理员命令",       "暗黑怪潮 (!farm)、导演事件 (!event) 与清场二次确认",    "ADMIN",       true,  PanelId::Farm, true  },
+    std::vector<DirCard> cards = {
+        { "BLACK MESA ARMORY",   "黑山商店",         "28 件武器/补给、核心套装、全图鉴满配、重买与幸运骰子", "!buy",        true,  PanelId::Buy,       false },
+        { "ULTIMATE LOADOUT",    "武器大招终端",     "28 把武器 × 3 种大招可视化选择、手持高亮与自动装备开关", "!ult",        true,  PanelId::Ult,       false },
+        { "AWAKENING TERMINAL",  "觉醒进度与设置",   "28 把武器五阶觉醒进度、冠名等级、HUD/弹道开关与 R 键模式", "!aw",        true,  PanelId::Aw,        false },
+        { "WEAPON MASTERY",      "武器专精 & 纪录",  "18 组专精进度、19 项特效与外观、个人战绩纪录",        "!wm / !fx",   true,  PanelId::Wm,        false },
+        { "PRESTIGE & SKILLS",   "经验值与转生",     "等级进度、转生强化血甲上限（300）与 11 大转生技能",    "!xp",         true,  PanelId::Xp,        false },
+        { "UTILITY & EVENTS",    "常用工具与玩法",   "幸运骰子、夜视、音效、存读点、传送、怪潮事件与投票",    "!rtd / !goto",true,  PanelId::Tools,     false },
+        { "ADMIN CONSOLE",       "管理员命令",       "暗黑怪潮 (!farm)、导演事件 (!event) 与清场二次确认",    "ADMIN",       true,  PanelId::Farm,      true  },
     };
+    if (state.connected && state.hasUmenuCap && state.umenu.ready) {
+        cards.push_back({ "UNIVERSAL MENU", "通用扩展菜单", "服务端动态下发的通用声明式菜单与实时变量面板", "!menu", true, PanelId::Universal, false });
+    } else if (!state.connected) {
+        cards.push_back({ "UNIVERSAL MODE", "打开通用菜单", "切换到全服通用菜单（其他服务器同样可用）", "UNIVERSAL", true, PanelId::Universal, false });
+    }
 
     (void)shopCat;
     (void)ultCat;
 
     int visibleCount = 0;
-    for (const auto& c : kCards) {
+    for (const auto& c : cards) {
         if (c.adminOnly && !state.IsAdmin()) continue;
         ++visibleCount;
     }
@@ -127,7 +133,7 @@ void RenderHomePanel(const ShopCatalog& shopCat,
     ImDrawList* cdl = ImGui::GetWindowDrawList();
     int placed = 0;
 
-    for (const auto& c : kCards) {
+    for (const auto& c : cards) {
         if (c.adminOnly && !state.IsAdmin()) continue;
 
         if (placed % cols != 0) ImGui::SameLine(0.0f, gap);

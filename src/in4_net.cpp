@@ -1,4 +1,7 @@
 #include "in4_net.h"
+#include "in4_cmd_guard.h"
+#include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <vector>
 
@@ -142,6 +145,25 @@ void SetPadmToast(AppState& state, int code, double nowSec) {
     state.toast.expireAt = nowSec + 3.5;
 }
 
+bool IsValidVarKeyStrict(std::string_view key) noexcept {
+    if (key.empty() || key.size() > 24) return false;
+    for (char c : key) {
+        const bool ok = (c >= 'a' && c <= 'z')
+                     || (c >= 'A' && c <= 'Z')
+                     || (c >= '0' && c <= '9')
+                     || c == '_';
+        if (!ok) return false;
+    }
+    return true;
+}
+
+std::string ToLowerHexAscii(std::string_view s) {
+    std::string out;
+    out.reserve(s.size());
+    for (char c : s) out.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
+    return out;
+}
+
 bool ParseCommaInts(std::string_view s, int* out, int expected, int minVal, int maxVal) noexcept {
     int count = 0;
     size_t start = 0;
@@ -207,22 +229,24 @@ ParseResult HandleWireMessage(std::string_view raw,
         if (f.size() < 4) return ParseResult::ConsumedBad;
         int proto = 0, shopVer = 0;
         if (!ParseIntStrict(f[1], proto, 1, 999)) return ParseResult::ConsumedBad;
-        if (!ParseIntStrict(f[2], shopVer, 1, 9999)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[2], shopVer, 0, 9999)) return ParseResult::ConsumedBad;
         state.connected = true;
         state.serverProtoVer = proto;
         state.serverShopVer = shopVer;
-        state.hasBuyCap = HasCap(f[3], "buy");
-        state.hasUltCap = HasCap(f[3], "ult");
-        state.hasAwCap  = HasCap(f[3], "aw");
-        state.hasWmCap  = HasCap(f[3], "wm");
-        state.hasXpCap  = HasCap(f[3], "xp");
-        state.shopVerMismatch = (catalog.catalogVer > 0 && shopVer != catalog.catalogVer);
+        state.hasBuyCap   = HasCap(f[3], "buy");
+        state.hasUltCap   = HasCap(f[3], "ult");
+        state.hasAwCap    = HasCap(f[3], "aw");
+        state.hasWmCap    = HasCap(f[3], "wm");
+        state.hasXpCap    = HasCap(f[3], "xp");
+        state.hasFarmCap  = HasCap(f[3], "farm");
+        state.hasUmenuCap = HasCap(f[3], "umenu");
+        state.shopVerMismatch = (shopVer > 0 && catalog.catalogVer > 0 && shopVer != catalog.catalogVer);
 
         if (f.size() >= 5) {
             int ultVer = 0;
-            if (ParseIntStrict(f[4], ultVer, 1, 9999)) {
+            if (ParseIntStrict(f[4], ultVer, 0, 9999)) {
                 state.serverUltVer = ultVer;
-                state.ultVerMismatch = (ultCatalog.ultVer > 0 && ultVer != ultCatalog.ultVer);
+                state.ultVerMismatch = (ultVer > 0 && ultCatalog.ultVer > 0 && ultVer != ultCatalog.ultVer);
             }
         }
         if (f.size() >= 6) {
@@ -268,12 +292,136 @@ ParseResult HandleWireMessage(std::string_view raw,
             return ParseResult::Consumed;
         }
         if (f[1] == "home") { state.openRequested = true; state.openTarget = PanelId::Home; return ParseResult::Consumed; }
+        if (f[1] == "umenu") { state.openRequested = true; state.openTarget = PanelId::Universal; state.umenu.pendingOpenPage = "home"; return ParseResult::Consumed; }
         return ParseResult::ConsumedBad;
+    }
+
+    if (type == "UMH") {
+        // UMH|<serverId>|<hashHex8>|<rawBytes>|<totalChunks>|<menuVer>|<flags>
+        if (f.size() < 7) return ParseResult::ConsumedBad;
+        const std::string srvId = SanitizeServerId(f[1]);
+        if (srvId.empty() || srvId != f[1]) return ParseResult::ConsumedBad;
+        if (!IsValidHex8(f[2])) return ParseResult::ConsumedBad;
+        int rawBytes = 0, totalChunks = 0, menuVer = 0, mFlags = 0;
+        if (!ParseIntStrict(f[3], rawBytes, 1, kUMaxRawBytes)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[4], totalChunks, 1, kUMaxChunks)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[5], menuVer, 1, 999999)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[6], mFlags, 0, 65535)) return ParseResult::ConsumedBad;
+
+        const std::string lowHash = ToLowerHexAscii(f[2]);
+        state.umenu.headerSeen = true;
+        state.umenu.menuVer = menuVer;
+        state.umenu.manifestFlags = static_cast<uint32_t>(mFlags);
+
+        if (state.umenu.ready && state.umenu.serverId == srvId && state.umenu.hashHex == lowHash) {
+            state.umenu.needsCacheLookup = false;
+            state.umenu.transfer.Reset();
+            return ParseResult::Consumed;
+        }
+
+        state.umenu.serverId = srvId;
+        state.umenu.hashHex = lowHash;
+        state.umenu.rawBytes = rawBytes;
+        state.umenu.totalChunks = totalChunks;
+        state.umenu.needsMissingPull = false;
+        state.umenu.newlyAssembled = false;
+        state.umenu.assembledRaw.clear();
+        state.umenu.transfer.BeginTransfer(srvId, lowHash, rawBytes, totalChunks, menuVer, static_cast<uint32_t>(mFlags));
+        state.umenu.needsCacheLookup = true;
+        return ParseResult::Consumed;
+    }
+
+    if (type == "UMC") {
+        // UMC|<hashHex8>|<chunkIdx>|<b64Payload>
+        if (f.size() < 4) return ParseResult::ConsumedBad;
+        if (!IsValidHex8(f[1])) return ParseResult::ConsumedBad;
+        int idx = 0;
+        if (!ParseIntStrict(f[2], idx, 0, kUMaxChunks - 1)) return ParseResult::ConsumedBad;
+        if (!state.umenu.transfer.AcceptChunk(f[1], idx, f[3])) {
+            return ParseResult::ConsumedBad;
+        }
+        if (state.umenu.transfer.IsComplete()) {
+            UniversalMenu assembled;
+            std::string rawDecoded, err;
+            if (state.umenu.transfer.TryAssemble(assembled, rawDecoded, err)) {
+                state.umenu.menu = std::move(assembled);
+                state.umenu.assembledRaw = std::move(rawDecoded);
+                state.umenu.ready = true;
+                state.umenu.fromCache = false;
+                state.umenu.newlyAssembled = true;
+                state.umenu.needsMissingPull = false;
+                state.umenu.transfer.Reset();
+            } else {
+                state.umenu.transfer.Reset();
+                state.toast.active = true;
+                state.toast.isError = true;
+                state.toast.isWarn = false;
+                state.toast.text = "通用菜单校验失败，请重试同步";
+                state.toast.expireAt = nowSec + 3.5;
+                return ParseResult::ConsumedBad;
+            }
+        }
+        return ParseResult::Consumed;
+    }
+
+    if (type == "UMEND") {
+        // UMEND|<hashHex8>
+        if (f.size() < 2 || !IsValidHex8(f[1])) return ParseResult::ConsumedBad;
+        if (state.umenu.transfer.inProgress
+            && state.umenu.transfer.hashHex == ToLowerHexAscii(f[1])
+            && !state.umenu.transfer.IsComplete()) {
+            state.umenu.needsMissingPull = true;
+        }
+        return ParseResult::Consumed;
+    }
+
+    if (type == "UMV") {
+        // UMV|<key>|<value>
+        if (f.size() < 3) return ParseResult::ConsumedBad;
+        if (!IsValidVarKeyStrict(f[1])) return ParseResult::ConsumedBad;
+        std::string key(f[1]);
+        std::string val = TruncateUtf8(f[2], 128);
+        if (state.umenu.vars.count(key) == 0 && state.umenu.vars.size() >= kUMaxVars) {
+            return ParseResult::ConsumedBad;
+        }
+        state.umenu.vars[std::move(key)] = val;
+        if (!val.empty()) state.umenu.pendingGlyphTexts.push_back(std::move(val));
+        return ParseResult::Consumed;
+    }
+
+    if (type == "UMVCLR") {
+        state.umenu.vars.clear();
+        return ParseResult::Consumed;
+    }
+
+    if (type == "UMA") {
+        // UMA|<seq>|<level>|<text>
+        if (f.size() < 4) return ParseResult::ConsumedBad;
+        int seq = 0, level = 0;
+        if (!ParseIntStrict(f[1], seq, 0, 999999)) return ParseResult::ConsumedBad;
+        if (!ParseIntStrict(f[2], level, 0, 2)) return ParseResult::ConsumedBad;
+        std::string msg = TruncateUtf8(f[3], 128);
+        state.toast.active = true;
+        state.toast.isError = (level == 2);
+        state.toast.isWarn  = (level == 1);
+        state.toast.text    = msg;
+        state.toast.expireAt = nowSec + 3.5;
+        if (!msg.empty()) state.umenu.pendingGlyphTexts.push_back(std::move(msg));
+        return ParseResult::Consumed;
+    }
+
+    if (type == "UMOPEN") {
+        // UMOPEN|<pageId>
+        if (f.size() < 2) return ParseResult::ConsumedBad;
+        state.openRequested = true;
+        state.openTarget = PanelId::Universal;
+        state.umenu.pendingOpenPage = std::string(f[1]);
+        return ParseResult::Consumed;
     }
 
     if (type == "CLOSE") {
         if (f.size() < 2) return ParseResult::ConsumedBad;
-        if (f[1] == "*" || f[1] == "buy" || f[1] == "ult" || f[1] == "aw" || f[1] == "wm" || f[1] == "xp") {
+        if (f[1] == "*" || f[1] == "buy" || f[1] == "ult" || f[1] == "aw" || f[1] == "wm" || f[1] == "xp" || f[1] == "umenu") {
             state.closeRequested = true;
             if (f[1] == "*") {
                 state.pendingBuyLock = false; state.pendingUltLock = false;
@@ -550,6 +698,9 @@ ParseResult HandleWireMessage(std::string_view raw,
             FarmSnapshot::OnlinePlayer pl;
             pl.slot = slot;
             pl.name = std::string(f[2]);
+            if (!pl.name.empty()) {
+                state.umenu.pendingGlyphTexts.push_back(pl.name);
+            }
             state.farm.onlinePlayers.push_back(std::move(pl));
         }
         return ParseResult::Consumed;
@@ -880,6 +1031,30 @@ std::string EncodePadmHeal(int slot) {
 std::string EncodeSyncCmd(std::string_view scope) {
     if (scope != "buy" && scope != "ult" && scope != "aw" && scope != "wm" && scope != "xp" && scope != "farm" && scope != "all") return {};
     return ".in4_cmd sync " + std::string(scope);
+}
+
+std::string EncodeUcmdHit(std::string_view hashHex) {
+    if (!IsValidHex8(hashHex)) return {};
+    return ".in4_ucmd hit " + ToLowerHexAscii(hashHex);
+}
+
+std::string EncodeUcmdPull(std::string_view hashHex, int startChunk) {
+    if (!IsValidHex8(hashHex) || startChunk < 0 || startChunk >= kUMaxChunks) return {};
+    return ".in4_ucmd pull " + ToLowerHexAscii(hashHex) + " " + std::to_string(startChunk);
+}
+
+std::string EncodeUcmdAct(std::string_view actionId, std::string_view arg) {
+    std::string raw = "act:" + std::string(actionId);
+    if (!arg.empty()) {
+        raw.push_back(' ');
+        raw.append(arg);
+    }
+    auto res = ValidateUniversalCommand(raw);
+    return res.allowed ? res.sanitizedCmd : std::string{};
+}
+
+std::string EncodeUcmdSync() {
+    return ".in4_ucmd sync";
 }
 
 const char* AckCodeToText(int code) noexcept {

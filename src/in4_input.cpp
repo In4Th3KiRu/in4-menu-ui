@@ -13,8 +13,10 @@ HWND           g_hwnd        = nullptr;
 WNDPROC        g_origWndProc = nullptr;
 ImGuiContext*  g_ctx         = nullptr;
 uint32_t       g_toggleVk    = kDefaultHotkey; // 'O' (0x4F) — never touches Home
-bool           g_panelOpen   = false;
-InputCallbacks g_cb          = {};
+bool           g_panelOpen        = false;
+bool           g_overlayMouse     = false;
+bool           g_mouseReleased    = false;
+InputCallbacks g_cb               = {};
 
 void ClearImGuiInputs() {
     if (!g_ctx) return;
@@ -23,6 +25,22 @@ void ClearImGuiInputs() {
     io.ClearInputKeys();
     io.ClearEventsQueue();
     io.MouseDrawCursor = false;
+}
+
+void SyncMouseState() {
+    const bool wantMouse = g_panelOpen || g_overlayMouse;
+    if (wantMouse == g_mouseReleased) return;
+    g_mouseReleased = wantMouse;
+    if (wantMouse) {
+        if (g_ctx) {
+            ScopedImGuiContext scope(g_ctx);
+            ImGui::GetIO().MouseDrawCursor = true;
+        }
+        if (g_cb.releaseMouse) g_cb.releaseMouse();
+    } else {
+        ClearImGuiInputs();
+        if (g_cb.captureMouse) g_cb.captureMouse();
+    }
 }
 
 } // namespace
@@ -37,7 +55,9 @@ void InitInput(HWND hwnd, WNDPROC origWndProc, ImGuiContext* ctx, uint32_t toggl
 }
 
 void ShutdownInput() {
-    SetPanelOpen(false);
+    g_panelOpen = false;
+    g_overlayMouse = false;
+    SyncMouseState();
     g_hwnd = nullptr;
     g_origWndProc = nullptr;
     g_ctx = nullptr;
@@ -61,35 +81,41 @@ bool IsPanelOpen() {
 void SetPanelOpen(bool open) {
     if (g_panelOpen == open) return;
     g_panelOpen = open;
-
-    if (open) {
-        if (g_ctx) {
-            ScopedImGuiContext scope(g_ctx);
-            ImGui::GetIO().MouseDrawCursor = true;
-        }
-        if (g_cb.releaseMouse) g_cb.releaseMouse();
-        if (g_cb.onOpenEdge)   g_cb.onOpenEdge();
-    } else {
-        ClearImGuiInputs();
-        if (g_cb.captureMouse) g_cb.captureMouse();
+    SyncMouseState();
+    if (open && g_cb.onOpenEdge) {
+        g_cb.onOpenEdge();
+    } else if (!open && g_cb.onCloseEdge) {
+        g_cb.onCloseEdge();
     }
+}
+
+bool IsOverlayMouseActive() {
+    return g_overlayMouse;
+}
+
+void SetOverlayMouseActive(bool active) {
+    if (g_overlayMouse == active) return;
+    g_overlayMouse = active;
+    SyncMouseState();
 }
 
 LRESULT CALLBACK In4WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     // Always pass focus loss / window lifecycle through original chain and close panel safely.
     if (msg == WM_KILLFOCUS || (msg == WM_ACTIVATE && LOWORD(wp) == WA_INACTIVE)) {
+        g_overlayMouse = false;
         SetPanelOpen(false);
+        SyncMouseState();
         return CallWindowProcW(g_origWndProc, hwnd, msg, wp, lp);
     }
 
     // Closed state: ZERO cursor manipulation, ZERO input interception, 100% passthrough.
     // Opening is driven cleanly from GoldSrc HUD_Key_Event so chat/console typing never triggers it.
-    if (!g_panelOpen) {
+    if (!g_panelOpen && !g_overlayMouse) {
         return CallWindowProcW(g_origWndProc, hwnd, msg, wp, lp);
     }
 
     // Close hotkey handling while open (ignore key repeat & search box text input).
-    if (msg == WM_KEYDOWN && !(lp & 0x40000000L)) {
+    if (g_panelOpen && msg == WM_KEYDOWN && !(lp & 0x40000000L)) {
         if (wp == VK_ESCAPE) {
             SetPanelOpen(false);
             return 1;
@@ -104,6 +130,20 @@ LRESULT CALLBACK In4WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 SetPanelOpen(false);
                 return 1;
             }
+        }
+    }
+
+    // Secondary overlay (interactive ShowMenu) handling: never trap keyboard navigation!
+    if (!g_panelOpen && g_overlayMouse) {
+        if (msg == WM_KEYDOWN && !(lp & 0x40000000L)) {
+            if (wp == VK_ESCAPE || static_cast<uint32_t>(wp) == g_toggleVk) {
+                SetOverlayMouseActive(false);
+                if (g_cb.onOverlayCancel) g_cb.onOverlayCancel();
+                return 1;
+            }
+        }
+        if (msg == WM_KEYDOWN || msg == WM_KEYUP || msg == WM_SYSKEYDOWN || msg == WM_SYSKEYUP || msg == WM_CHAR) {
+            return CallWindowProcW(g_origWndProc, hwnd, msg, wp, lp);
         }
     }
 

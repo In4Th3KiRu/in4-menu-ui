@@ -2,8 +2,11 @@
 *.h text eol=lf
 *.hpp text eol=lf
 *.json text eol=lf
+*.as text eol=lf
+*.cfg text eol=lf
 *.md text eol=lf
 *.txt text eol=lf
 *.cmake text eol=lf
 .gitignore text eol=lf
 .gitattributes text eol=lf
+*.py text eol=lf
