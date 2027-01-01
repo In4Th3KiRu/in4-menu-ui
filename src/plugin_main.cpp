@@ -299,7 +299,6 @@ void OnPanelOpenEdge() {
 }
 
 void OnPanelCloseEdge() {
-    g_backdropBlur.InvalidateCache();
     BootLog("ClosePanel");
 }
 
@@ -308,7 +307,6 @@ void OnOverlayCancel() {
         EngineSendClientCmd("menuselect 10");
     }
     g_showMenu.Reset();
-    g_backdropBlur.InvalidateCache();
     BootLog("OverlayCancel");
 }
 
@@ -887,7 +885,7 @@ void RenderOverlayFrame(HDC hdc) {
         }
         blurTexId = g_backdropBlur.CaptureAndBlur(static_cast<int>(px), static_cast<int>(py),
                                                   static_cast<int>(pw), static_cast<int>(ph),
-                                                  fbW, fbH, nowSec);
+                                                  fbW, fbH);
     }
 
     bool closeReq = false;
