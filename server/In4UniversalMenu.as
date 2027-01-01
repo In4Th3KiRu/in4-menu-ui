@@ -891,8 +891,8 @@ void AppendAutoPresets(UmMenuDef@ def)
         rpg.id = "rtv_hub";
         rpg.kicker = "ROCK THE VOTE";
         rpg.title = "换图与投票";
-        rpg.desc = "发起换图投票、提名地图与查看提名列表";
-        rpg.cmdHint = "rtv / nom / listnom";
+        rpg.desc = "发起换图投票、地图提名与历史战绩查询";
+        rpg.cmdHint = "rtv / nom / .vote";
         rpg.accent = 0;
         rpg.searchable = true;
         rpg.cols = 3;
@@ -900,16 +900,27 @@ void AppendAutoPresets(UmMenuDef@ def)
         rpg.requirePlugin = "rockthevote,rtv";
 
         UmSection rs;
-        rs.title = "ROCK THE VOTE / 换图投票";
+        rs.title = "VOTING / 换图与投票";
         rs.cols = 3;
         rs.requirePlugin = "rockthevote,rtv";
-        rs.items.insertLast(MakePresetItem(0, "ap_rtv", "发起换图 (rtv)", "发起换图投票", "say rtv", 1, 0));
-        rs.items.insertLast(MakePresetItem(0, "ap_nom_menu", "打开提名菜单 (nom)", "弹出 ShowMenu 可点选地图", "say nom", 1, 2));
-        rs.items.insertLast(MakePresetItem(0, "ap_unnom", "取消提名 (unnom)", "撤回我的提名", "say unnom", 0, 1));
-        rs.items.insertLast(MakePresetItem(0, "ap_lnom", "已提名列表 (listnom)", "查看当前提名", "say listnom", 0, 4));
-        rs.items.insertLast(MakePresetItem(0, "ap_mlist", "地图列表 (maplist)", "输出可投票地图", "say maplist", 1, 4));
-        rs.items.insertLast(MakePresetItem(3, "ap_nom", "搜索/提名地图", "输入图名关键词提名", "say nom {input}", 1, 2, "输入地图名..."));
+        rs.items.insertLast(MakePresetItem(0, "ap_rtv", "发起换图 (rtv)", "发起或参与换图投票（关闭面板显示投票）", "say rtv", 1, 0));
+        rs.items.insertLast(MakePresetItem(0, "ap_nom_menu", "打开提名菜单 (nom)", "弹出地图提名选单（配合接管模式可鼠标点选）", "say nom", 1, 2));
+        rs.items.insertLast(MakePresetItem(0, "ap_rvote", "重开投票界面 (.vote)", "重新打开当前进行中的投票菜单", ".vote", 1, 4));
+        rs.items.insertLast(MakePresetItem(0, "ap_unnom", "撤回我的提名 (unnom)", "取消已提名的地图", "say unnom", 0, 1));
+        rs.items.insertLast(MakePresetItem(0, "ap_unrtv", "撤回换图投票 (unrtv)", "取消已发起的 RTV 投票", "say unrtv", 0, 1));
+        rs.items.insertLast(MakePresetItem(0, "ap_lnom", "查看当前提名 (listnom)", "在聊天栏显示本局已被提名的地图", "say listnom", 0, 4));
         rpg.sections.insertLast(@rs);
+
+        UmSection rq;
+        rq.title = "MAP QUERY / 地图查询";
+        rq.cols = 2;
+        rq.requirePlugin = "rockthevote,rtv";
+        rq.items.insertLast(MakePresetItem(3, "ap_nom", "搜索并提名地图 (nom)", "输入地图名关键词后直接提名", "say nom {input}", 1, 2, "输入地图名关键词..."));
+        rq.items.insertLast(MakePresetItem(0, "ap_mstat", "当前地图统计 (.mapstats)", "查看当前地图的历史游玩次数与时长", ".mapstats", 0, 4));
+        rq.items.insertLast(MakePresetItem(0, "ap_rmaps", "最近玩过的图 (.recentmaps)", "列出服务器最近游玩过的地图", ".recentmaps", 0, 4));
+        rq.items.insertLast(MakePresetItem(0, "ap_nmaps", "最久未玩的图 (.newmaps)", "列出最久没玩过的冷门/新地图", ".newmaps", 0, 4));
+        rpg.sections.insertLast(@rq);
+
         def.pages.insertLast(@rpg);
     }
 
@@ -1049,10 +1060,11 @@ void AppendAutoPresets(UmMenuDef@ def)
         {
             if (needRtvAdmin && def.pages[admIdx].sections.length() < uint(UM_MAX_SECS_PAGE))
             {
-                UmSection s; s.title = "RTV ADMIN / 强制换图投票"; s.cols = 3; s.adminOnly = true; s.requirePlugin = "rockthevote,rtv";
-                s.items.insertLast(MakePresetItem(1, "ap_frtv", "强制发起投票 (.forcertv)", "立即弹出换图投票", ".forcertv", 3, 3));
-                s.items.insertLast(MakePresetItem(0, "ap_crtv", "取消投票 (.cancelrtv)", "中止当前换图投票", ".cancelrtv", 2, 1));
-                s.items.insertLast(MakePresetItem(3, "ap_rmap", "强制换图 (.map)", "输入地图名立即切换", ".map {input}", 3, 3, "输入地图名..."));
+                UmSection s; s.title = "RTV ADMIN / 换图管理"; s.cols = 2; s.adminOnly = true; s.requirePlugin = "rockthevote,rtv";
+                s.items.insertLast(MakePresetItem(1, "ap_frtv", "强制发起换图投票 (.forcertv)", "立即强制开始换图投票（5s确认）", ".forcertv", 3, 3));
+                s.items.insertLast(MakePresetItem(0, "ap_crtv", "取消当前投票 (.cancelrtv)", "立即中止正在进行的换图投票", ".cancelrtv", 2, 1));
+                s.items.insertLast(MakePresetItem(3, "ap_rmap", "强制立即换图 (.map)", "输入目标地图名立即切换", ".map {input}", 3, 3, "输入地图名..."));
+                s.items.insertLast(MakePresetItem(3, "ap_snmap", "指定下一张地图 (.set_nextmap)", "修改下一局地图循环目标", ".set_nextmap {input}", 2, 1, "输入地图名..."));
                 def.pages[admIdx].sections.insertLast(@s);
             }
             if (needPmAdmin && def.pages[admIdx].sections.length() < uint(UM_MAX_SECS_PAGE))

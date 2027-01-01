@@ -53,6 +53,48 @@ bool MatchesSearch(const UniversalItem& it, const std::string& lowerNeedle) {
     return false;
 }
 
+std::string TruncateUtf8ToWidth(const std::string& text, float maxW, bool* outTruncated = nullptr) {
+    if (outTruncated) *outTruncated = false;
+    if (maxW <= 4.0f || text.empty()) return "";
+    if (ImGui::CalcTextSize(text.c_str()).x <= maxW) return text;
+    if (outTruncated) *outTruncated = true;
+
+    const char* ellipsis = "...";
+    if (ImGui::CalcTextSize(ellipsis).x >= maxW) return "...";
+
+    size_t len = text.size();
+    while (len > 0) {
+        --len;
+        while (len > 0 && (static_cast<unsigned char>(text[len]) & 0xC0u) == 0x80u) {
+            --len;
+        }
+        std::string candidate = text.substr(0, len) + ellipsis;
+        if (ImGui::CalcTextSize(candidate.c_str()).x <= maxW) {
+            return candidate;
+        }
+    }
+    return "...";
+}
+
+void RenderCardTooltip(const std::string& title, const std::string& sub, const std::string& cmdHint) {
+    ImGui::PushStyleColor(ImGuiCol_PopupBg, IM_COL32(14, 18, 24, 242));
+    ImGui::PushStyleColor(ImGuiCol_Border, theme::kOrange);
+    ImGui::BeginTooltip();
+    ImGui::PushTextWrapPos(ShdS(340.0f));
+    if (!title.empty()) {
+        ImGui::TextColored(ImColor(theme::kAmber).Value, "%s", title.c_str());
+    }
+    if (!sub.empty()) {
+        ImGui::TextColored(ImColor(theme::kTextMain).Value, "%s", sub.c_str());
+    }
+    if (!cmdHint.empty()) {
+        ImGui::TextColored(ImColor(theme::kTextMuted).Value, "%s", cmdHint.c_str());
+    }
+    ImGui::PopTextWrapPos();
+    ImGui::EndTooltip();
+    ImGui::PopStyleColor(2);
+}
+
 void PushToast(AppState& state, double nowSec, const std::string& text, bool isError, bool isWarn = false) {
     state.toast.active = true;
     state.toast.isError = isError;
@@ -78,7 +120,7 @@ void ExecuteGuardedCmd(AppState& state,
     }
     g_cmdCooldownUntil = nowSec + 0.25;
     sendCmd(res.sanitizedCmd.c_str());
-    PushToast(state, nowSec, "已发送: " + toastLabel, false);
+    PushToast(state, nowSec, "已执行: " + toastLabel, false);
     if (closeAfter && requestClose) *requestClose = true;
 }
 
@@ -182,18 +224,31 @@ void RenderHomeGrid(const UniversalMenu& menu,
         std::string desc   = ExpandUniversalVars(pg.desc, state.umenu.vars);
         std::string hint   = ExpandUniversalVars(pg.cmdHint, state.umenu.vars);
 
-        dl->AddText(ImVec2(cp.x + padLeft, cp.y + padTop), accent, kicker.c_str());
-
         const char* badgeTxt = pg.adminOnly ? "ADMIN" : "进入";
         float bw = CalcPillWidth(badgeTxt);
+        const float fullTextW = std::max(ShdS(40.0f), cardW - padLeft - ShdS(14.0f));
+        const float kickerMaxW = std::max(ShdS(40.0f), cardW - padLeft - bw - ShdS(20.0f));
+        bool kickerTrunc = false, titleTrunc = false, descTrunc = false, hintTrunc = false;
+        const std::string kickerDraw = TruncateUtf8ToWidth(kicker, kickerMaxW, &kickerTrunc);
+        const std::string titleDraw  = TruncateUtf8ToWidth(title, fullTextW, &titleTrunc);
+        const std::string descDraw   = TruncateUtf8ToWidth(desc, fullTextW, &descTrunc);
+        const std::string hintDraw   = TruncateUtf8ToWidth(hint, fullTextW, &hintTrunc);
+
+        dl->PushClipRect(cp, cMax, true);
+        dl->AddText(ImVec2(cp.x + padLeft, cp.y + padTop), accent, kickerDraw.c_str());
         DrawAlignedPill(dl, cMax.x - bw - ShdS(14.0f), cp.y + padTop + ShdS(10.0f), badgeTxt,
                         pg.adminOnly ? GlassCol(255, 90, 82, 0.22f) : GlassCol(46, 204, 113, 0.85f),
                         pg.adminOnly ? theme::kRed : theme::kGreen,
                         pg.adminOnly ? theme::kRed : theme::kTextDark);
 
-        dl->AddText(ImVec2(cp.x + padLeft, cp.y + padTop + ShdS(24.0f)), theme::kTextMain, title.c_str());
-        dl->AddText(ImVec2(cp.x + padLeft, cp.y + padTop + ShdS(48.0f)), theme::kTextMuted, desc.c_str());
-        dl->AddText(ImVec2(cp.x + padLeft, cp.y + padTop + ShdS(70.0f)), theme::kAmber, hint.c_str());
+        dl->AddText(ImVec2(cp.x + padLeft, cp.y + padTop + ShdS(24.0f)), theme::kTextMain, titleDraw.c_str());
+        dl->AddText(ImVec2(cp.x + padLeft, cp.y + padTop + ShdS(48.0f)), theme::kTextMuted, descDraw.c_str());
+        dl->AddText(ImVec2(cp.x + padLeft, cp.y + padTop + ShdS(70.0f)), theme::kAmber, hintDraw.c_str());
+        dl->PopClipRect();
+
+        if (hovered && (kickerTrunc || titleTrunc || descTrunc || hintTrunc)) {
+            RenderCardTooltip(title, desc, hint);
+        }
 
         if (clicked) {
             g_activePage = pg.id;
@@ -333,25 +388,45 @@ void RenderSubPage(const UniversalPage& pg,
                 const std::string labelExp = ExpandUniversalVars(it.label, state.umenu.vars);
                 const std::string subExp   = ExpandUniversalVars(it.sub, state.umenu.vars);
                 const ImU32 accent = AccentToCol(it.accent);
+                const float textMaxW = std::max(ShdS(40.0f), cw - ShdS(22.0f));
 
                 if (it.kind == UniversalItemKind::Text) {
+                    bool titleTrunc = false, subTrunc = false;
+                    const std::string labelDraw = TruncateUtf8ToWidth(labelExp, textMaxW, &titleTrunc);
+                    const std::string subDraw   = TruncateUtf8ToWidth(subExp, textMaxW, &subTrunc);
+                    dl->PushClipRect(p, pMax, true);
                     dl->AddRectFilled(p, pMax, GlassCol(16, 20, 26, 0.24f));
                     dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), accent);
                     dl->AddRect(p, pMax, theme::kHairline);
-                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(8.0f)), theme::kTextMain, labelExp.c_str());
-                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(30.0f)), theme::kTextMuted, subExp.c_str());
+                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(8.0f)), theme::kTextMain, labelDraw.c_str());
+                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(30.0f)), theme::kTextMuted, subDraw.c_str());
+                    dl->PopClipRect();
+                    if (ImGui::IsMouseHoveringRect(p, pMax) && (titleTrunc || subTrunc)) {
+                        RenderCardTooltip(labelExp, subExp, "");
+                    }
                 } else if (it.kind == UniversalItemKind::Kpi) {
                     const std::string valExp = ExpandUniversalVars(it.extra.empty() ? it.sub : it.extra, state.umenu.vars);
+                    bool titleTrunc = false, valTrunc = false;
+                    const std::string labelDraw = TruncateUtf8ToWidth(labelExp, textMaxW, &titleTrunc);
+                    const std::string valDraw   = TruncateUtf8ToWidth(valExp, textMaxW, &valTrunc);
+                    dl->PushClipRect(p, pMax, true);
                     dl->AddRectFilled(p, pMax, GlassCol(16, 20, 26, 0.34f));
                     dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), accent);
                     dl->AddRect(p, pMax, theme::kHairline);
-                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(8.0f)), theme::kTextMuted, labelExp.c_str());
-                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(31.0f)), accent, valExp.c_str());
+                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(8.0f)), theme::kTextMuted, labelDraw.c_str());
+                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(31.0f)), accent, valDraw.c_str());
+                    dl->PopClipRect();
+                    if (ImGui::IsMouseHoveringRect(p, pMax) && (titleTrunc || valTrunc)) {
+                        RenderCardTooltip(labelExp, valExp, "");
+                    }
                 } else if (it.kind == UniversalItemKind::Input) {
+                    const std::string labelDraw = TruncateUtf8ToWidth(labelExp, textMaxW);
+                    dl->PushClipRect(p, pMax, true);
                     dl->AddRectFilled(p, pMax, GlassCol(16, 20, 26, 0.28f));
                     dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), accent);
                     dl->AddRect(p, pMax, theme::kHairline);
-                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(6.0f)), theme::kTextMain, labelExp.c_str());
+                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(6.0f)), theme::kTextMain, labelDraw.c_str());
+                    dl->PopClipRect();
 
                     std::string& bufStr = g_inputBuffers[it.id];
                     char buf[96] = {};
@@ -364,7 +439,7 @@ void RenderSubPage(const UniversalPage& pg,
                                                                    buf, sizeof(buf), ImGuiInputTextFlags_EnterReturnsTrue);
                     bufStr = buf;
                     ImGui::SetCursorScreenPos(ImVec2(pMax.x - btnW - ShdS(10.0f), ctrlY));
-                    const bool btnHit = ImGui::Button("发送##usnd", ImVec2(btnW, ShdS(26.0f)));
+                    const bool btnHit = ImGui::Button("执行##usnd", ImVec2(btnW, ShdS(26.0f)));
                     if (enterHit || btnHit) {
                         CmdGuardResult gres = BuildGuardedInputCommand(it.cmd, bufStr);
                         if (!gres.allowed) {
@@ -373,19 +448,30 @@ void RenderSubPage(const UniversalPage& pg,
                         } else if (sendCmd && nowSec >= g_cmdCooldownUntil) {
                             g_cmdCooldownUntil = nowSec + 0.25;
                             sendCmd(gres.sanitizedCmd.c_str());
-                            PushToast(state, nowSec, "已发送: " + labelExp, false);
+                            PushToast(state, nowSec, "已执行: " + labelExp, false);
                             bufStr.clear();
                             if (it.CloseAfter() && requestClose) *requestClose = true;
                         }
                     }
+                    if (ImGui::IsMouseHoveringRect(p, pMax) && !ImGui::IsAnyItemActive() && !subExp.empty()) {
+                        RenderCardTooltip(labelExp, subExp, it.cmd.empty() ? "" : ("参数指令: " + it.cmd));
+                    }
                 } else if (it.kind == UniversalItemKind::Nav) {
                     bool clicked = ImGui::InvisibleButton("##unav", ImVec2(cw, rowH));
                     bool hovered = ImGui::IsItemHovered();
+                    bool titleTrunc = false, subTrunc = false;
+                    const std::string labelDraw = TruncateUtf8ToWidth(labelExp, textMaxW, &titleTrunc);
+                    const std::string subDraw   = TruncateUtf8ToWidth(subExp, textMaxW, &subTrunc);
+                    dl->PushClipRect(p, pMax, true);
                     dl->AddRectFilled(p, pMax, hovered ? GlassCol(245, 130, 31, 0.16f) : GlassCol(16, 20, 26, 0.26f));
                     dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), accent);
                     dl->AddRect(p, pMax, hovered ? accent : theme::kHairline);
-                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(8.0f)), hovered ? theme::kAmber : theme::kTextMain, labelExp.c_str());
-                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(29.0f)), theme::kTextMuted, subExp.c_str());
+                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(8.0f)), hovered ? theme::kAmber : theme::kTextMain, labelDraw.c_str());
+                    dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(29.0f)), theme::kTextMuted, subDraw.c_str());
+                    dl->PopClipRect();
+                    if (hovered && (titleTrunc || subTrunc)) {
+                        RenderCardTooltip(labelExp, subExp, "");
+                    }
                     if (clicked && !it.extra.empty()) {
                         g_activePage = it.extra;
                         g_confirmItemId.clear();
@@ -407,32 +493,51 @@ void RenderSubPage(const UniversalPage& pg,
                         : (isArmed ? GlassCol(255, 90, 82, 0.24f)
                                    : (hovered ? GlassCol(245, 130, 31, 0.16f) : GlassCol(16, 20, 26, 0.26f)));
                     ImU32 bdr = blocked ? theme::kRed : (isArmed ? theme::kRed : (hovered ? accent : theme::kHairline));
+
+                    float pillReserve = 0.0f;
+                    const char* pillTxt = nullptr;
+                    if (blocked) {
+                        pillTxt = "[已拦截]";
+                        pillReserve = CalcPillWidth(pillTxt) + ShdS(14.0f);
+                    } else if (it.kind == UniversalItemKind::Toggle) {
+                        pillTxt = isOn ? "开" : "关";
+                        pillReserve = CalcPillWidth(pillTxt) + ShdS(14.0f);
+                    }
+
+                    const std::string titleTxt = isArmed ? "再次点击确认 (5s)" : labelExp;
+                    bool titleTrunc = false, subTrunc = false;
+                    const std::string titleDraw = TruncateUtf8ToWidth(titleTxt, std::max(ShdS(40.0f), textMaxW - pillReserve), &titleTrunc);
+                    const std::string subSource = (pg.layout != UniversalLayout::Maps) ? subExp : it.extra;
+                    const std::string subDraw   = TruncateUtf8ToWidth(subSource, textMaxW, &subTrunc);
+
+                    dl->PushClipRect(p, pMax, true);
                     dl->AddRectFilled(p, pMax, bg);
                     dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), blocked ? theme::kRed : (isOn ? theme::kGreen : accent));
                     dl->AddRect(p, pMax, bdr, 0.0f, 0, (hovered || isArmed) ? std::max(1.2f, ShdS(1.2f)) : 1.0f);
 
-                    const std::string titleTxt = isArmed ? "再次点击确认 (5s)" : labelExp;
                     dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + (pg.layout == UniversalLayout::Maps ? ShdS(6.0f) : ShdS(8.0f))),
                                 blocked ? theme::kTextMuted : (isArmed ? theme::kRed : (hovered ? theme::kAmber : theme::kTextMain)),
-                                titleTxt.c_str());
-                    if (pg.layout != UniversalLayout::Maps) {
-                        dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(29.0f)), theme::kTextMuted, subExp.c_str());
-                    } else if (!it.extra.empty()) {
-                        dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(24.0f)), theme::kTextMuted, it.extra.c_str());
+                                titleDraw.c_str());
+                    if (!subDraw.empty()) {
+                        dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + (pg.layout == UniversalLayout::Maps ? ShdS(24.0f) : ShdS(29.0f))),
+                                    theme::kTextMuted, subDraw.c_str());
                     }
 
                     if (blocked) {
-                        const char* bTag = "[已拦截]";
-                        float bw = CalcPillWidth(bTag);
-                        DrawAlignedPill(dl, pMax.x - bw - ShdS(8.0f), p.y + rowH * 0.5f, bTag,
+                        float bw = CalcPillWidth(pillTxt);
+                        DrawAlignedPill(dl, pMax.x - bw - ShdS(8.0f), p.y + rowH * 0.5f, pillTxt,
                                         GlassCol(255, 90, 82, 0.18f), theme::kRed, theme::kRed);
                     } else if (it.kind == UniversalItemKind::Toggle) {
-                        const char* stLbl = isOn ? "开" : "关";
-                        float bw = CalcPillWidth(stLbl);
-                        DrawAlignedPill(dl, pMax.x - bw - ShdS(8.0f), p.y + ShdS(16.0f), stLbl,
+                        float bw = CalcPillWidth(pillTxt);
+                        DrawAlignedPill(dl, pMax.x - bw - ShdS(8.0f), p.y + ShdS(16.0f), pillTxt,
                                         isOn ? GlassCol(46, 204, 113, 0.85f) : GlassCol(24, 30, 38, 0.65f),
                                         isOn ? theme::kGreen : theme::kHairline,
                                         isOn ? theme::kTextDark : theme::kTextMuted);
+                    }
+                    dl->PopClipRect();
+
+                    if (hovered && (titleTrunc || subTrunc)) {
+                        RenderCardTooltip(labelExp, subSource, it.cmd.empty() ? "" : ("关联指令: " + it.cmd));
                     }
 
                     if (clicked && !blocked) {
