@@ -28,28 +28,14 @@
 
 ### 通用模式预览（任意 Sven Co-op 5.26 服务器）
 
-> <!-- TODO: 在 GitHub 编辑 README 时，把截图直接拖进下方对应的单元格替换占位文字即可 -->
-
 <table>
   <tr>
-    <td align="center" width="50%">
-      <!-- TODO: 贴图【通用模式主目录（大插件独立成页 + 管理员内容自动排在最后）】 -->
-      <br /><strong>【贴图位置 1】通用模式主目录</strong><br /><sub>建议展示：常用功能 / 换图与投票 / 实用插件 / 地图池 / 管理员控制（自动置底）</sub><br /><br />
-    </td>
-    <td align="center" width="50%">
-      <!-- TODO: 贴图【换图与投票子页（带输入框与悬停提示气泡）】 -->
-      <br /><strong>【贴图位置 2】换图与投票子页</strong><br /><sub>建议展示：按钮分组 + 输入框（搜索提名 / 地图统计 / 自定义投票）</sub><br /><br />
-    </td>
+    <td><img width="100%" alt="通用模式主目录预览" src="./docs/screenshots/u_zh_1_home.jpg" /></td>
+    <td><img width="100%" alt="换图与投票子页预览" src="./docs/screenshots/u_zh_2_rtv.jpg" /></td>
   </tr>
   <tr>
-    <td align="center" width="50%">
-      <!-- TODO: 贴图【管理员控制 & 实体调试管理页面】 -->
-      <br /><strong>【贴图位置 3】管理员控制与实体调试</strong><br /><sub>建议展示：2×2 玩家管理输入框 / 一键与带参调试分组</sub><br /><br />
-    </td>
-    <td align="center" width="50%">
-      <!-- TODO: 贴图【第 4 层：原版 ShowMenu 文字菜单 SHD 视觉接管】 -->
-      <br /><strong>【贴图位置 4】原版 ShowMenu 视觉接管</strong><br /><sub>建议展示：nom / rtv 等原版 1~0 菜单接管效果</sub><br /><br />
-    </td>
+    <td><img width="100%" alt="管理员控制预览" src="./docs/screenshots/u_zh_3_admin.jpg" /></td>
+    <td><img width="100%" alt="实用插件指令预览" src="./docs/screenshots/u_zh_4_utility.jpg" /></td>
   </tr>
 </table>
 
@@ -57,20 +43,20 @@
 
 <table>
   <tr>
-    <td><img width="100%" alt="主目录预览" src="https://github.com/user-attachments/assets/47789ecc-79bb-40a2-a7df-ffc3a0eaae55" /></td>
-    <td><img width="100%" alt="黑山商店预览" src="https://github.com/user-attachments/assets/139c637a-a067-46ba-bee2-8ebf8ee9dce5" /></td>
+    <td><img width="100%" alt="主目录预览" src="./docs/screenshots/in4_zh_home.jpg" /></td>
+    <td><img width="100%" alt="黑山商店预览" src="./docs/screenshots/in4_zh_buy.jpg" /></td>
   </tr>
   <tr>
-    <td><img width="100%" alt="大招终端预览" src="https://github.com/user-attachments/assets/f06498f4-c767-4904-b0d1-eeb070898ae2" /></td>
-    <td><img width="100%" alt="觉醒设置预览" src="https://github.com/user-attachments/assets/ec3300b1-ebd8-4876-86cd-7e6525d4e9cf" /></td>
+    <td><img width="100%" alt="大招终端预览" src="./docs/screenshots/in4_zh_ult.jpg" /></td>
+    <td><img width="100%" alt="觉醒设置预览" src="./docs/screenshots/in4_zh_aw.jpg" /></td>
   </tr>
   <tr>
-    <td><img width="100%" alt="武器专精预览" src="https://github.com/user-attachments/assets/8b473c73-6331-46cd-9d91-13cd31c0b4fd" /></td>
-    <td><img width="100%" alt="经验转生预览" src="https://github.com/user-attachments/assets/390c66d7-3ead-4e5f-9df3-95bd5d1fb828" /></td>
+    <td><img width="100%" alt="武器专精预览" src="./docs/screenshots/in4_zh_wm.jpg" /></td>
+    <td><img width="100%" alt="经验转生预览" src="./docs/screenshots/in4_zh_xp.jpg" /></td>
   </tr>
   <tr>
-    <td><img width="100%" alt="常用工具与地图预览" src="https://github.com/user-attachments/assets/dc6a4515-fc09-48f6-9bdf-f01e60c262be" /></td>
-    <td><img width="100%" alt="管理员控制台预览" src="https://github.com/user-attachments/assets/75b55041-b597-4f29-852a-4e8dd934ddee" /></td>
+    <td><img width="100%" alt="常用工具与玩法预览" src="./docs/screenshots/in4_zh_tools.jpg" /></td>
+    <td><img width="100%" alt="管理员控制台预览" src="./docs/screenshots/in4_zh_farm.jpg" /></td>
   </tr>
 </table>
 
@@ -108,9 +94,6 @@ In4Ui.dll
 > - **切勿**把 `.json` 文件写进 `plugins.lst`；
 > - **切勿**同时启用两个不同版本的 `In4Ui*.dll`（升级时请先退出游戏再覆盖旧 `In4Ui.dll`）；
 > - 与 `ProjectSvenDivision`（`SvenDivision.dll`）完全隔离，可同时启用。
-
-<!-- TODO: 贴图【玩家安装：plugins 目录文件列表与 plugins.lst 内容截图】 -->
-> _【贴图位置：玩家安装目录与 `plugins.lst` 示例截图】_
 
 ### 3. 启动与日常使用
 通过 MetaHookSv 启动游戏进服，按 **`O` 键**即可打开图形菜单；聊天框或控制台打字时不会误触。

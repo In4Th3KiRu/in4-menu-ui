@@ -29,28 +29,14 @@
 
 ### Universal Mode (Any Sven Co-op 5.26 Server)
 
-> <!-- TODO: Drag & drop screenshots directly into the table cells below on GitHub -->
-
 <table>
   <tr>
-    <td align="center" width="50%">
-      <!-- TODO: Screenshot 1 [Universal Home Directory] -->
-      <br /><strong>[Screenshot Slot 1] Universal Home Directory</strong><br /><sub>Suggested: Quick Actions / Vote / Utilities / Map Pool / Admin (auto-sorted last)</sub><br /><br />
-    </td>
-    <td align="center" width="50%">
-      <!-- TODO: Screenshot 2 [RockTheVote Sub-Page] -->
-      <br /><strong>[Screenshot Slot 2] RockTheVote Sub-Page</strong><br /><sub>Suggested: Action buttons + input fields + hover tooltip</sub><br /><br />
-    </td>
+    <td><img width="100%" alt="Universal Home Directory" src="./docs/screenshots/u_en_1_home.jpg" /></td>
+    <td><img width="100%" alt="RockTheVote Sub-Page" src="./docs/screenshots/u_en_2_rtv.jpg" /></td>
   </tr>
   <tr>
-    <td align="center" width="50%">
-      <!-- TODO: Screenshot 3 [Admin Console & Entity Manager] -->
-      <br /><strong>[Screenshot Slot 3] Admin Console & Entity Manager</strong><br /><sub>Suggested: 2x2 Player Management inputs / quick & parameterized entity tools</sub><br /><br />
-    </td>
-    <td align="center" width="50%">
-      <!-- TODO: Screenshot 4 [Layer 4 ShowMenu SHD Takeover] -->
-      <br /><strong>[Screenshot Slot 4] Legacy ShowMenu Takeover</strong><br /><sub>Suggested: nom / rtv 1-0 menus rendered in SHD glass style</sub><br /><br />
-    </td>
+    <td><img width="100%" alt="Admin Console" src="./docs/screenshots/u_en_3_admin.jpg" /></td>
+    <td><img width="100%" alt="Utility Plugins" src="./docs/screenshots/u_en_4_utility.jpg" /></td>
   </tr>
 </table>
 
@@ -58,20 +44,20 @@
 
 <table>
   <tr>
-    <td><img width="100%" alt="Home Directory" src="https://github.com/user-attachments/assets/47789ecc-79bb-40a2-a7df-ffc3a0eaae55" /></td>
-    <td><img width="100%" alt="Black Mesa Armory" src="https://github.com/user-attachments/assets/139c637a-a067-46ba-bee2-8ebf8ee9dce5" /></td>
+    <td><img width="100%" alt="Home Directory" src="./docs/screenshots/in4_en_home.jpg" /></td>
+    <td><img width="100%" alt="Black Mesa Armory" src="./docs/screenshots/in4_en_buy.jpg" /></td>
   </tr>
   <tr>
-    <td><img width="100%" alt="Ultimate Loadout" src="https://github.com/user-attachments/assets/f06498f4-c767-4904-b0d1-eeb070898ae2" /></td>
-    <td><img width="100%" alt="Awakening Terminal" src="https://github.com/user-attachments/assets/ec3300b1-ebd8-4876-86cd-7e6525d4e9cf" /></td>
+    <td><img width="100%" alt="Ultimate Loadout" src="./docs/screenshots/in4_en_ult.jpg" /></td>
+    <td><img width="100%" alt="Awakening Terminal" src="./docs/screenshots/in4_en_aw.jpg" /></td>
   </tr>
   <tr>
-    <td><img width="100%" alt="Weapon Mastery" src="https://github.com/user-attachments/assets/8b473c73-6331-46cd-9d91-13cd31c0b4fd" /></td>
-    <td><img width="100%" alt="Prestige & Skills" src="https://github.com/user-attachments/assets/390c66d7-3ead-4e5f-9df3-95bd5d1fb828" /></td>
+    <td><img width="100%" alt="Weapon Mastery" src="./docs/screenshots/in4_en_wm.jpg" /></td>
+    <td><img width="100%" alt="Prestige & Skills" src="./docs/screenshots/in4_en_xp.jpg" /></td>
   </tr>
   <tr>
-    <td><img width="100%" alt="Utility & Maps" src="https://github.com/user-attachments/assets/dc6a4515-fc09-48f6-9bdf-f01e60c262be" /></td>
-    <td><img width="100%" alt="Admin Console" src="https://github.com/user-attachments/assets/75b55041-b597-4f29-852a-4e8dd934ddee" /></td>
+    <td><img width="100%" alt="Utilities & Events" src="./docs/screenshots/in4_en_tools.jpg" /></td>
+    <td><img width="100%" alt="Admin Console" src="./docs/screenshots/in4_en_farm.jpg" /></td>
   </tr>
 </table>
 
@@ -109,9 +95,6 @@ In4Ui.dll
 > - **Never** add `.json` files to `plugins.lst`.
 > - **Never** enable two different `In4Ui*.dll` builds simultaneously. Always close the game before replacing `In4Ui.dll`.
 > - Fully isolated from `ProjectSvenDivision` (`SvenDivision.dll`) — both can be enabled together safely.
-
-<!-- TODO: Screenshot [Player install: plugins folder & plugins.lst] -->
-> _[Screenshot Slot: Player `plugins\` directory & `plugins.lst` example]_
 
 ### 3. Hotkeys, Language Switch & Commands
 Launch via MetaHookSv, join any server, and press **`O`** (chat/console typing will never trigger it).
