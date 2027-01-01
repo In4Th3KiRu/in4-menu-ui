@@ -25,9 +25,11 @@
 #include "catalog_loader.h"
 #include "imgui_scope.h"
 #include "in4_config.h"
+#include "in4_font.h"
 #include "in4_input.h"
 #include "in4_net.h"
 #include "in4_state.h"
+#include "in4_umenu.h"
 #include "shd_blur.h"
 #include "shd_theme.h"
 #include "ui_aw.h"
@@ -37,6 +39,7 @@
 #include "ui_maps.h"
 #include "ui_tools.h"
 #include "ui_ult.h"
+#include "ui_universal.h"
 #include "ui_wm.h"
 #include "ui_xp.h"
 
@@ -82,6 +85,8 @@ in4::WmCatalog        g_wmCatalog;
 in4::XpCatalog        g_xpCatalog;
 in4::MapCatalog       g_mapCatalog;
 in4::FarmCatalog      g_farmCatalog;
+in4::UniversalMenu    g_fallbackMenu;
+in4::DynamicGlyphTracker g_fontTracker;
 in4::UiConfig         g_uiConfig;
 in4::AppState         g_state;
 in4::ShdBackdropBlur  g_backdropBlur;
@@ -102,8 +107,12 @@ bool                  g_wglSwapSeen      = false;
 bool                  g_hudRedrawSeen    = false;
 int                   g_hudRedrawSkip    = 0;
 int                   g_toggleHlKey      = 'o';
+int                   g_cmdGuardBlocked  = 0;
+double                g_nextFontRebuildAt = 0.0;
 float                 g_bakedFontPx      = 16.0f;
 std::string           g_dllDir;
+std::string           g_cacheDir;
+std::string           g_fallbackCfgUsed;
 std::string           g_catalogPathUsed;
 std::string           g_ultPathUsed;
 std::string           g_awPathUsed;
@@ -128,6 +137,7 @@ void EnsureDllDir() {
         size_t slash = dir.find_last_of("\\/");
         if (slash != std::string::npos) dir.resize(slash + 1);
         g_dllDir = dir;
+        g_cacheDir = g_dllDir + "in4_cache";
         g_configPath = g_dllDir + "in4_ui.cfg";
         g_bootLogPath = g_dllDir + "in4_ui_boot.log";
     }
@@ -234,12 +244,23 @@ void EngineCaptureMouseOnce() {
     SaveConfigIfDirty();
 }
 
+bool HasAnyIn4Catalog() noexcept {
+    return g_catalogLoaded || g_ultLoaded || g_awLoaded || g_wmLoaded
+        || g_xpLoaded || g_mapsLoaded || g_farmLoaded;
+}
+
 void OnPanelOpenEdge() {
     if (g_state.connected) {
-        const std::string cmd = in4::EncodeSyncCmd("all");
-        EngineSendClientCmd(cmd.c_str());
+        if (g_state.HasIn4DeepCaps()) {
+            const std::string cmd = in4::EncodeSyncCmd("all");
+            EngineSendClientCmd(cmd.c_str());
+        }
+        if (g_state.hasUmenuCap) {
+            const std::string ucmd = in4::EncodeUcmdSync();
+            EngineSendClientCmd(ucmd.c_str());
+        }
     } else if (!g_state.userOptedOut) {
-        const std::string hello = in4::EncodeHelloCmd(true);
+        const std::string hello = in4::EncodeHelloCmd(true, 2);
         EngineSendClientCmd(hello.c_str());
     }
 }
@@ -399,71 +420,116 @@ void LoadCatalogsNextToDll() {
             break;
         }
     }
+
+    const std::string umenuCandidates[] = {
+        g_dllDir + "universal_menu.cfg",
+        g_dllDir + "in4_ui\\universal_menu.cfg",
+    };
+    g_fallbackCfgUsed.clear();
+    bool loadedCfg = false;
+    for (const auto& path : umenuCandidates) {
+        std::string err;
+        if (in4::LoadUniversalConfigIniFromFile(path, g_fallbackMenu, err)) {
+            g_fallbackCfgUsed = path;
+            loadedCfg = true;
+            break;
+        }
+    }
+    if (!loadedCfg) {
+        g_fallbackMenu = in4::BuildBuiltinFallbackMenu();
+    }
 }
 
-void LoadCjkFontLocked(float bakeFontPx) {
-    ImGuiIO& io = ImGui::GetIO();
-    const char* candidates[] = {
-        "C:\\Windows\\Fonts\\msyh.ttc",
-        "C:\\Windows\\Fonts\\simhei.ttf",
-        "C:\\Windows\\Fonts\\arialuni.ttf",
+void DrainPendingGlyphs() {
+    if (g_state.umenu.pendingGlyphTexts.empty()) return;
+    for (const auto& s : g_state.umenu.pendingGlyphTexts) {
+        g_fontTracker.FeedUtf8(s);
+    }
+    g_state.umenu.pendingGlyphTexts.clear();
+}
+
+void AppendStaticUiStrings(ImFontGlyphRangesBuilder& builder, in4::DynamicGlyphTracker* seedTracker) {
+    auto addTxt = [&](const char* txt) {
+        if (!txt || !txt[0]) return;
+        builder.AddText(txt);
+        if (seedTracker) seedTracker->SeedBaseUtf8(txt);
     };
 
-    static ImVector<ImWchar> s_customRanges;
-    s_customRanges.clear();
-    ImFontGlyphRangesBuilder builder;
-    builder.AddRanges(io.Fonts->GetGlyphRangesChineseSimplifiedCommon());
-
-    for (const auto& c : g_catalog.categories) builder.AddText(c.name.c_str());
+    for (const auto& c : g_catalog.categories) addTxt(c.name.c_str());
     for (const auto& it : g_catalog.items) {
-        builder.AddText(it.name.c_str());
-        builder.AddText(it.ammo.c_str());
-        builder.AddText(it.tag.c_str());
+        addTxt(it.name.c_str());
+        addTxt(it.ammo.c_str());
+        addTxt(it.tag.c_str());
     }
     for (const auto& g : g_ultCatalog.guns) {
-        builder.AddText(g.name.c_str());
-        builder.AddText(g.groupName.c_str());
+        addTxt(g.name.c_str());
+        addTxt(g.groupName.c_str());
         for (int s = 0; s < 3; ++s) {
-            builder.AddText(g.ults[s].name.c_str());
-            builder.AddText(g.ults[s].brief.c_str());
+            addTxt(g.ults[s].name.c_str());
+            addTxt(g.ults[s].brief.c_str());
         }
     }
     for (const auto& g : g_awCatalog.guns) {
-        builder.AddText(g.name.c_str());
-        builder.AddText(g.crown.c_str());
+        addTxt(g.name.c_str());
+        addTxt(g.crown.c_str());
         for (int s = 0; s < 5; ++s) {
-            builder.AddText(g.stages[s].c_str());
+            addTxt(g.stages[s].c_str());
         }
     }
     for (const auto& sk : g_wmCatalog.skills) {
-        builder.AddText(sk.name.c_str());
-        builder.AddText(sk.detail.c_str());
+        addTxt(sk.name.c_str());
+        addTxt(sk.detail.c_str());
     }
-    for (const auto& s : g_wmCatalog.fxLabels) builder.AddText(s.c_str());
-    for (const auto& s : g_wmCatalog.fxPresets) builder.AddText(s.c_str());
-    for (const auto& s : g_wmCatalog.fxSkins) builder.AddText(s.c_str());
-    for (const auto& s : g_wmCatalog.milestones) builder.AddText(s.c_str());
+    for (const auto& s : g_wmCatalog.fxLabels) addTxt(s.c_str());
+    for (const auto& s : g_wmCatalog.fxPresets) addTxt(s.c_str());
+    for (const auto& s : g_wmCatalog.fxSkins) addTxt(s.c_str());
+    for (const auto& s : g_wmCatalog.milestones) addTxt(s.c_str());
     for (const auto& sk : g_xpCatalog.skills) {
-        builder.AddText(sk.shortName.c_str());
-        builder.AddText(sk.brief.c_str());
+        addTxt(sk.shortName.c_str());
+        addTxt(sk.brief.c_str());
     }
-    for (const auto& a : g_xpCatalog.auras) builder.AddText(a.c_str());
-    for (const auto& c : g_mapCatalog.categories) builder.AddText(c.name.c_str());
-    for (const auto& s : g_farmCatalog.features) builder.AddText(s.c_str());
-    for (const auto& s : g_farmCatalog.tuning) builder.AddText(s.c_str());
-    for (const auto& s : g_farmCatalog.traits) builder.AddText(s.c_str());
+    for (const auto& a : g_xpCatalog.auras) addTxt(a.c_str());
+    for (const auto& c : g_mapCatalog.categories) addTxt(c.name.c_str());
+    for (const auto& s : g_farmCatalog.features) addTxt(s.c_str());
+    for (const auto& s : g_farmCatalog.tuning) addTxt(s.c_str());
+    for (const auto& s : g_farmCatalog.traits) addTxt(s.c_str());
     for (const auto& e : g_farmCatalog.events) {
-        builder.AddText(e.name.c_str());
-        builder.AddText(e.desc.c_str());
+        addTxt(e.name.c_str());
+        addTxt(e.desc.c_str());
     }
-    builder.AddText(
+    addTxt(g_fallbackMenu.title.c_str());
+    addTxt(g_fallbackMenu.subtitle.c_str());
+    addTxt(g_fallbackMenu.badge.c_str());
+    addTxt(g_fallbackMenu.footerHint.c_str());
+    for (const auto& p : g_fallbackMenu.pages) {
+        addTxt(p.kicker.c_str());
+        addTxt(p.title.c_str());
+        addTxt(p.desc.c_str());
+        addTxt(p.cmdHint.c_str());
+        for (const auto& sec : p.sections) {
+            addTxt(sec.title.c_str());
+            for (const auto& it : sec.items) {
+                addTxt(it.label.c_str());
+                addTxt(it.sub.c_str());
+                addTxt(it.extra.c_str());
+            }
+        }
+    }
+    addTxt(
+        "通用功能菜单通用快捷菜单通用独立模式通用扩展菜单打开通用菜单切换到全服其他服务器同样可用"
+        "本地缓存已同步同步分片重新拉取正在同步服务端菜单刷新菜单启用服务端菜单进入清空全部"
+        "输入内容发送再次点击确认已拦截安全白名单已拦截不允许的客户端命令输入或命令被安全白名单拦截"
+        "通用菜单校验失败请重试同步已请求重新同步服务端菜单当前无可用菜单页面搜索标题说明指令或分类"
+        "点击卡片进入功能模块所有命令均经过客户端安全白名单校验可在任意服务器使用"
+    );
+    addTxt(
         "总览与事件玩法开关难度调整词条开关活怪上限实体占用世界进度混沌血月峰值帧负载"
         "常规补检本图禁用已暂停低负载狂潮新版生效旧版伤害全局系数细项慎用一键清除敌怪并"
         "克制死亡神话娱乐关基础"
         "专精管理选择要清零的在线玩家刷新列表当前选中全服暂未收到可点或手动输编号指定"
         "组武器清除选中清空该目标全部对应觉醒立即写盘仅作用于服务端会再次校验权限说明"
     );
-    builder.AddText(
+    addTxt(
         "共张可提名地图保持经典文字投票随机提名取消我的查看已发起搜地图名例如英文关键词实时过滤没有找到匹配换个试试"
         "管理员控制台已鉴权服务端二次保护清场怪潮模式切换停刷并清理剩余恢复按上次低压力适合人少轻松刷图标准默认强度狂暴高密度"
         "状态统计输出存活精英列出位置词条图鉴娱乐趣味仅保留战斗动态难度调节完整菜单导演事件自动暂停触发号破坏性指令带秒二次确认"
@@ -472,19 +538,19 @@ void LoadCjkFontLocked(float bakeFontPx) {
         "撤回活跃人数查询"
         "玩家数据管理实时编辑与网页一致重新读取数值同步中次数金币上限发放万红包恢复重置临时免停大招装饰特效保底离线参数无效应用目标觉"
     );
-    builder.AddText(
+    addTxt(
         "经验值与转生等级转生币立即需保留全部技能漏斗池强化血量护甲最大生命档已满级"
         "近期条击杀记录称号与光环见习新星精英战神传说神话聊天前缀生效关闭武器觉醒色五觉幻彩购买解锁已启用点击"
         "独立聊天指令一键直达幸运骰子机动传送免费效果保存位置无冷却阵亡传送存点瞬回队友自动打开选人菜单"
         "连跳个人夜视仪等效双击暗处柔和补光扩大照明覆盖范围纯净高亮无泛光音效静音反馈播报试听暗黑怪潮"
         "刷怪状态难度精英词条存活导演事件倒计时怪物血条头顶在线等级榜排行换图投票提名地图池已发送原插件"
     );
-    builder.AddText(
+    addTxt(
         "专精进度分组特效设置个人战绩武器面板击杀连杀提示满级本图有效最高瞬杀单击秒伤最快"
         "恢复默认档位光环外观未达到额外觉醒点要求的武器自动回退彩虹渐变彩色弹道近战刀光枪口闪光"
         "战斗反馈细分开关成长中杀"
     );
-    builder.AddText(
+    addTxt(
         "主目录返回目录黑山商店武器大招终端觉醒商店进度与设置武器专精纪录经验值与转生常用工具与玩法管理员命令"
         "切回原版菜单启用图形"
         "觉醒面板弹道特效单击双击长按定位手持全部已觉醒五觉收藏未觉冠名终极分距已达成进行中未达成前往该武器晋升"
@@ -502,22 +568,87 @@ void LoadCjkFontLocked(float bakeFontPx) {
         "尚未解锁该大招大招释放期间不可切换无效的大招参数已开启已关闭"
         "经济调整调试与难度管理服务端二次鉴权外观皮肤切换个人战斗特效战绩等级强化血甲常用快捷键"
     );
+}
+
+void LoadCjkFontLocked(float bakeFontPx, bool isInitialSeed) {
+    ImGuiIO& io = ImGui::GetIO();
+    const char* candidates[] = {
+        "C:\\Windows\\Fonts\\msyh.ttc",
+        "C:\\Windows\\Fonts\\simhei.ttf",
+        "C:\\Windows\\Fonts\\arialuni.ttf",
+    };
+
+    static ImVector<ImWchar> s_customRanges;
+    s_customRanges.clear();
+    ImFontGlyphRangesBuilder builder;
+    const ImWchar* baseCjk = io.Fonts->GetGlyphRangesChineseSimplifiedCommon();
+    builder.AddRanges(baseCjk);
+
+    if (isInitialSeed) {
+        g_fontTracker.SeedBaseRanges(baseCjk);
+    }
+    AppendStaticUiStrings(builder, isInitialSeed ? &g_fontTracker : nullptr);
+
+    const std::vector<uint16_t> extraRanges = g_fontTracker.BuildPendingAndExtraRanges();
+    if (extraRanges.size() >= 3) {
+        builder.AddRanges(extraRanges.data());
+    }
     builder.BuildRanges(&s_customRanges);
+
+    bool hasHangul = false;
+    for (int i = 0; i + 1 < s_customRanges.Size && s_customRanges[i] != 0; i += 2) {
+        if (s_customRanges[i] <= 0xD7A3 && s_customRanges[i + 1] >= 0xAC00) {
+            hasHangul = true;
+            break;
+        }
+    }
 
     for (const char* path : candidates) {
         DWORD attr = GetFileAttributesA(path);
         if (attr != INVALID_FILE_ATTRIBUTES && !(attr & FILE_ATTRIBUTE_DIRECTORY)) {
             if (io.Fonts->AddFontFromFileTTF(path, bakeFontPx, nullptr, s_customRanges.Data)) {
+                if (hasHangul) {
+                    const char* krFont = "C:\\Windows\\Fonts\\malgun.ttf";
+                    DWORD ka = GetFileAttributesA(krFont);
+                    if (ka != INVALID_FILE_ATTRIBUTES && !(ka & FILE_ATTRIBUTE_DIRECTORY)) {
+                        ImFontConfig mergeCfg;
+                        mergeCfg.MergeMode = true;
+                        io.Fonts->AddFontFromFileTTF(krFont, bakeFontPx, &mergeCfg, s_customRanges.Data);
+                    }
+                }
                 g_bakedFontPx = bakeFontPx;
-                char msg[128];
-                std::snprintf(msg, sizeof(msg), "Loaded CJK font OK (baked=%.0fpx)", bakeFontPx);
+                g_fontTracker.CommitPending();
+                char msg[160];
+                std::snprintf(msg, sizeof(msg), "Loaded CJK font OK (baked=%.0fpx extra=%u rebuilds=%u)",
+                              bakeFontPx,
+                              static_cast<unsigned>(g_fontTracker.ExtraBakedCount()),
+                              static_cast<unsigned>(g_fontTracker.RebuildCount()));
                 BootLog(msg);
                 return;
             }
         }
     }
     g_bakedFontPx = 13.0f;
+    g_fontTracker.CommitPending();
     io.Fonts->AddFontDefault();
+}
+
+void MaybeRebuildFontAtlasLocked(double nowSec) {
+    DrainPendingGlyphs();
+    if (!g_fontTracker.HasPending() || nowSec < g_nextFontRebuildAt) return;
+    ImGuiIO& io = ImGui::GetIO();
+    const size_t pendingCnt = g_fontTracker.PendingCount();
+    ImGui_ImplOpenGL3_DestroyFontsTexture();
+    io.Fonts->Clear();
+    LoadCjkFontLocked(g_bakedFontPx, false);
+    io.Fonts->Build();
+    ImGui_ImplOpenGL3_CreateFontsTexture();
+    g_nextFontRebuildAt = nowSec + 0.5;
+    char msg[128];
+    std::snprintf(msg, sizeof(msg), "Dynamic glyph rebuild: +%u glyphs (total extra=%u)",
+                  static_cast<unsigned>(pendingCnt),
+                  static_cast<unsigned>(g_fontTracker.ExtraBakedCount()));
+    BootLog(msg);
 }
 
 void EnsureImGuiInit(HWND hwnd) {
@@ -551,7 +682,7 @@ void EnsureImGuiInit(HWND hwnd) {
         io.LogFilename = nullptr;
         io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
         in4::ApplySdivTacticalTheme();
-        LoadCjkFontLocked(bakeFontPx);
+        LoadCjkFontLocked(bakeFontPx, true);
         in4::SyncShdUiScale(ipw, iph, g_bakedFontPx);
         ImGui_ImplWin32_Init(hwnd);
         gl3Ok = ImGui_ImplOpenGL3_Init(nullptr);
@@ -569,7 +700,7 @@ void EnsureImGuiInit(HWND hwnd) {
     in4::InitInput(hwnd, g_origWndProc, g_in4Ctx, in4::kDefaultHotkey, cb);
     ApplyHotkeyString(g_uiConfig.hotkey);
     g_imguiReady = true;
-    BootLog(gl3Ok ? "EnsureImGuiInit: READY (v2.0 GL3)" : "EnsureImGuiInit: GL3 FAILED");
+    BootLog(gl3Ok ? "EnsureImGuiInit: READY (v3.0 Universal GL3)" : "EnsureImGuiInit: GL3 FAILED");
 }
 
 void ShutdownImGui() {
@@ -577,6 +708,7 @@ void ShutdownImGui() {
     SaveConfigIfDirty();
     in4::ShutdownInput();
     g_backdropBlur.Shutdown();
+    g_fontTracker.ResetDynamic();
     if (g_gameHwnd && g_origWndProc) {
         SetWindowLongPtrW(g_gameHwnd, GWLP_WNDPROC, reinterpret_cast<LONG_PTR>(g_origWndProc));
     }
@@ -595,7 +727,7 @@ void ShutdownImGui() {
 }
 
 bool CanSafelyOpenPanel() {
-    return (g_catalogLoaded || g_ultLoaded || g_awLoaded || g_wmLoaded || g_xpLoaded) && g_imguiReady;
+    return g_imguiReady;
 }
 
 void SafeOpenPanel(in4::PanelId target) {
@@ -603,17 +735,23 @@ void SafeOpenPanel(in4::PanelId target) {
         ConPrint("[In4UI] Render context not ready yet; check in4_ui_boot.log.\n");
         return;
     }
-    if (target == in4::PanelId::Buy && !g_catalogLoaded) target = in4::PanelId::Home;
-    if (target == in4::PanelId::Ult && !g_ultLoaded) target = in4::PanelId::Home;
-    if (target == in4::PanelId::Aw  && !g_awLoaded)  target = in4::PanelId::Home;
-    if (target == in4::PanelId::Wm  && !g_wmLoaded)  target = in4::PanelId::Home;
-    if (target == in4::PanelId::Xp  && !g_xpLoaded)  target = in4::PanelId::Home;
+    if (target == in4::PanelId::Home) {
+        const auto mode = g_state.ActiveMode();
+        if (mode == in4::UiMode::Universal || (mode == in4::UiMode::Standalone && !HasAnyIn4Catalog())) {
+            target = in4::PanelId::Universal;
+        }
+    }
+    if (target == in4::PanelId::Buy && !g_catalogLoaded) target = in4::PanelId::Universal;
+    if (target == in4::PanelId::Ult && !g_ultLoaded)     target = in4::PanelId::Universal;
+    if (target == in4::PanelId::Aw  && !g_awLoaded)      target = in4::PanelId::Universal;
+    if (target == in4::PanelId::Wm  && !g_wmLoaded)      target = in4::PanelId::Universal;
+    if (target == in4::PanelId::Xp  && !g_xpLoaded)      target = in4::PanelId::Universal;
     g_state.activePanel = target;
     in4::SetPanelOpen(true);
 }
 
 void RenderOverlayFrame(HDC hdc) {
-    if (!hdc || !(g_catalogLoaded || g_ultLoaded || g_awLoaded || g_wmLoaded || g_xpLoaded) || wglGetCurrentContext() == nullptr) return;
+    if (!hdc || wglGetCurrentContext() == nullptr) return;
     HWND hwnd = WindowFromDC(hdc);
     if (!hwnd) return;
 
@@ -646,6 +784,7 @@ void RenderOverlayFrame(HDC hdc) {
         in4::ScopedImGuiContext scope(g_in4Ctx);
         ImGuiIO& io = ImGui::GetIO();
         io.MouseDrawCursor = true;
+        MaybeRebuildFontAtlasLocked(NowSec());
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplWin32_NewFrame();
         if (io.DisplaySize.x <= 1.0f || io.DisplaySize.y <= 1.0f) {
@@ -700,6 +839,11 @@ void RenderOverlayFrame(HDC hdc) {
             if (in4::RenderFarmPanel(g_farmCatalog, g_wmCatalog, g_awCatalog, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId)) {
                 g_state.activePanel = in4::PanelId::Home;
             }
+        } else if (g_state.activePanel == in4::PanelId::Universal) {
+            const bool allowBackToIn4 = g_state.HasIn4DeepCaps() || (g_state.ActiveMode() == in4::UiMode::Standalone && HasAnyIn4Catalog());
+            if (in4::RenderUniversalPanel(g_fallbackMenu, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId, allowBackToIn4, &g_cmdGuardBlocked)) {
+                g_state.activePanel = in4::PanelId::Home;
+            }
         } else {
             in4::RenderHomePanel(g_catalog, g_ultCatalog, g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId);
         }
@@ -733,10 +877,52 @@ int __MsgFunc_TextMsg(const char* pszName, int iSize, void* pbuf) {
 
             if (in4::IsIn4WireMessage(sv)) {
                 in4::HandleWireMessage(sv, g_catalog, g_ultCatalog, g_awCatalog, g_wmCatalog, g_xpCatalog, g_state, NowSec());
+                DrainPendingGlyphs();
+
+                if (g_state.umenu.needsCacheLookup) {
+                    g_state.umenu.needsCacheLookup = false;
+                    std::string cachedRaw;
+                    in4::UniversalMenu cachedMenu;
+                    if (in4::LoadUniversalCache(g_cacheDir, g_state.umenu.serverId, g_state.umenu.hashHex,
+                                                g_state.umenu.rawBytes, cachedMenu, cachedRaw)) {
+                        g_state.umenu.menu = std::move(cachedMenu);
+                        g_state.umenu.ready = true;
+                        g_state.umenu.fromCache = true;
+                        g_state.umenu.transfer.Reset();
+                        in4::FeedUniversalMenuGlyphs(g_fontTracker, g_state.umenu.menu);
+                        const std::string hitCmd = in4::EncodeUcmdHit(g_state.umenu.hashHex);
+                        if (!hitCmd.empty()) EngineSendClientCmd(hitCmd.c_str());
+                    } else {
+                        const std::string pullCmd = in4::EncodeUcmdPull(g_state.umenu.hashHex, 0);
+                        if (!pullCmd.empty()) EngineSendClientCmd(pullCmd.c_str());
+                    }
+                }
+                if (g_state.umenu.newlyAssembled) {
+                    g_state.umenu.newlyAssembled = false;
+                    in4::SaveUniversalCache(g_cacheDir, g_state.umenu.serverId, g_state.umenu.hashHex,
+                                            g_state.umenu.menuVer, g_state.umenu.manifestFlags, g_state.umenu.assembledRaw);
+                    in4::FeedUniversalMenuGlyphs(g_fontTracker, g_state.umenu.menu);
+                    g_state.umenu.assembledRaw.clear();
+                }
+                if (g_state.umenu.needsMissingPull) {
+                    g_state.umenu.needsMissingPull = false;
+                    const int miss = g_state.umenu.transfer.FindFirstMissingChunk();
+                    if (miss >= 0) {
+                        const std::string pullCmd = in4::EncodeUcmdPull(g_state.umenu.transfer.hashHex, miss);
+                        if (!pullCmd.empty()) EngineSendClientCmd(pullCmd.c_str());
+                    }
+                }
+
+                if (in4::IsPanelOpen() && g_state.activePanel == in4::PanelId::Home && g_state.ActiveMode() == in4::UiMode::Universal) {
+                    g_state.activePanel = in4::PanelId::Universal;
+                }
+
                 if (g_state.openRequested) {
                     g_state.openRequested = false;
                     if (g_state.openTarget == in4::PanelId::Wm) {
                         in4::SetWmPanelTab(g_state.openWmTab);
+                    } else if (g_state.openTarget == in4::PanelId::Universal) {
+                        in4::SetUniversalActivePage(g_state.umenu.pendingOpenPage);
                     }
                     SafeOpenPanel(g_state.openTarget);
                 }
@@ -800,14 +986,25 @@ void Cmd_Toggle(void) {
 }
 
 void Cmd_Hello(void) {
-    const std::string cmd = in4::EncodeHelloCmd(true);
+    const std::string cmd = in4::EncodeHelloCmd(true, 2);
     EngineSendClientCmd(cmd.c_str());
+}
+
+void Cmd_ClearUmenuCache(void) {
+    const size_t removed = in4::ClearUniversalCache(g_cacheDir);
+    if (gEngfuncs.Con_Printf) {
+        gEngfuncs.Con_Printf("[In4UI] Cleared %u cached universal menu file(s) from %s\n",
+                             static_cast<unsigned>(removed), g_cacheDir.c_str());
+    }
 }
 
 void Cmd_Status(void) {
     if (!gEngfuncs.Con_Printf) return;
+    const char* modeStr = (g_state.ActiveMode() == in4::UiMode::In4Deep) ? "in4_deep"
+                        : (g_state.ActiveMode() == in4::UiMode::Universal ? "universal" : "standalone");
     gEngfuncs.Con_Printf(
-        "[In4UI] v2.8 | shop=%d(%u) ult=%d(%u) aw=%d(%u) wm=%d(%u) xp=%d(%u) maps=%d(%u) farm=%d | imgui=%d | conn=%d caps=%d%d%d%d%d admin=%d adm=%d(s=%d,wm=%d,aw=%d) | key=%s blur=%d alpha=%.2f\n",
+        "[In4UI] v3.0.0-universal mode=%s | shop=%d(%u) ult=%d(%u) aw=%d(%u) wm=%d(%u) xp=%d(%u) maps=%d(%u) farm=%d | umenu=%d(srv=%s,ver=%d,cache=%d,pages=%u) | glyphs_extra=%u rebuilds=%u guard_blk=%d | imgui=%d conn=%d admin=%d | key=%s blur=%d alpha=%.2f\n",
+        modeStr,
         g_catalogLoaded ? 1 : 0, static_cast<unsigned>(g_catalog.items.size()),
         g_ultLoaded ? 1 : 0, static_cast<unsigned>(g_ultCatalog.guns.size()),
         g_awLoaded ? 1 : 0, static_cast<unsigned>(g_awCatalog.guns.size()),
@@ -815,18 +1012,17 @@ void Cmd_Status(void) {
         g_xpLoaded ? 1 : 0, static_cast<unsigned>(g_xpCatalog.skills.size()),
         g_mapsLoaded ? 1 : 0, static_cast<unsigned>(g_mapCatalog.maps.size()),
         g_farmLoaded ? 1 : 0,
+        g_state.umenu.ready ? 1 : 0,
+        g_state.umenu.serverId.c_str(),
+        g_state.umenu.menuVer,
+        g_state.umenu.fromCache ? 1 : 0,
+        static_cast<unsigned>(g_state.umenu.menu.pages.size()),
+        static_cast<unsigned>(g_fontTracker.ExtraBakedCount()),
+        static_cast<unsigned>(g_fontTracker.RebuildCount()),
+        g_cmdGuardBlocked,
         g_imguiReady ? 1 : 0,
         g_state.connected ? 1 : 0,
-        g_state.hasBuyCap ? 1 : 0,
-        g_state.hasUltCap ? 1 : 0,
-        g_state.hasAwCap ? 1 : 0,
-        g_state.hasWmCap ? 1 : 0,
-        g_state.hasXpCap ? 1 : 0,
         g_state.IsAdmin() ? 1 : 0,
-        g_state.farm.target.valid ? 1 : 0,
-        g_state.farm.target.slot,
-        g_state.farm.target.hasWm ? 1 : 0,
-        g_state.farm.target.hasAw ? 1 : 0,
         g_uiConfig.hotkey.c_str(),
         in4::GetShdThemePrefs().blurEnabled ? 1 : 0,
         in4::GetShdThemePrefs().glassAlpha);
@@ -862,17 +1058,21 @@ void HUD_Init(void) {
         gEngfuncs.pfnAddCommand("in4_ui_toggle", &Cmd_Toggle);
         gEngfuncs.pfnAddCommand("in4_ui_hello",  &Cmd_Hello);
         gEngfuncs.pfnAddCommand("in4_ui_status", &Cmd_Status);
+        gEngfuncs.pfnAddCommand("in4_ui_umenu_clear_cache", &Cmd_ClearUmenuCache);
     }
 
     HookTextMsgIfReady();
     HookSwapBuffersIfReady();
-    BootLog("HUD_Init: v2.6 exit");
+    BootLog("HUD_Init: v3.0.0-universal exit");
 }
 
 int HUD_VidInit(void) {
     in4::SetPanelOpen(false);
-    g_state.farm.target = in4::FarmSnapshot::AdminTargetSnapshot{};
+    const bool keepOptOut = g_state.userOptedOut;
+    g_state.ResetSession();
+    g_state.userOptedOut = keepOptOut;
     in4::ResetFarmUiSession();
+    in4::ResetUniversalUiSession();
     RefreshHotkeyFromCvar();
     int ret = gExportfuncs.HUD_VidInit ? gExportfuncs.HUD_VidInit() : 1;
     HookTextMsgIfReady();
@@ -971,7 +1171,7 @@ void IPluginsV4::ExitGame(int) {
 }
 
 const char* IPluginsV4::GetVersion(void) {
-    return "In4UI v2.0.1 (phase2: Home + !buy + !ult)";
+    return "In4UI v3.0.0-universal (Dual-Mode: In4 Deep + Universal Menu)";
 }
 
 EXPOSE_SINGLE_INTERFACE(IPluginsV4, IPluginsV4, METAHOOK_PLUGIN_API_VERSION_V4);

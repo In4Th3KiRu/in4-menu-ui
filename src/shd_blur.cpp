@@ -297,7 +297,7 @@ unsigned int ShdBackdropBlur::CaptureAndBlur(int x, int y, int w, int h, int fbW
     int glY = fbH - (cy + ch);
 
     // Save all GL states we touch
-    GLint prevReadFbo = 0, prevDrawFbo = 0, prevProg = 0, prevVao = 0, prevVbo = 0;
+    GLint prevReadFbo = 0, prevDrawFbo = 0, prevReadBuf = GL_BACK, prevProg = 0, prevVao = 0, prevVbo = 0;
     GLint prevActive = kGL_TEXTURE0, prevTex = 0, prevSamp = 0;
     GLint prevVp[4] = {}, prevScissor[4] = {};
     GLboolean prevBlend = glIsEnabled(GL_BLEND);
@@ -308,6 +308,7 @@ unsigned int ShdBackdropBlur::CaptureAndBlur(int x, int y, int w, int h, int fbW
 
     glGetIntegerv(kGL_READ_FRAMEBUFFER_BINDING, &prevReadFbo);
     glGetIntegerv(kGL_DRAW_FRAMEBUFFER_BINDING, &prevDrawFbo);
+    glGetIntegerv(GL_READ_BUFFER, &prevReadBuf);
     glGetIntegerv(kGL_CURRENT_PROGRAM, &prevProg);
     glGetIntegerv(kGL_VERTEX_ARRAY_BINDING, &prevVao);
     glGetIntegerv(kGL_ARRAY_BUFFER_BINDING, &prevVbo);
@@ -385,6 +386,7 @@ unsigned int ShdBackdropBlur::CaptureAndBlur(int x, int y, int w, int h, int fbW
     g_gl.UseProgram(static_cast<GLuint>(prevProg));
     g_gl.BindFramebuffer(kGL_READ_FRAMEBUFFER, static_cast<GLuint>(prevReadFbo));
     g_gl.BindFramebuffer(kGL_DRAW_FRAMEBUFFER, static_cast<GLuint>(prevDrawFbo));
+    glReadBuffer(static_cast<GLenum>(prevReadBuf));
 
     return outTex;
 }

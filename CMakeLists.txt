@@ -9,6 +9,9 @@ option(IN4_BUILD_PLUGIN "Build MetaHookSv client DLL (Win32 x86)" ON)
 
 add_library(in4_core STATIC
     src/in4_net.cpp
+    src/in4_cmd_guard.cpp
+    src/in4_font.cpp
+    src/in4_umenu.cpp
     src/catalog_loader.cpp
     src/in4_config.cpp
 )
@@ -30,6 +33,8 @@ if(IN4_BUILD_TESTS)
         IN4_WM_CATALOG_PATH="${CMAKE_CURRENT_SOURCE_DIR}/catalog/wm_v1.json"
         IN4_XP_CATALOG_PATH="${CMAKE_CURRENT_SOURCE_DIR}/catalog/xp_v1.json"
         IN4_MAPS_CATALOG_PATH="${CMAKE_CURRENT_SOURCE_DIR}/catalog/maps_v1.json"
+        IN4_FARM_CATALOG_PATH="${CMAKE_CURRENT_SOURCE_DIR}/catalog/farm_v1.json"
+        IN4_UNIVERSAL_CFG_PATH="${CMAKE_CURRENT_SOURCE_DIR}/server/in4_universal_menu.cfg"
     )
     add_test(NAME in4_protocol_tests COMMAND in4_protocol_tests)
 endif()
@@ -72,6 +77,7 @@ if(IN4_BUILD_PLUGIN)
         src/ui_tools.cpp
         src/ui_maps.cpp
         src/ui_farm.cpp
+        src/ui_universal.cpp
         ${MH_DIR}/include/HLSDK/common/interface.cpp
     )
     target_link_libraries(in4_ui PRIVATE in4_core in4_imgui opengl32 user32 gdi32)

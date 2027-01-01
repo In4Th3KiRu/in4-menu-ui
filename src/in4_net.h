@@ -71,6 +71,11 @@ std::string EncodePadmUltOp(int slot, int subOp);
 std::string EncodePadmHeal(int slot);
 std::string EncodeSyncCmd(std::string_view scope);
 
+std::string EncodeUcmdHit(std::string_view hashHex);
+std::string EncodeUcmdPull(std::string_view hashHex, int startChunk = 0);
+std::string EncodeUcmdAct(std::string_view actionId, std::string_view arg = {});
+std::string EncodeUcmdSync();
+
 const char* AckCodeToText(int code) noexcept;
 const char* UltAckCodeToText(int code) noexcept;
 const char* AwAckCodeToText(int code) noexcept;

@@ -1,5 +1,7 @@
 #pragma once
+#include "in4_umenu.h"
 #include <cstdint>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -20,15 +22,66 @@ constexpr int      kUltSlotAuto    = 9;
 constexpr uint32_t kDefaultHotkey  = 'O'; // 0x4F, does NOT collide with ProjectSvenDivision Home key
 
 enum class PanelId {
-    Home  = 0,
-    Buy   = 1,
-    Ult   = 2,
-    Aw    = 3,
-    Wm    = 4,
-    Xp    = 5,
-    Tools = 6,
-    Maps  = 7,
-    Farm  = 8,
+    Home      = 0,
+    Buy       = 1,
+    Ult       = 2,
+    Aw        = 3,
+    Wm        = 4,
+    Xp        = 5,
+    Tools     = 6,
+    Maps      = 7,
+    Farm      = 8,
+    Universal = 9,
+};
+
+enum class UiMode {
+    Standalone = 0,
+    In4Deep    = 1,
+    Universal  = 2,
+};
+
+constexpr size_t kUMaxVars = 128;
+
+struct UniversalRuntimeState {
+    bool ready = false;
+    bool fromCache = false;
+    bool headerSeen = false;
+    std::string serverId;
+    std::string hashHex;
+    int menuVer = 0;
+    int rawBytes = 0;
+    int totalChunks = 0;
+    uint32_t manifestFlags = 0;
+    UniversalMenu menu;
+    UniversalTransferState transfer;
+    std::map<std::string, std::string> vars;
+    std::string pendingOpenPage;
+    bool needsCacheLookup = false;
+    bool needsMissingPull = false;
+    bool newlyAssembled = false;
+    std::string assembledRaw;
+    std::vector<std::string> pendingGlyphTexts;
+
+    void Reset() {
+        ready = false;
+        fromCache = false;
+        headerSeen = false;
+        serverId.clear();
+        hashHex.clear();
+        menuVer = 0;
+        rawBytes = 0;
+        totalChunks = 0;
+        manifestFlags = 0;
+        menu = UniversalMenu{};
+        transfer.Reset();
+        vars.clear();
+        pendingOpenPage.clear();
+        needsCacheLookup = false;
+        needsMissingPull = false;
+        newlyAssembled = false;
+        assembledRaw.clear();
+        pendingGlyphTexts.clear();
+    }
 };
 
 enum BuyFlags : uint32_t {
@@ -448,11 +501,13 @@ struct ToastMessage {
 struct AppState {
     bool connected = false;
     bool userOptedOut = false; // Set when player clicks "切回原版菜单"; prevents auto-hello on O key until re-enabled
-    bool hasBuyCap = false;
-    bool hasUltCap = false;
-    bool hasAwCap  = false;
-    bool hasWmCap  = false;
-    bool hasXpCap  = false;
+    bool hasBuyCap   = false;
+    bool hasUltCap   = false;
+    bool hasAwCap    = false;
+    bool hasWmCap    = false;
+    bool hasXpCap    = false;
+    bool hasFarmCap  = false;
+    bool hasUmenuCap = false;
     bool shopVerMismatch = false;
     bool ultVerMismatch  = false;
     bool awVerMismatch   = false;
@@ -489,8 +544,9 @@ struct AppState {
     UltSnapshot  ult;
     AwSnapshot   aw;
     WmSnapshot   wm;
-    XpSnapshot   xp;
-    FarmSnapshot farm;
+    XpSnapshot            xp;
+    FarmSnapshot          farm;
+    UniversalRuntimeState umenu;
 
     int lastAckSeq = 0;
     int lastAckCode = -1;
@@ -506,14 +562,24 @@ struct AppState {
     ToastMessage toast;
 
     bool IsAdmin() const noexcept { return (permFlags & 1u) != 0; }
+    bool HasIn4DeepCaps() const noexcept {
+        return hasBuyCap || hasUltCap || hasAwCap || hasWmCap || hasXpCap || hasFarmCap;
+    }
+    UiMode ActiveMode() const noexcept {
+        if (connected && HasIn4DeepCaps()) return UiMode::In4Deep;
+        if (connected && hasUmenuCap)      return UiMode::Universal;
+        return UiMode::Standalone;
+    }
 
     void ResetSession() {
         connected = false;
-        hasBuyCap = false;
-        hasUltCap = false;
-        hasAwCap  = false;
-        hasWmCap  = false;
-        hasXpCap  = false;
+        hasBuyCap   = false;
+        hasUltCap   = false;
+        hasAwCap    = false;
+        hasWmCap    = false;
+        hasXpCap    = false;
+        hasFarmCap  = false;
+        hasUmenuCap = false;
         shopVerMismatch = false;
         ultVerMismatch  = false;
         awVerMismatch   = false;
@@ -547,8 +613,9 @@ struct AppState {
         ult  = UltSnapshot{};
         aw   = AwSnapshot{};
         wm   = WmSnapshot{};
-        xp   = XpSnapshot{};
-        farm = FarmSnapshot{};
+        xp    = XpSnapshot{};
+        farm  = FarmSnapshot{};
+        umenu.Reset();
         lastAckSeq = 0;
         lastAckCode = -1;
         lastAckIdx = 0;

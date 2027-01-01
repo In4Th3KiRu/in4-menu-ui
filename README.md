@@ -4,7 +4,7 @@
 
 **面向 Sven Co-op 5.26 的独立 MetaHookSv + Dear ImGui（OpenGL3）鼠标交互可视化菜单插件**
 
-[![Version](https://img.shields.io/badge/version-v2.8.0-F5821F?style=flat-square)](https://github.com/In4Th3KiRu/in4-menu-ui/releases)
+[![Version](https://img.shields.io/badge/version-v3.0.0--universal-F5821F?style=flat-square)](https://github.com/In4Th3KiRu/in4-menu-ui/tree/feat/universal-menu)
 [![Game](https://img.shields.io/badge/Sven%20Co--op-5.26-2ECC71?style=flat-square)](#安装与使用)
 [![Backend](https://img.shields.io/badge/MetaHookSv-ImGui%20OpenGL3-4BA5FF?style=flat-square)](#从源码构建windows-x86)
 [![License](https://img.shields.io/badge/license-MIT-888888?style=flat-square)](./LICENSE)
@@ -15,9 +15,22 @@
 
 ---
 
-> **双端配套说明**：仅玩家侧本地安装 `in4-menu-ui` **无法单独使用**，还需服务端（服主）同步部署配套的 **`In4Bridge.as v6.2`** 桥接与相关插件（可在 [In4-SvenCoop-Addons](https://github.com/In4Th3KiRu/In4-SvenCoop-Addons) 获取）。
->
-> **风格与隔离说明**：界面**仿照 [ProjectSvenDivision](https://github.com/melon5595/ProjectSvenDivision) 的 SHD 战术 HUD 美术风格设计**（SHD 橙细框 + 半透明毛玻璃），但未 fork 或修改其源码；网络协议、握手命令、配置文件、`ImGuiContext*` 与快捷键（默认 `O` 键，硬保护禁占 `Home`）**完全独立隔离**，强烈推荐与 **[ProjectSvenDivision](https://github.com/melon5595/ProjectSvenDivision)** 搭配使用！
+> **双模式架构（v3.0.0 `feat/universal-menu`）**：
+> - **通用模式（任意 Sven Co-op 5.26 服务器可用）**：仅放一个 `In4Ui.dll` 即可开箱使用内置快捷菜单（`rtv` / `nom` / `medic` / `drop` / `spectate` / `kill` 等）；服主只需部署 **`server/In4UniversalMenu.as` + `server/in4_universal_menu.cfg`**，即可向玩家自动同步自定义声明式 `O` 键菜单（分片下发 + 本地 FNV-1a 缓存 + 实时 `{map}/{players}` 变量 + 动态补字库 + 客户端命令安全白名单）。
+> - **In4 深度模式（100% 向后兼容 v2.8.0）**：连接部署了 **`In4Bridge.as v6.2`** 及配套插件的服务器时自动切回完整 7/7 深度面板（黑山商店、大招、觉醒、专精、转生、地图池与 6 页管理员控制台）。
+> - **风格与隔离说明**：界面**仿照 [ProjectSvenDivision](https://github.com/melon5595/ProjectSvenDivision) 的 SHD 战术 HUD 美术风格设计**（SHD 橙细框 + 半透明毛玻璃），但未 fork 或修改其源码；网络协议、握手命令、配置文件、`ImGuiContext*` 与快捷键（默认 `O` 键，硬保护禁占 `Home`）**完全独立隔离**，强烈推荐与 **[ProjectSvenDivision](https://github.com/melon5595/ProjectSvenDivision)** 搭配使用！
+
+---
+
+## 通用模式核心能力（`feat/universal-menu`）
+
+| 能力 | 说明 |
+|---|---|
+| **双模式自动切换** | 根据 `HELLO` 握手 `caps` 自动识别：`In4Deep`（现有 7/7 深度面板）、`Universal`（声明式通用菜单）、`Hybrid`（深度面板 + 通用扩展卡片）与 `Standalone`（零 JSON 独立快捷菜单） |
+| **声明式菜单引擎** | `server/In4UniversalMenu.as` 读取 `in4_universal_menu.cfg`（支持 `grid` / `list` / `maps` 布局及 `cmd` / `confirm` / `toggle` / `input` / `nav` / `kpi` / `text` / `map` 8 类控件），并独立编译 **Public / Admin** 双份清单（管理员条目物理剔除） |
+| **分片下发与本地缓存** | Canonical TSV + Base64URL 分片（单包 `<= 168B`）+ 32 位 FNV-1a 校验；客户端按 `server_id` 缓存在 `in4_cache/*.umenu`（命中发 `.in4_ucmd hit`，零重复流量） |
+| **动态补字库** | 运行时自动追踪服务端菜单、实时变量、`UMA` 提示与在线玩家名中的生僻汉字/日文/西里尔等 BMP 字符，节流重建 Dear ImGui 字体图集（防 `?` 缺字，上限 `8192` 防滥用） |
+| **客户端命令安全白名单** | 默认拒绝 `quit` / `bind` / `exec` / `alias` / `connect` / `rcon` / `cl_*` / `in4_ui_*` / `.sdiv_*` / `.in4_hello` 以及 `;` / `"` / 控制字符注入；仅放行 `say` / `say_team`、安全点命令、`act:<id>` 与零参基础玩法指令 |
 
 ---
 

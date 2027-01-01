@@ -1,9 +1,13 @@
 #include "catalog_loader.h"
+#include "in4_cmd_guard.h"
 #include "in4_config.h"
+#include "in4_font.h"
 #include "in4_net.h"
+#include "in4_umenu.h"
 #include "shd_layout.h"
 #include <cassert>
 #include <cstdio>
+#include <filesystem>
 #include <iostream>
 #include <string>
 
@@ -33,6 +37,10 @@
 
 #ifndef IN4_FARM_CATALOG_PATH
 #define IN4_FARM_CATALOG_PATH "catalog/farm_v1.json"
+#endif
+
+#ifndef IN4_UNIVERSAL_CFG_PATH
+#define IN4_UNIVERSAL_CFG_PATH "server/in4_universal_menu.cfg"
 #endif
 
 static void TestIsolationAndIgnored() {
@@ -285,6 +293,222 @@ static void TestAdaptivePanelLayout() {
     assert(w <= 2170.0f);
 }
 
+static void TestCommandSecurityWhitelist() {
+    // Allowed commands
+    assert(in4::ValidateUniversalCommand("say rtv").allowed);
+    assert(in4::ValidateUniversalCommand("say_team need ammo").allowed);
+    assert(in4::ValidateUniversalCommand(".nom crossfire").allowed);
+    assert(in4::ValidateUniversalCommand(".in4_ucmd act reload_menu").allowed);
+    {
+        auto r = in4::ValidateUniversalCommand("act:reload_menu");
+        assert(r.allowed && r.sanitizedCmd == ".in4_ucmd act reload_menu");
+    }
+    {
+        auto r = in4::ValidateUniversalCommand("act:give_kit alpha");
+        assert(r.allowed && r.sanitizedCmd == ".in4_ucmd act give_kit alpha");
+    }
+    const char* safeZero[] = { "kill", "spectate", "drop", "dropammo", "dropsecammo",
+                               "medic", "grenade", "takecover", "followme", "votemenu", "showscores" };
+    for (const char* cmd : safeZero) {
+        assert(in4::ValidateUniversalCommand(cmd).allowed);
+    }
+
+    // Denied commands
+    const char* denied[] = {
+        "", "   ", "say", "say   ", "kill now",
+        "quit", "exit", "_restart", "disconnect", "connect 1.2.3.4", "retry",
+        "bind f1 kill", "unbind f1", "unbindall", "alias x quit",
+        "exec autoexec.cfg", "writecfg", "setinfo name foo", "name evil", "rate 1000",
+        "rcon status", "rcon_password abc", "password abc",
+        "cl_cmdrate 10", "gl_wireframe 2", "r_fullbright 1", "in4_ui_key F1", "motd_write x",
+        ".sdiv_hello 1", ".sdiv_opt 0", ".SDIV_TEST", ".in4_hello 0", ".IN4_HELLO 1",
+        "say hi;quit", "say \"quoted\"", "say line1\nquit", "say line1\rquit", "say a\tb",
+        "act:bad;id", "act:bad/id", ".bad!name",
+    };
+    for (const char* cmd : denied) {
+        assert(!in4::ValidateUniversalCommand(cmd).allowed);
+    }
+
+    // Oversized & NUL byte
+    assert(!in4::ValidateUniversalCommand(std::string(161, 'a')).allowed);
+    std::string withNul = "say hi";
+    withNul.push_back('\0');
+    withNul += "quit";
+    assert(!in4::ValidateUniversalCommand(withNul).allowed);
+
+    // Guarded input substitution
+    {
+        auto r = in4::BuildGuardedInputCommand("say nom {input}", "crossfire");
+        assert(r.allowed && r.sanitizedCmd == "say nom crossfire");
+    }
+    assert(!in4::BuildGuardedInputCommand("say nom {input}", "crossfire;quit").allowed);
+    assert(!in4::BuildGuardedInputCommand("say nom {input}", "a|b").allowed);
+    assert(!in4::BuildGuardedInputCommand("say nom {input}", "   ").allowed);
+    assert(!in4::BuildGuardedInputCommand("quit {input}", "now").allowed);
+}
+
+static void TestDynamicGlyphTracker() {
+    in4::DynamicGlyphTracker tr;
+    const uint16_t base[] = { 0x0020, 0x007E, 0 };
+    tr.SeedBaseRanges(base);
+    tr.SeedBaseUtf8("测试");
+    assert(!tr.FeedUtf8("Hello 测试"));
+    assert(!tr.HasPending());
+
+    // Rare CJK + Japanese hiragana + Cyrillic
+    assert(tr.FeedUtf8("龍あいПривет"));
+    assert(tr.HasPending());
+    assert(tr.PendingCount() == 9);
+
+    // Malformed UTF-8 & 4-byte emoji (> U+FFFF) must be skipped safely
+    std::string bad;
+    bad.push_back(static_cast<char>(0xFF));
+    bad.push_back(static_cast<char>(0xC0));
+    bad.push_back(static_cast<char>(0xAF));
+    bad += "\xF0\x9F\x98\x80"; // 😀
+    assert(!tr.FeedUtf8(bad));
+
+    auto ranges = tr.BuildPendingAndExtraRanges();
+    assert(!ranges.empty() && ranges.back() == 0);
+    assert((ranges.size() - 1) % 2 == 0);
+    tr.CommitPending();
+    assert(!tr.HasPending());
+    assert(tr.ExtraBakedCount() == 9);
+    assert(tr.RebuildCount() == 1);
+    assert(!tr.FeedUtf8("龍あいПривет"));
+
+    // ResetDynamic clears extras
+    tr.ResetDynamic();
+    assert(tr.ExtraBakedCount() == 0);
+    assert(tr.FeedUtf8("龍"));
+
+    // Cap guard
+    std::string many;
+    for (uint32_t cp = 0x4E00; cp < 0x7000; ++cp) {
+        many.push_back(static_cast<char>(0xE0 | ((cp >> 12) & 0x0F)));
+        many.push_back(static_cast<char>(0x80 | ((cp >> 6) & 0x3F)));
+        many.push_back(static_cast<char>(0x80 | (cp & 0x3F)));
+    }
+    tr.ResetDynamic();
+    tr.FeedUtf8(many);
+    assert(tr.PendingCount() == in4::DynamicGlyphTracker::kMaxDynamicGlyphs);
+}
+
+static void TestUniversalCodecAndChunkCache() {
+    // Known FNV-1a 32-bit vectors
+    assert(in4::FormatHex8(in4::Fnv1a32("")) == "811c9dc5");
+    assert(in4::FormatHex8(in4::Fnv1a32("hello")) == "4f9f2cab");
+
+    // Base64URL UTF-8 round-trip
+    const std::string utf8Sample = "你好世界 / In4 Universal! 12345";
+    const std::string enc = in4::Base64UrlEncode(utf8Sample);
+    assert(enc.find('+') == std::string::npos && enc.find('/') == std::string::npos && enc.find('=') == std::string::npos);
+    std::string dec;
+    assert(in4::Base64UrlDecode(enc, dec) && dec == utf8Sample);
+    assert(!in4::Base64UrlDecode("bad$char", dec));
+
+    // Manifest serialize -> chunk -> UMH / UMC / UMEND wire assembly
+    in4::UniversalMenu src = in4::BuildBuiltinFallbackMenu();
+    src.serverId = "unit_srv";
+    const std::string raw = in4::SerializeUniversalManifest(src);
+    const std::string hash = in4::FormatHex8(in4::Fnv1a32(raw));
+    const std::string b64 = in4::Base64UrlEncode(raw);
+
+    const size_t chunkSize = in4::kUChunkChars;
+    const int totalChunks = static_cast<int>((b64.size() + chunkSize - 1) / chunkSize);
+
+    in4::ShopCatalog emptyShop;
+    in4::AppState st;
+    const std::string umh = "\x01IN4|UMH|unit_srv|" + hash + "|" + std::to_string(raw.size())
+                          + "|" + std::to_string(totalChunks) + "|3|0";
+    assert(umh.size() <= in4::kWirePrefixLen + in4::kMaxPayload);
+    assert(in4::HandleWireMessage(umh, emptyShop, st, 1.0) == in4::ParseResult::Consumed);
+    assert(st.umenu.needsCacheLookup && !st.umenu.ready);
+
+    for (int i = 0; i < totalChunks; ++i) {
+        const size_t off = static_cast<size_t>(i) * chunkSize;
+        const std::string part = b64.substr(off, chunkSize);
+        const std::string umc = "\x01IN4|UMC|" + hash + "|" + std::to_string(i) + "|" + part;
+        assert(umc.size() <= in4::kWirePrefixLen + in4::kMaxPayload);
+        assert(in4::HandleWireMessage(umc, emptyShop, st, 1.1) == in4::ParseResult::Consumed);
+    }
+    assert(st.umenu.ready && st.umenu.newlyAssembled && !st.umenu.fromCache);
+    assert(st.umenu.menu.pages.size() == src.pages.size());
+
+    // Corrupt hash rejection
+    {
+        in4::UniversalTransferState badTr;
+        badTr.BeginTransfer("unit_srv", "deadbeef", static_cast<int>(raw.size()), 1, 1, 0);
+        assert(badTr.AcceptChunk("deadbeef", 0, b64));
+        in4::UniversalMenu dummy;
+        std::string outRaw, err;
+        assert(!badTr.TryAssemble(dummy, outRaw, err));
+    }
+
+    // Disk cache save / hit / miss / path traversal rejection / clear
+    const std::string cacheDir = "build-obj/test_umenu_cache";
+    in4::ClearUniversalCache(cacheDir);
+    assert(in4::SanitizeServerId("../evil").empty());
+    assert(!in4::SaveUniversalCache(cacheDir, "../evil", hash, 3, 0, raw));
+    assert(in4::SaveUniversalCache(cacheDir, "unit_srv", hash, 3, 0, raw));
+
+    in4::UniversalMenu loadedMenu;
+    std::string loadedRaw;
+    assert(in4::LoadUniversalCache(cacheDir, "unit_srv", hash, static_cast<int>(raw.size()), loadedMenu, loadedRaw));
+    assert(loadedRaw == raw && loadedMenu.serverId == "unit_srv");
+    assert(!in4::LoadUniversalCache(cacheDir, "unit_srv", "00000000", static_cast<int>(raw.size()), loadedMenu, loadedRaw));
+    assert(in4::ClearUniversalCache(cacheDir) == 1);
+    std::error_code ec;
+    std::filesystem::remove_all(cacheDir, ec);
+}
+
+static void TestUniversalIniAndDualModeFlow() {
+    in4::UniversalMenu cfgMenu;
+    std::string err;
+    assert(in4::LoadUniversalConfigIniFromFile(IN4_UNIVERSAL_CFG_PATH, cfgMenu, err));
+    assert(cfgMenu.serverId == "demo_universal");
+    assert(cfgMenu.pages.size() >= 3);
+    assert(cfgMenu.FindPage("general") != nullptr);
+    assert(cfgMenu.FindPage("admin") != nullptr && cfgMenu.FindPage("admin")->adminOnly);
+
+    // Universal mode HELLO (shopVer=0, ultVer=0, caps=umenu, admin=1)
+    in4::ShopCatalog emptyShop;
+    in4::AppState st;
+    assert(in4::HandleWireMessage("\x01IN4|HELLO|2|0|umenu|0|1", emptyShop, st, 1.0) == in4::ParseResult::Consumed);
+    assert(st.connected && st.hasUmenuCap && !st.HasIn4DeepCaps() && st.IsAdmin());
+    assert(st.ActiveMode() == in4::UiMode::Universal);
+    assert(!st.shopVerMismatch && !st.ultVerMismatch);
+
+    // UMV + template expansion
+    assert(in4::HandleWireMessage("\x01IN4|UMV|map|crossfire", emptyShop, st, 1.1) == in4::ParseResult::Consumed);
+    assert(in4::HandleWireMessage("\x01IN4|UMV|players|4/8", emptyShop, st, 1.1) == in4::ParseResult::Consumed);
+    assert(in4::ExpandUniversalVars("图:{map} 人:{players} 未知:{foo}", st.umenu.vars) == "图:crossfire 人:4/8 未知:---");
+
+    // UMA toast + UMOPEN
+    assert(in4::HandleWireMessage("\x01IN4|UMA|1|1|测试提示", emptyShop, st, 1.2) == in4::ParseResult::Consumed);
+    assert(st.toast.active && st.toast.isWarn && st.toast.text == "测试提示");
+    assert(in4::HandleWireMessage("\x01IN4|UMOPEN|general", emptyShop, st, 1.3) == in4::ParseResult::Consumed);
+    assert(st.openRequested && st.openTarget == in4::PanelId::Universal && st.umenu.pendingOpenPage == "general");
+
+    // UMVCLR & CLOSE|umenu
+    assert(in4::HandleWireMessage("\x01IN4|UMVCLR", emptyShop, st, 1.4) == in4::ParseResult::Consumed);
+    assert(st.umenu.vars.empty());
+    assert(in4::HandleWireMessage("\x01IN4|CLOSE|umenu", emptyShop, st, 1.5) == in4::ParseResult::Consumed);
+    assert(st.closeRequested);
+
+    // Hybrid mode (In4 Deep + Universal)
+    assert(in4::HandleWireMessage("\x01IN4|HELLO|2|1|buy,ult,umenu|1|0", emptyShop, st, 1.6) == in4::ParseResult::Consumed);
+    assert(st.hasBuyCap && st.hasUltCap && st.hasUmenuCap && st.ActiveMode() == in4::UiMode::In4Deep);
+
+    // Encoders
+    assert(in4::EncodeUcmdHit("4f9f2cab") == ".in4_ucmd hit 4f9f2cab");
+    assert(in4::EncodeUcmdHit("invalid").empty());
+    assert(in4::EncodeUcmdPull("4f9f2cab", 5) == ".in4_ucmd pull 4f9f2cab 5");
+    assert(in4::EncodeUcmdAct("reload_menu") == ".in4_ucmd act reload_menu");
+    assert(in4::EncodeUcmdAct("bad;id").empty());
+    assert(in4::EncodeUcmdSync() == ".in4_ucmd sync");
+}
+
 int main() {
     TestIsolationAndIgnored();
     TestUtf8SafeTruncation();
@@ -293,6 +517,10 @@ int main() {
     TestAwCatalogAndProtocolV3Flow();
     TestWmCatalogAndProtocolV4Flow();
     TestXpCatalogAndProtocolV5Flow();
+    TestCommandSecurityWhitelist();
+    TestDynamicGlyphTracker();
+    TestUniversalCodecAndChunkCache();
+    TestUniversalIniAndDualModeFlow();
     {
         in4::MapCatalog mc;
         std::string err;
@@ -364,6 +592,6 @@ int main() {
         assert(in4::EncodePadmHeal(0) == ".in4_cmd padm heal 0");
     }
     TestAdaptivePanelLayout();
-    std::cout << "in4_protocol_tests (v2.8.0): ALL PASSED\n";
+    std::cout << "in4_protocol_tests (v3.0.0-universal): ALL PASSED\n";
     return 0;
 }

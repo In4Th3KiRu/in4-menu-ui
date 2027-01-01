@@ -1,7 +1,22 @@
 # HANDOFF.md — `in4-menu-ui` 架构交接与模板适配指南
 
-> 最后更新：`2027-01-01` | 当前版本：**`v2.8.0`**（6 标签页管理员控制台：对齐网页管理台支持实时编辑玩家等级/转生/经验/转生币/金币/18 组专精/28 把觉醒/大招特效）
+> 最后更新：`2027-01-01` | 当前分支：**`feat/universal-menu`（`v3.0.0-universal`）**（双模式全服通用版：兼容既有 `v2.8.0` In4 深度面板 + `In4UniversalMenu.as` 声明式菜单引擎 + 分片缓存 + 动态补字库 + 命令安全白名单）
 > **必读前置**：动手修改或基于本模板二开前，请先阅读 [AGENTS.md](./AGENTS.md)。
+
+### v3.0.0-universal 新增模块（`feat/universal-menu`）
+
+| 路径 | 职责 |
+|---|---|
+| `src/in4_cmd_guard.h/.cpp` | 客户端命令安全白名单（默认拒绝危险控制台命令与注入字符，保护 `.sdiv_*` 与 `.in4_hello`） |
+| `src/in4_font.h/.cpp` | 运行时 BMP 动态补字库追踪器（防 `?` 缺字，节流重建图集，上限 `8192`） |
+| `src/in4_umenu.h/.cpp` | 通用声明式菜单数据模型、FNV-1a / Base64URL、TSV 清单与 INI 配置解析、分片重组、`in4_cache/*.umenu` 磁盘缓存、变量展开 |
+| `src/ui_universal.h/.cpp` | 通用声明式 UI 渲染器（8 类控件、3 种布局、同步进度条、二次确认、白名单拦截徽标） |
+| `server/In4UniversalMenu.as` | 任意 Sven Co-op 5.26 服务器通用服务端引擎（Public/Admin 双清单、自动 `mapvote` 加载、实时 `UMV` 变量、热重载） |
+| `server/in4_universal_menu.cfg` | 通用菜单声明式配置模板（UTF-8 / 纯 LF） |
+| `server/README.md` | 第三方服主 3 步部署与扩展指南 |
+
+- 新增控制台命令：`in4_ui_umenu_clear_cache`（清空 `in4_cache/*.umenu`）。
+- 已顺手修复：`shd_blur.cpp` 还原 `GL_READ_BUFFER`、`plugin_main.cpp` `CanSafelyOpenPanel()` 不再强依赖 `catalog/*.json`、`HUD_VidInit()` 跨服重置会话并保留 `userOptedOut`、`GetVersion()` 同步为 `v3.0.0-universal`。
 
 ---
 
