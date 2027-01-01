@@ -232,6 +232,7 @@ item = confirm|Reset Data|Clear FX settings (5s confirm)|say !fxreset|0|red|
 
 - **Flags (5th field, comma-separated)**: `0`, `close`, `admin`, `act`.
 - **Built-in vars**: `{map}`, `{players}`, `{server}`, `{plugins}`, `{input}`.
+- **Inline bilingual text (optional)**: Any label, subtitle, description, or placeholder supports `中文;;English` (e.g. `item = cmd|商店;;Open Shop|打开商店;;Browse weapons|say !buy|close|green|`). Built-in templates and scanner-generated menus already ship with full English translations client-side.
 
 ### Method D — Deep AngelScript SDK (`In4UniversalEmit.as`)
 Include `In4UniversalEmit.as` in your plugin to push live `{var}` KPIs, update `toggle` pills, pop bottom toasts, or open specific pages (zero hooks, zero `$s_*`, zero HUD channels 1–4, zero traffic for inactive players):

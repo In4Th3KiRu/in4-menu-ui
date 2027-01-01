@@ -236,6 +236,7 @@ item = confirm|重置个人数据|清空当前特效配置 (5s 确认)|say !fxre
 
 - **常用 `flags`（第 5 列，逗号分隔）**：`0`（无）、`close`（执行后自动关闭面板）、`admin`（仅管理员可见并独立编译下发）、`act`（配合 `act:<id>` 调用服务端自定义动作）。
 - **内置实时变量**：`{map}`（当前地图）、`{players}`（在线人数）、`{server}`（服务器名）、`{plugins}`（已加载插件数）、`{input}`（仅 `input` 控件用户输入）。
+- **自定义双语文案（可选）**：任意标题/说明/占位提示均可写成 `中文;;English`（例如 `item = cmd|商店;;Open Shop|打开商店;;Browse weapons|say !buy|close|green|`）；内置模板与扫描脚本生成的所有文案已自带完整英文映射，玩家点击右下角 **`中文 / EN`** 即可整页即时切换。
 
 ### 方式 D：插件源码深度联动（第 3 层 `In4UniversalEmit.as` SDK）
 如果你是插件作者或会写 AngelScript，可以把 `server/In4UniversalEmit.as` 放到 `svencoop/scripts/plugins/`，在你的插件顶部 `#include` 即可实时推送变量、切换开关、弹底部提示或直接唤起指定菜单页（**零 hook、零 `$s_*`、零 HUD 通道占用、未启用玩家零发包**）：

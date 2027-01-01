@@ -2,6 +2,7 @@
 #include "in4_cmd_guard.h"
 #include "in4_config.h"
 #include "in4_font.h"
+#include "in4_i18n.h"
 #include "in4_net.h"
 #include "in4_showmenu.h"
 #include "in4_umenu.h"
@@ -569,6 +570,68 @@ static void TestShowMenuParserAndConfig() {
     std::remove(tmpCfg.c_str());
 }
 
+static void TestUniversalI18n() {
+    auto hasNonAscii = [](const std::string& s) {
+        for (unsigned char c : s) {
+            if (c >= 0x80u) return true;
+        }
+        return false;
+    };
+
+    // 1. Inline bilingual syntax "中文;;English"
+    assert(in4::LocalizeUniversalText("打开商店;;Open Shop", false) == "打开商店");
+    assert(in4::LocalizeUniversalText("打开商店;;Open Shop", true) == "Open Shop");
+    assert(in4::LocalizeUniversalText("仅英文;;", false) == "仅英文");
+    assert(in4::LocalizeUniversalText("仅英文;;", true) == "仅英文");
+
+    // 2. Bilingual section header cleaning
+    assert(in4::LocalizeUniversalText("SERVER STATUS / 实时状态", true) == "SERVER STATUS");
+    assert(in4::LocalizeUniversalText("SERVER STATUS / 实时状态", false) == "SERVER STATUS / 实时状态");
+    assert(in4::LocalizeUniversalText("VOTING / 换图与投票", true) == "VOTING");
+    assert(in4::LocalizeUniversalText("PLAYER MANAGEMENT / 官方玩家管理", true) == "PLAYER MANAGEMENT");
+
+    // 3. Dynamic patterns
+    assert(in4::LocalizeUniversalText("实时状态与基础指令（已安装 11 个插件）", true) == "Live status & essential commands (11 plugins loaded)");
+    assert(in4::LocalizeUniversalText("插件独立功能页（共 17 条指令，支持搜索）", true) == "Dedicated plugin page (17 commands, searchable)");
+    assert(in4::LocalizeUniversalText("管理员插件独立页（共 24 条指令，支持搜索）", true) == "Admin plugin page (24 commands, searchable)");
+    assert(in4::LocalizeUniversalText("触发插件指令 !mycmd", true) == "Run plugin command !mycmd");
+    assert(in4::LocalizeUniversalText("输入参数后执行 !setval", true) == "Enter args to run !setval");
+    assert(in4::LocalizeUniversalText("执行 !ping", true) == "Run !ping");
+
+    // 4. Every text field of server/in4_universal_menu.cfg must have ZERO leftover non-ASCII in EN mode.
+    in4::UniversalMenu cfgMenu;
+    std::string err;
+    assert(in4::LoadUniversalConfigIniFromFile(IN4_UNIVERSAL_CFG_PATH, cfgMenu, err));
+    auto checkClean = [&](const std::string& raw, const char* ctx) {
+        if (raw.empty()) return;
+        std::string en = in4::LocalizeUniversalText(raw, true);
+        if (hasNonAscii(en)) {
+            std::cerr << "[I18N LEFTOVER] " << ctx << ": raw='" << raw << "' -> en='" << en << "'\n";
+            assert(false);
+        }
+    };
+    checkClean(cfgMenu.title, "menu.title");
+    checkClean(cfgMenu.subtitle, "menu.subtitle");
+    checkClean(cfgMenu.badge, "menu.badge");
+    checkClean(cfgMenu.footerHint, "menu.footerHint");
+    for (const auto& pg : cfgMenu.pages) {
+        checkClean(pg.kicker, "pg.kicker");
+        checkClean(pg.title, "pg.title");
+        checkClean(pg.desc, "pg.desc");
+        checkClean(pg.cmdHint, "pg.cmdHint");
+        for (const auto& sec : pg.sections) {
+            checkClean(sec.title, "sec.title");
+            for (const auto& it : sec.items) {
+                checkClean(it.label, "it.label");
+                checkClean(it.sub, "it.sub");
+                if (it.kind == in4::UniversalItemKind::Input || it.kind == in4::UniversalItemKind::Kpi || it.kind == in4::UniversalItemKind::Map) {
+                    checkClean(it.extra, "it.extra");
+                }
+            }
+        }
+    }
+}
+
 int main() {
     TestIsolationAndIgnored();
     TestUtf8SafeTruncation();
@@ -653,6 +716,7 @@ int main() {
         assert(in4::EncodePadmHeal(0) == ".in4_cmd padm heal 0");
     }
     TestAdaptivePanelLayout();
+    TestUniversalI18n();
     std::cout << "in4_protocol_tests (v3.0.0-universal): ALL PASSED\n";
     return 0;
 }

@@ -1,5 +1,6 @@
 #include "ui_universal.h"
 #include "in4_cmd_guard.h"
+#include "in4_i18n.h"
 #include "in4_net.h"
 #include <algorithm>
 #include <cctype>
@@ -44,12 +45,29 @@ std::string ToLowerStr(std::string_view s) {
     return out;
 }
 
+std::string ResolveDisplayText(std::string_view raw, const std::map<std::string, std::string>& vars) {
+    const bool en = IsEnglishUi();
+    std::string loc = LocalizeUniversalText(raw, en);
+    std::string exp = ExpandUniversalVars(loc, vars);
+    if (en) {
+        std::string post = LocalizeUniversalText(exp, true);
+        if (post != exp) return post;
+    }
+    return exp;
+}
+
 bool MatchesSearch(const UniversalItem& it, const std::string& lowerNeedle) {
     if (lowerNeedle.empty()) return true;
+    const bool en = IsEnglishUi();
     if (ToLowerStr(it.label).find(lowerNeedle) != std::string::npos) return true;
     if (ToLowerStr(it.sub).find(lowerNeedle) != std::string::npos)   return true;
     if (ToLowerStr(it.extra).find(lowerNeedle) != std::string::npos) return true;
     if (ToLowerStr(it.cmd).find(lowerNeedle) != std::string::npos)   return true;
+    if (en) {
+        if (ToLowerStr(LocalizeUniversalText(it.label, true)).find(lowerNeedle) != std::string::npos) return true;
+        if (ToLowerStr(LocalizeUniversalText(it.sub, true)).find(lowerNeedle) != std::string::npos)   return true;
+        if (ToLowerStr(LocalizeUniversalText(it.extra, true)).find(lowerNeedle) != std::string::npos) return true;
+    }
     return false;
 }
 
@@ -229,10 +247,10 @@ void RenderHomeGrid(const UniversalMenu& menu,
         dl->AddRectFilled(cp, ImVec2(cp.x + barW, cMax.y), accent);
         dl->AddRect(cp, cMax, bdr, 0.0f, 0, hovered ? std::max(1.5f, ShdS(1.5f)) : 1.0f);
 
-        std::string kicker = ExpandUniversalVars(pg.kicker, state.umenu.vars);
-        std::string title  = ExpandUniversalVars(pg.title, state.umenu.vars);
-        std::string desc   = ExpandUniversalVars(pg.desc, state.umenu.vars);
-        std::string hint   = ExpandUniversalVars(pg.cmdHint, state.umenu.vars);
+        std::string kicker = ResolveDisplayText(pg.kicker, state.umenu.vars);
+        std::string title  = ResolveDisplayText(pg.title, state.umenu.vars);
+        std::string desc   = ResolveDisplayText(pg.desc, state.umenu.vars);
+        std::string hint   = ResolveDisplayText(pg.cmdHint, state.umenu.vars);
 
         const char* badgeTxt = pg.adminOnly ? "ADMIN" : UiTr("进入", "Open");
         float bw = CalcPillWidth(badgeTxt);
@@ -369,7 +387,8 @@ void RenderSubPage(const UniversalPage& pg,
         if (visible.empty()) continue;
 
         if (!sec.title.empty()) {
-            ImGui::TextColored(ImColor(theme::kAmber).Value, "%s", sec.title.c_str());
+            const std::string secTitle = ResolveDisplayText(sec.title, state.umenu.vars);
+            ImGui::TextColored(ImColor(theme::kAmber).Value, "%s", secTitle.c_str());
         }
 
         const int cols = (pg.layout == UniversalLayout::List) ? 1 : std::clamp(sec.cols, 1, 6);
@@ -409,8 +428,8 @@ void RenderSubPage(const UniversalPage& pg,
                 ImGui::PushID(static_cast<int>(si * 2048 + idx));
                 ImGui::SetCursorScreenPos(p);
 
-                const std::string labelExp = ExpandUniversalVars(it.label, state.umenu.vars);
-                const std::string subExp   = ExpandUniversalVars(it.sub, state.umenu.vars);
+                const std::string labelExp = ResolveDisplayText(it.label, state.umenu.vars);
+                const std::string subExp   = ResolveDisplayText(it.sub, state.umenu.vars);
                 const ImU32 accent = AccentToCol(it.accent);
                 const float textMaxW = std::max(ShdS(40.0f), cw - ShdS(22.0f));
 
@@ -427,7 +446,7 @@ void RenderSubPage(const UniversalPage& pg,
                         RenderCardTooltip(labelExp, subExp, "");
                     }
                 } else if (it.kind == UniversalItemKind::Kpi) {
-                    const std::string valExp = ExpandUniversalVars(it.extra.empty() ? it.sub : it.extra, state.umenu.vars);
+                    const std::string valExp = ResolveDisplayText(it.extra.empty() ? it.sub : it.extra, state.umenu.vars);
                     bool titleTrunc = false, valTrunc = false;
                     const std::string labelDraw = TruncateUtf8ToWidth(labelExp, textMaxW, &titleTrunc);
                     const std::string valDraw   = TruncateUtf8ToWidth(valExp, textMaxW, &valTrunc);
@@ -453,7 +472,10 @@ void RenderSubPage(const UniversalPage& pg,
                     const float btnW = ShdS(62.0f);
                     ImGui::SetCursorScreenPos(ImVec2(p.x + ShdS(12.0f), ctrlY));
                     ImGui::SetNextItemWidth(std::max(ShdS(70.0f), cw - btnW - ShdS(30.0f)));
-                    const bool enterHit = ImGui::InputTextWithHint("##uinp", it.extra.empty() ? UiTr("输入内容...", "Enter text...") : it.extra.c_str(),
+                    const std::string hintLoc = it.extra.empty()
+                        ? std::string(UiTr("输入内容...", "Enter text..."))
+                        : ResolveDisplayText(it.extra, state.umenu.vars);
+                    const bool enterHit = ImGui::InputTextWithHint("##uinp", hintLoc.c_str(),
                                                                    buf, sizeof(buf), ImGuiInputTextFlags_EnterReturnsTrue);
                     bufStr = buf;
                     ImGui::SetCursorScreenPos(ImVec2(pMax.x - btnW - ShdS(10.0f), ctrlY));
@@ -523,7 +545,7 @@ void RenderSubPage(const UniversalPage& pg,
                     const std::string titleTxt = isArmed ? UiTr("再次点击确认 (5s)", "Click again (5s)") : labelExp;
                     bool titleTrunc = false, subTrunc = false;
                     const std::string titleDraw = TruncateUtf8ToWidth(titleTxt, std::max(ShdS(40.0f), textMaxW - pillReserve), &titleTrunc);
-                    const std::string subSource = (pg.layout != UniversalLayout::Maps) ? subExp : it.extra;
+                    const std::string subSource = (pg.layout != UniversalLayout::Maps) ? subExp : ResolveDisplayText(it.extra, state.umenu.vars);
                     const std::string subDraw   = TruncateUtf8ToWidth(subSource, textMaxW, &subTrunc);
 
                     dl->AddRectFilled(p, pMax, bg);
@@ -651,11 +673,11 @@ bool RenderUniversalPanel(const UniversalMenu& fallbackMenu,
         std::snprintf(pillBuf, sizeof(pillBuf), "%s", UiTr("通用独立模式", "Standalone"));
     }
 
-    std::string hdrTitle = curPage ? ExpandUniversalVars(curPage->title, state.umenu.vars)
-                                   : ExpandUniversalVars(menu.title, state.umenu.vars);
-    std::string hdrKicker = curPage ? ExpandUniversalVars(curPage->kicker, state.umenu.vars)
-                                    : ExpandUniversalVars(menu.subtitle, state.umenu.vars);
-    std::string rightBadge = ExpandUniversalVars(menu.badge, state.umenu.vars);
+    std::string hdrTitle = curPage ? ResolveDisplayText(curPage->title, state.umenu.vars)
+                                   : ResolveDisplayText(menu.title, state.umenu.vars);
+    std::string hdrKicker = curPage ? ResolveDisplayText(curPage->kicker, state.umenu.vars)
+                                    : ResolveDisplayText(menu.subtitle, state.umenu.vars);
+    std::string rightBadge = ResolveDisplayText(menu.badge, state.umenu.vars);
     if (rightBadge.empty()) rightBadge = menu.serverId;
 
     bool backToIn4Home = false;
@@ -761,8 +783,9 @@ bool RenderUniversalPanel(const UniversalMenu& fallbackMenu,
 
     const float footY = ImGui::GetCursorScreenPos().y + ShdS(6.0f);
     DrawShdPanelFooter(dl, innerLeft, innerRight, footY, state, nowSec,
-                       IsEnglishUi() ? "[O]/[ESC] Close  |  !umenu on/off toggle UI"
-                                     : (menu.footerHint.empty() ? "[O]/[ESC] 关闭  |  通用安全白名单已启用" : menu.footerHint.c_str()));
+                       menu.footerHint.empty()
+                           ? UiTr("[O]/[ESC] 关闭  |  通用安全白名单已启用", "[O]/[ESC] Close  |  Whitelist enabled")
+                           : ResolveDisplayText(menu.footerHint, state.umenu.vars).c_str());
     ImGui::End();
     return backToIn4Home;
 }

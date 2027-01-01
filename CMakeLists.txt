@@ -11,6 +11,7 @@ add_library(in4_core STATIC
     src/in4_net.cpp
     src/in4_cmd_guard.cpp
     src/in4_font.cpp
+    src/in4_i18n.cpp
     src/in4_showmenu.cpp
     src/in4_umenu.cpp
     src/catalog_loader.cpp
