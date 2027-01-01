@@ -297,14 +297,22 @@ int main() {
         in4::MapCatalog mc;
         std::string err;
         assert(in4::LoadMapCatalogFromFile(IN4_MAPS_CATALOG_PATH, mc, err));
-        assert(mc.maps.size() == 471);
+        assert(mc.maps.size() == 506);
+        int hlCount = 0;
+        for (const auto& m : mc.maps) {
+            if (m.cat == 9) ++hlCount;
+        }
+        assert(hlCount == 35);
     }
     {
         in4::FarmCatalog fc;
         in4::ShopCatalog shop; in4::AppState st;
         std::string err;
         assert(in4::LoadFarmCatalogFromFile(IN4_FARM_CATALOG_PATH, fc, err));
-        assert(fc.features.size() == 15 && fc.tuning.size() == 7 && fc.traits.size() == 50 && fc.events.size() == 4);
+        assert(fc.features.size() == 15 && fc.tuning.size() == 7 && fc.traits.size() == 50 && fc.events.size() == 12);
+        for (int i = 0; i < 12; ++i) {
+            assert(fc.events[static_cast<size_t>(i)].id == i + 1);
+        }
         assert(in4::HandleWireMessage("\x01IN4|FM1|3|2|1|1|100|32767|95|0|0", shop, st, 1.0) == in4::ParseResult::Consumed);
         assert(st.farm.valid && st.farm.mode == 2 && st.farm.tuned && st.farm.farmPct == 100 && st.farm.IsOptOn(14) && st.farm.IsTraitOn(50));
         assert(in4::HandleWireMessage("\x01IN4|FM2|3|18|40|22|150|1|2|1|0|3|5|12|14|420|2048", shop, st, 1.1) == in4::ParseResult::Consumed);
@@ -323,6 +331,6 @@ int main() {
         assert(st.farm.onlinePlayersSeq == 8 && st.farm.onlinePlayers.empty());
     }
     TestAdaptivePanelLayout();
-    std::cout << "in4_protocol_tests (v2.6.0): ALL PASSED\n";
+    std::cout << "in4_protocol_tests (v2.7.0): ALL PASSED\n";
     return 0;
 }

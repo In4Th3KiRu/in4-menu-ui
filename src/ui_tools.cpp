@@ -74,6 +74,7 @@ void DrawSection(const char* title, const ToolBtn* btns, int count, int cols,
 } // namespace
 
 ToolsNavAction RenderToolsPanel(AppState& state,
+                                size_t mapCount,
                                 double nowSec,
                                 SendCmdFn sendCmd,
                                 bool* requestClose,
@@ -140,15 +141,21 @@ ToolsNavAction RenderToolsPanel(AppState& state,
     DrawSection("AUDIO FEEDBACK / 个人击杀与命中音效", kSfx, 5, 5, state, nowSec, sendCmd, requestClose, nav, aw, 300);
     ImGui::Dummy(ImVec2(aw, ShdS(8.0f)));
 
-    static const ToolBtn kWorld[] = {
-        { "提名地图 (nom · 371图)",  "打开图形化搜索提名面板", "",        false, ToolsNavAction::OpenMaps, theme::kGreen  },
+    char nomLabel[64];
+    if (mapCount > 0) std::snprintf(nomLabel, sizeof(nomLabel), "提名地图 (nom · %u图)", static_cast<unsigned>(mapCount));
+    else std::snprintf(nomLabel, sizeof(nomLabel), "提名地图 (nom)");
+
+    const ToolBtn kWorld[] = {
+        { nomLabel,                  "打开图形化搜索提名面板", "",        false, ToolsNavAction::OpenMaps, theme::kGreen  },
         { "换图投票 (rtv)",          "沿用经典文字投票菜单",   "rtv",     true,  ToolsNavAction::None,     theme::kRed    },
+        { "取消投票 (unrtv)",        "撤回当前换图投票",       "unrtv",   false, ToolsNavAction::None,     theme::kAmber  },
+        { "挂机状态 (!afk)",         "查询活跃与挂机人数",     "!afk",    false, ToolsNavAction::None,     theme::kOrange },
         { "导演事件 (!event)",       "查看当前事件与倒计时",   "!event",  false, ToolsNavAction::None,     theme::kAmber  },
         { "怪物血条 (!hpbar)",       "查看头顶血条状态",       "!hpbar",  false, ToolsNavAction::None,     theme::kHairline },
         { "在线等级榜 (!xp top)",    "查看当前玩家等级排行",   "!xp top", false, ToolsNavAction::None,     theme::kGreen  },
-        { "暗黑怪潮管理 (!farm)",    "管理员控制台 (二次鉴权)", "",        false, ToolsNavAction::OpenFarm, theme::kRed    },
+        { "暗黑怪潮管理 (!farm)",    "管理员控制台 (二次鉴权)", "",       false, ToolsNavAction::OpenFarm, theme::kRed    },
     };
-    DrawSection("WORLD & VOTE / 地图提名、投票与战场管理", kWorld, 6, 3, state, nowSec, sendCmd, requestClose, nav, aw, 400);
+    DrawSection("WORLD & VOTE / 地图提名、投票与战场管理", kWorld, 8, 4, state, nowSec, sendCmd, requestClose, nav, aw, 400);
 
     ImGui::EndChild();
 

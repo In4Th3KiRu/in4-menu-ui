@@ -76,25 +76,34 @@ bool RenderMapsPanel(const MapCatalog& catalog,
     // Quick action bar + search box on right
     const float barH = ShdS(28.0f);
     const float barY = ImGui::GetCursorScreenPos().y;
-    if (ImGui::Button("随机提名 (rnom)", ImVec2(ShdS(142.0f), barH))) {
+    const float barGap = ShdS(6.0f);
+    if (ImGui::Button("随机提名 (rnom)", ImVec2(ShdS(118.0f), barH))) {
         SendMapCmd(state, nowSec, sendCmd, "rnom", "已发送随机提名: rnom");
     }
-    ImGui::SameLine(0.0f, ShdS(8.0f));
-    if (ImGui::Button("取消我的提名 (unnom)", ImVec2(ShdS(172.0f), barH))) {
+    ImGui::SameLine(0.0f, barGap);
+    if (ImGui::Button("取消提名 (unnom)", ImVec2(ShdS(128.0f), barH))) {
         SendMapCmd(state, nowSec, sendCmd, "unnom", "已发送取消提名: unnom");
     }
-    ImGui::SameLine(0.0f, ShdS(8.0f));
-    if (ImGui::Button("查看已提名 (listnom)", ImVec2(ShdS(168.0f), barH))) {
+    ImGui::SameLine(0.0f, barGap);
+    if (ImGui::Button("已提名 (listnom)", ImVec2(ShdS(122.0f), barH))) {
         SendMapCmd(state, nowSec, sendCmd, "listnom", "已查询当前提名列表: listnom");
     }
-    ImGui::SameLine(0.0f, ShdS(8.0f));
+    ImGui::SameLine(0.0f, barGap);
     ImGui::PushStyleColor(ImGuiCol_Button, GlassCol(255, 90, 82, 0.35f));
-    if (ImGui::Button("发起换图投票 (rtv)", ImVec2(ShdS(160.0f), barH))) {
+    if (ImGui::Button("投票 (rtv)", ImVec2(ShdS(88.0f), barH))) {
         SendMapCmd(state, nowSec, sendCmd, "rtv", "已发起投票: rtv", true, requestClose);
     }
     ImGui::PopStyleColor();
+    ImGui::SameLine(0.0f, barGap);
+    if (ImGui::Button("撤票 (unrtv)", ImVec2(ShdS(100.0f), barH))) {
+        SendMapCmd(state, nowSec, sendCmd, "unrtv", "已取消换图投票: unrtv");
+    }
+    ImGui::SameLine(0.0f, barGap);
+    if (ImGui::Button("挂机 (!afk)", ImVec2(ShdS(96.0f), barH))) {
+        SendMapCmd(state, nowSec, sendCmd, "!afk", "已查询挂机状态: !afk");
+    }
 
-    const float searchW = ShdS(250.0f);
+    const float searchW = ShdS(220.0f);
     ImGui::SetCursorScreenPos(ImVec2(innerRight - searchW, barY));
     ImGui::SetNextItemWidth(searchW);
     ImGui::InputTextWithHint("##map_search", "搜索地图名（如 osprey / dy_ / fi_）...", g_mapSearch, sizeof(g_mapSearch));
@@ -177,7 +186,7 @@ bool RenderMapsPanel(const MapCatalog& catalog,
         ImVec2 pMax(p.x + cw, p.y + ch);
 
         bool hov = ImGui::IsMouseHoveringRect(p, pMax);
-        ImU32 accent = (m.cat == 0) ? theme::kGreen : (m.cat == 1 ? theme::kOrange : (m.cat == 2 ? IM_COL32(75, 165, 255, 255) : theme::kHairline));
+        ImU32 accent = (m.cat == 0) ? theme::kGreen : (m.cat == 9 ? theme::kAmber : (m.cat == 1 ? theme::kOrange : (m.cat == 2 ? IM_COL32(75, 165, 255, 255) : theme::kHairline)));
         gdl->AddRectFilled(p, pMax, hov ? GlassCol(245, 130, 31, 0.14f) : GlassCol(16, 20, 26, 0.24f));
         gdl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), hov ? theme::kOrange : accent);
         gdl->AddRect(p, pMax, hov ? theme::kOrange : theme::kHairline, 0.0f, 0, 1.0f);

@@ -468,6 +468,8 @@ void LoadCjkFontLocked(float bakeFontPx) {
         "管理员控制台已鉴权服务端二次保护清场怪潮模式切换停刷并清理剩余恢复按上次低压力适合人少轻松刷图标准默认强度狂暴高密度"
         "状态统计输出存活精英列出位置词条图鉴娱乐趣味仅保留战斗动态难度调节完整菜单导演事件自动暂停触发号破坏性指令带秒二次确认"
         "沿用战场管理图形化支持针锋相对蓝色行动官方精选社区扩展"
+        "主线挂机状态取消撤票换图延迟保护延长倒计时立即预设默认开启关闭再次确认挑战增益空袭泄漏断电惊魂异常赏金礼盒纳米修复弹药狂潮"
+        "撤回活跃人数查询"
     );
     builder.AddText(
         "经验值与转生等级转生币立即需保留全部技能漏斗池强化血量护甲最大生命档已满级"
@@ -681,7 +683,7 @@ void RenderOverlayFrame(HDC hdc) {
                 g_state.activePanel = in4::PanelId::Home;
             }
         } else if (g_state.activePanel == in4::PanelId::Tools) {
-            auto nav = in4::RenderToolsPanel(g_state, NowSec(), &EngineSendClientCmd, &closeReq, blurTexId);
+            auto nav = in4::RenderToolsPanel(g_state, g_mapCatalog.maps.size(), NowSec(), &EngineSendClientCmd, &closeReq, blurTexId);
             if (nav == in4::ToolsNavAction::BackToHome) {
                 g_state.activePanel = in4::PanelId::Home;
             } else if (nav == in4::ToolsNavAction::OpenMaps && g_mapsLoaded) {

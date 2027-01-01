@@ -16,6 +16,7 @@ char   g_traitSearch[64] = "";
 double g_farmSayCooldown = 0.0;
 double g_clearConfirmUntil = 0.0;
 double g_sweepConfirmUntil = 0.0;
+double g_cdNowConfirmUntil = 0.0;
 int    g_wmTargetSlot = 0;  // 0 = all online players, 1..32 = specific player slot
 int    g_wmSelectedGrp = 0; // 0..17 weapon mastery group index
 double g_wmGrpConfirmUntil = 0.0;
@@ -62,6 +63,8 @@ void FireSayAdmin(AppState& state, double nowSec, SendCmdFn sendCmd, const char*
 void RenderOverviewTab(const FarmCatalog& catalog, AppState& state, double nowSec, SendCmdFn sendCmd, float innerW, float bodyH) {
     const FarmSnapshot& fm = state.farm;
     const bool canCtrl = state.connected && fm.valid && !state.pendingFarmLock;
+    ImGui::BeginChild("##farm_overview_body", ImVec2(innerW, bodyH), false);
+    const float aw = ImGui::GetContentRegionAvail().x;
     ImDrawList* dl = ImGui::GetWindowDrawList();
     const float gap = ShdS(8.0f);
     const float barW = std::max(3.0f, ShdS(3.0f));
@@ -69,7 +72,7 @@ void RenderOverviewTab(const FarmCatalog& catalog, AppState& state, double nowSe
     // Mode Selector Row
     ImGui::TextColored(ImColor(theme::kAmber).Value, "LIGHTFARM MODE / 暗黑怪潮模式（实时状态: %s）", fm.valid ? ModeLabel(fm) : "等待同步");
     const char* mNames[4] = { "暂停 / 关闭", "低负载", "标准模式", "狂潮模式" };
-    const float mw = std::floor((innerW - gap * 3.0f) / 4.0f);
+    const float mw = std::floor((aw - gap * 3.0f) / 4.0f);
     if (!canCtrl) ImGui::BeginDisabled();
     for (int m = 0; m < 4; ++m) {
         if (m > 0) ImGui::SameLine(0.0f, gap);
@@ -83,11 +86,11 @@ void RenderOverviewTab(const FarmCatalog& catalog, AppState& state, double nowSe
     }
     if (!canCtrl) ImGui::EndDisabled();
 
-    ImGui::Dummy(ImVec2(innerW, ShdS(6.0f)));
+    ImGui::Dummy(ImVec2(aw, ShdS(6.0f)));
 
     // Live Telemetry Strip (5 compact cards)
     const float statH = ShdS(60.0f);
-    const float sw = (innerW - gap * 4.0f) / 5.0f;
+    const float sw = (aw - gap * 4.0f) / 5.0f;
     char s0[48], s1[48], s2[48], s3[48], s4[48];
     std::snprintf(s0, sizeof(s0), "%d / %d (跟%d)", fm.live, fm.cap, fm.tracked);
     std::snprintf(s1, sizeof(s1), "%d / %d", fm.entCur, fm.entMax);
@@ -114,10 +117,10 @@ void RenderOverviewTab(const FarmCatalog& catalog, AppState& state, double nowSe
         ImGui::Dummy(ImVec2(sw, statH));
     }
 
-    ImGui::Dummy(ImVec2(innerW, ShdS(8.0f)));
+    ImGui::Dummy(ImVec2(aw, ShdS(8.0f)));
 
-    // Director Events with FULL EFFECT DESCRIPTIONS
-    ImGui::TextColored(ImColor(theme::kAmber).Value, "DIRECTOR EVENTS / 导演事件控制（点击立即在全图触发）：");
+    // Director Events (12 total: 8 positive + 4 challenge) in compact 3-column grid
+    ImGui::TextColored(ImColor(theme::kAmber).Value, "DIRECTOR EVENTS / 导演事件控制（点击立即在全图触发，8 项增益 + 4 项挑战）：");
     if (ImGui::Button("开启自动事件 (5~7m)", ImVec2(ShdS(180.0f), ShdS(28.0f)))) FireSayAdmin(state, nowSec, sendCmd, "!event on");
     ImGui::SameLine(0.0f, gap);
     if (ImGui::Button("暂停自动事件", ImVec2(ShdS(136.0f), ShdS(28.0f)))) FireSayAdmin(state, nowSec, sendCmd, "!event off");
@@ -126,26 +129,33 @@ void RenderOverviewTab(const FarmCatalog& catalog, AppState& state, double nowSe
     ImGui::SameLine(0.0f, gap);
     if (ImGui::Button("词条说明广播", ImVec2(ShdS(136.0f), ShdS(28.0f)))) FireSayAdmin(state, nowSec, sendCmd, "!farm traits");
 
-    ImGui::Dummy(ImVec2(innerW, ShdS(4.0f)));
-    const float evW = (innerW - gap) * 0.5f;
-    const float evH = ShdS(60.0f);
+    ImGui::Dummy(ImVec2(aw, ShdS(4.0f)));
+    const int evCols = 3;
+    const float evW = std::floor((aw - gap * (evCols - 1)) / static_cast<float>(evCols));
+    const float evH = ShdS(54.0f);
     for (size_t i = 0; i < catalog.events.size(); ++i) {
         const FarmEventDef& ev = catalog.events[i];
-        if (i % 2 == 1) ImGui::SameLine(0.0f, gap);
+        if (i % evCols != 0) ImGui::SameLine(0.0f, gap);
         ImGui::PushID(700 + ev.id);
         ImVec2 p = ImGui::GetCursorScreenPos();
         ImVec2 pMax(p.x + evW, p.y + evH);
         bool clicked = ImGui::InvisibleButton("##ev", ImVec2(evW, evH));
         bool hov = ImGui::IsItemHovered();
-        ImU32 acc = (ev.id == 1) ? theme::kAmber : (ev.id == 2 ? IM_COL32(75, 165, 255, 255) : (ev.id == 3 ? theme::kGreen : theme::kOrange));
+        const bool isChallenge = (ev.id >= 9);
+        ImU32 acc = isChallenge ? theme::kRed
+                  : (ev.id == 1 || ev.id == 7 ? theme::kAmber
+                  : (ev.id == 2 || ev.id == 5 ? IM_COL32(75, 165, 255, 255)
+                  : (ev.id == 3 || ev.id == 6 || ev.id == 8 ? theme::kGreen : theme::kOrange)));
         dl->AddRectFilled(p, pMax, hov ? GlassCol(245, 130, 31, 0.16f) : GlassCol(16, 20, 26, 0.26f));
         dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), hov ? theme::kOrange : acc);
         dl->AddRect(p, pMax, hov ? theme::kOrange : theme::kHairline, 0.0f, 0, 1.0f);
 
         char tBuf[64];
         std::snprintf(tBuf, sizeof(tBuf), "#%d  %s", ev.id, ev.name.c_str());
-        dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(9.0f)), hov ? theme::kAmber : theme::kTextMain, tBuf);
-        dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(32.0f)), theme::kTextMuted, ev.desc.c_str());
+        dl->PushClipRect(ImVec2(p.x + ShdS(8.0f), p.y), ImVec2(pMax.x - ShdS(6.0f), pMax.y), true);
+        dl->AddText(ImVec2(p.x + ShdS(10.0f), p.y + ShdS(7.0f)), hov ? theme::kAmber : (isChallenge ? theme::kRed : theme::kTextMain), tBuf);
+        dl->AddText(ImVec2(p.x + ShdS(10.0f), p.y + ShdS(29.0f)), theme::kTextMuted, ev.desc.c_str());
+        dl->PopClipRect();
 
         if (clicked) {
             char cmd[32];
@@ -155,8 +165,52 @@ void RenderOverviewTab(const FarmCatalog& catalog, AppState& state, double nowSe
         ImGui::PopID();
     }
 
-    ImGui::Dummy(ImVec2(innerW, ShdS(10.0f)));
-    (void)bodyH;
+    ImGui::Dummy(ImVec2(aw, ShdS(10.0f)));
+    ImGui::Separator();
+    ImGui::Dummy(ImVec2(aw, ShdS(6.0f)));
+
+    // Changelevel Delay (!cd) admin controls
+    ImGui::TextColored(ImColor(theme::kAmber).Value, "CHANGELEVEL DELAY / 换图延迟保护 (!cd) 控制：");
+    const float cdW = std::floor((aw - gap * 5.0f) / 6.0f);
+    if (ImGui::Button("查看状态 (!cd)", ImVec2(cdW, ShdS(30.0f)))) FireSayAdmin(state, nowSec, sendCmd, "!cd status");
+    ImGui::SameLine(0.0f, gap);
+    if (ImGui::Button("延长 +30s", ImVec2(cdW, ShdS(30.0f)))) FireSayAdmin(state, nowSec, sendCmd, "!cd add 30");
+    ImGui::SameLine(0.0f, gap);
+    if (ImGui::Button("取消倒计时", ImVec2(cdW, ShdS(30.0f)))) FireSayAdmin(state, nowSec, sendCmd, "!cd cancel");
+    ImGui::SameLine(0.0f, gap);
+    if (ImGui::Button("开启保护", ImVec2(cdW, ShdS(30.0f)))) FireSayAdmin(state, nowSec, sendCmd, "!cd on");
+    ImGui::SameLine(0.0f, gap);
+    if (ImGui::Button("关闭保护", ImVec2(cdW, ShdS(30.0f)))) FireSayAdmin(state, nowSec, sendCmd, "!cd off");
+    ImGui::SameLine(0.0f, gap);
+    const bool cfCdNow = (nowSec < g_cdNowConfirmUntil);
+    ImGui::PushStyleColor(ImGuiCol_Button, cfCdNow ? theme::kRed : GlassCol(255, 90, 82, 0.28f));
+    if (cfCdNow) ImGui::PushStyleColor(ImGuiCol_Text, theme::kTextDark);
+    if (ImGui::Button(cfCdNow ? "再次确认: 立即换图!" : "立即换图 (!cd now)", ImVec2(cdW, ShdS(30.0f)))) {
+        if (cfCdNow) { g_cdNowConfirmUntil = 0.0; FireSayAdmin(state, nowSec, sendCmd, "!cd now"); }
+        else { g_cdNowConfirmUntil = nowSec + 5.0; }
+    }
+    if (cfCdNow) ImGui::PopStyleColor();
+    ImGui::PopStyleColor();
+
+    ImGui::Dummy(ImVec2(aw, ShdS(4.0f)));
+    ImGui::AlignTextToFramePadding();
+    ImGui::TextColored(ImColor(theme::kTextMuted).Value, "默认延迟预设:");
+    const int cdPresets[5] = { 30, 50, 75, 90, 120 };
+    const char* cdPresetLbls[5] = { "30s", "50s (默认)", "75s", "90s", "120s" };
+    for (int i = 0; i < 5; ++i) {
+        ImGui::SameLine(0.0f, gap);
+        ImGui::PushID(760 + i);
+        if (ImGui::Button(cdPresetLbls[i], ImVec2(ShdS(96.0f), ShdS(28.0f)))) {
+            char cmd[32];
+            std::snprintf(cmd, sizeof(cmd), "!cd delay %d", cdPresets[i]);
+            FireSayAdmin(state, nowSec, sendCmd, cmd);
+        }
+        ImGui::PopID();
+    }
+
+    ImGui::Dummy(ImVec2(aw, ShdS(10.0f)));
+    ImGui::Separator();
+    ImGui::Dummy(ImVec2(aw, ShdS(6.0f)));
 
     // Two-step destructive actions
     if (!canCtrl) ImGui::BeginDisabled();
@@ -181,6 +235,7 @@ void RenderOverviewTab(const FarmCatalog& catalog, AppState& state, double nowSe
     if (cf2) ImGui::PopStyleColor();
     ImGui::PopStyleColor();
     if (!canCtrl) ImGui::EndDisabled();
+    ImGui::EndChild();
 }
 
 void RenderFeaturesTab(const FarmCatalog& catalog, AppState& state, double nowSec, SendCmdFn sendCmd, float innerW, float bodyH) {
