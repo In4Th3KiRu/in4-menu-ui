@@ -861,24 +861,51 @@ void AppendAutoPresets(UmMenuDef@ def)
 
         if (HasAnyLoadedPlugin("rockthevote,rtv"))
         {
-            UmSection s; s.title = "ROCK THE VOTE / 换图投票"; s.cols = 4;
+            UmSection s; s.title = "ROCK THE VOTE / 换图投票"; s.cols = 3;
             s.items.insertLast(MakePresetItem(0, "ap_rtv", "发起换图 (rtv)", "发起换图投票", "say rtv", 1, 0));
-            s.items.insertLast(MakePresetItem(0, "ap_unrtv", "取消投票 (unrtv)", "撤回当前投票", "say unrtv", 0, 1));
-            s.items.insertLast(MakePresetItem(3, "ap_nom", "提名地图 (nom)", "输入图名提名", "say nom {input}", 0, 2, "输入地图名..."));
-            s.items.insertLast(MakePresetItem(0, "ap_mlist", "地图列表 (maplist)", "查看可用地图", "say maplist", 1, 4));
+            s.items.insertLast(MakePresetItem(0, "ap_nom_menu", "打开提名菜单 (nom)", "弹出 ShowMenu 可点选地图", "say nom", 1, 2));
+            s.items.insertLast(MakePresetItem(3, "ap_nom", "搜索/提名地图", "输入图名关键词提名", "say nom {input}", 1, 2, "输入地图名..."));
+            s.items.insertLast(MakePresetItem(0, "ap_unnom", "取消提名 (unnom)", "撤回我的提名", "say unnom", 0, 1));
+            s.items.insertLast(MakePresetItem(0, "ap_lnom", "已提名列表 (listnom)", "查看当前提名", "say listnom", 0, 4));
+            s.items.insertLast(MakePresetItem(0, "ap_mlist", "地图列表 (maplist)", "输出可投票地图", "say maplist", 1, 4));
+            pg.sections.insertLast(@s);
+        }
+        if (HasAnyLoadedPlugin("antirush"))
+        {
+            UmSection s; s.title = "ANTI RUSH / 防冲关进度"; s.cols = 2;
+            s.items.insertLast(MakePresetItem(0, "ap_rush", "查看防冲关进度 (.rush)", "显示还需多少人到终点", ".rush", 0, 1));
+            s.items.insertLast(MakePresetItem(0, "ap_rushv", "防冲关版本 (.rush version)", "查看 AntiRush 版本", ".rush version", 0, 5));
             pg.sections.insertLast(@s);
         }
         if (HasAnyLoadedPlugin("teleport"))
         {
-            UmSection s; s.title = "TELEPORT / 传送"; s.cols = 3;
-            s.items.insertLast(MakePresetItem(0, "ap_tp", "传送菜单 (/tp)", "打开传送指令", "say /tp", 1, 4));
-            s.items.insertLast(MakePresetItem(0, "ap_tpa", "接受传送 (/tpa)", "同意队友传送", "say /tpa", 0, 2));
+            UmSection s; s.title = "TELEPORT / 存读点传送"; s.cols = 2;
+            s.items.insertLast(MakePresetItem(0, "ap_save_tp", "保存位置 (/s)", "记录当前位置（不可蹲下）", "say /s", 0, 2));
+            s.items.insertLast(MakePresetItem(0, "ap_load_tp", "返回存点 (/p)", "瞬回上次保存位置", "say /p", 0, 0));
             pg.sections.insertLast(@s);
         }
         if (HasAnyLoadedPlugin("vox"))
         {
             UmSection s; s.title = "VOX / 语音播报"; s.cols = 2;
-            s.items.insertLast(MakePresetItem(3, "ap_vox", "播放语音 (/vox)", "输入 VOX 关键词", "say /vox {input}", 0, 1, "如: alert"));
+            s.items.insertLast(MakePresetItem(3, "ap_vox", "播放语音 (!vox)", "输入 VOX 关键词全服播放", "say !vox {input}", 0, 1, "如: alert"));
+            pg.sections.insertLast(@s);
+        }
+        if (HasAnyLoadedPlugin("maplightnightvision"))
+        {
+            UmSection s; s.title = "NIGHT VISION / 无卡顿夜视仪"; s.cols = 2;
+            s.items.insertLast(MakePresetItem(0, "ap_mlnv", "切换夜视 (.nightvision)", "开关地图高亮夜视", ".nightvision", 0, 2));
+            pg.sections.insertLast(@s);
+        }
+        if (HasAnyLoadedPlugin("speedometer"))
+        {
+            UmSection s; s.title = "SPEEDOMETER / 速度计 HUD"; s.cols = 2;
+            s.items.insertLast(MakePresetItem(0, "ap_spd", "开关速度计 (/speed)", "切换个人速度计显示", "say /speed", 0, 4));
+            pg.sections.insertLast(@s);
+        }
+        if (HasAnyLoadedPlugin("playermodellist"))
+        {
+            UmSection s; s.title = "PLAYER MODELS / 模型查看"; s.cols = 2;
+            s.items.insertLast(MakePresetItem(0, "ap_mlst", "查看在线模型 (.listmodels)", "输出全员模型名与颜色", ".listmodels", 0, 4));
             pg.sections.insertLast(@s);
         }
         if (HasAnyLoadedPlugin("goto"))
@@ -900,7 +927,7 @@ void AppendAutoPresets(UmMenuDef@ def)
             s.items.insertLast(MakePresetItem(0, "ap_rtd", "摇幸运骰子 (!rtd)", "触发随机效果", "say !rtd", 0, 0));
             pg.sections.insertLast(@s);
         }
-        if (HasAnyLoadedPlugin("personalnightvision,nightvision"))
+        if (HasAnyLoadedPlugin("personalnightvision,nightvision") && !HasAnyLoadedPlugin("maplightnightvision"))
         {
             UmSection s; s.title = "NIGHT VISION / 个人夜视仪"; s.cols = 3;
             s.items.insertLast(MakePresetItem(0, "ap_nv", "切换夜视 (!nv)", "开关夜视仪", "say !nv", 0, 2));
@@ -921,16 +948,19 @@ void AppendAutoPresets(UmMenuDef@ def)
             s.items.insertLast(MakePresetItem(0, "ap_buy", "打开商店 (!buy)", "查看商店菜单", "say !buy", 1, 0));
             pg.sections.insertLast(@s);
         }
-        if (HasAnyLoadedPlugin("playermodels,models"))
+        if (HasAnyLoadedPlugin("playermodels,models") && !HasAnyLoadedPlugin("playermodellist"))
         {
             UmSection s; s.title = "MODELS / 人物模型"; s.cols = 2;
             s.items.insertLast(MakePresetItem(0, "ap_mdl", "模型菜单 (!models)", "切换玩家皮肤", "say !models", 1, 4));
             pg.sections.insertLast(@s);
         }
-        if (HasAnyLoadedPlugin("afkdetector,afkkick"))
+        if (HasAnyLoadedPlugin("afkdetector,afkkick,kickidleplayers"))
         {
-            UmSection s; s.title = "AFK / 挂机检测"; s.cols = 2;
-            s.items.insertLast(MakePresetItem(0, "ap_afk", "挂机状态 (!afk)", "查询挂机信息", "say !afk", 0, 1));
+            UmSection s; s.title = "AFK / 挂机保护"; s.cols = 2;
+            if (HasAnyLoadedPlugin("afkdetector"))
+                s.items.insertLast(MakePresetItem(0, "ap_afk", "挂机状态 (!afk)", "查询挂机信息", "say !afk", 0, 1));
+            else
+                s.items.insertLast(MakePresetItem(6, "ap_kip", "自动踢出挂机已启用", "KickIdlePlayers2 运行中", "", 0, 2));
             pg.sections.insertLast(@s);
         }
 
@@ -938,8 +968,9 @@ void AppendAutoPresets(UmMenuDef@ def)
             def.pages.insertLast(@pg);
     }
 
-    // Admin preset for official PlayerManagement plugin
-    if (HasAnyLoadedPlugin("playermanagement"))
+    // Admin presets for official / community admin plugins
+    bool needAdmin = HasAnyLoadedPlugin("playermanagement") || HasAnyLoadedPlugin("rockthevote,rtv") || HasAnyLoadedPlugin("entitymanager");
+    if (needAdmin)
     {
         int admIdx = def.FindPageIdx("admin");
         if (admIdx < 0 && def.pages.length() < uint(UM_MAX_PAGES))
@@ -949,13 +980,33 @@ void AppendAutoPresets(UmMenuDef@ def)
             admIdx = int(def.pages.length());
             def.pages.insertLast(@apg);
         }
-        if (admIdx >= 0 && def.pages[admIdx].sections.length() < uint(UM_MAX_SECS_PAGE))
+        if (admIdx >= 0)
         {
-            UmSection s; s.title = "PLAYER MANAGEMENT / 官方玩家管理"; s.cols = 3; s.adminOnly = true; s.requirePlugin = "playermanagement";
-            s.items.insertLast(MakePresetItem(0, "ap_plrmgr_s", "管理菜单 (.plrmgr)", "打开官方管理菜单", ".plrmgr", 3, 3));
-            s.items.insertLast(MakePresetItem(0, "ap_plrmgr_k", "踢人列表 (.plrmgr_kick)", "快捷打开踢人指令", ".plrmgr_kick", 3, 1));
-            s.items.insertLast(MakePresetItem(0, "ap_plrmgr_t", "传送列表 (.plrmgr_tp)", "快捷传送管理", ".plrmgr_tp", 3, 4));
-            def.pages[admIdx].sections.insertLast(@s);
+            if (HasAnyLoadedPlugin("rockthevote,rtv") && def.pages[admIdx].sections.length() < uint(UM_MAX_SECS_PAGE))
+            {
+                UmSection s; s.title = "RTV ADMIN / 强制换图投票"; s.cols = 3; s.adminOnly = true; s.requirePlugin = "rockthevote,rtv";
+                s.items.insertLast(MakePresetItem(1, "ap_frtv", "强制发起投票 (.forcertv)", "立即弹出换图投票", ".forcertv", 3, 3));
+                s.items.insertLast(MakePresetItem(0, "ap_crtv", "取消投票 (.cancelrtv)", "中止当前换图投票", ".cancelrtv", 2, 1));
+                s.items.insertLast(MakePresetItem(3, "ap_rmap", "强制换图 (.map)", "输入地图名立即切换", ".map {input}", 3, 3, "输入地图名..."));
+                def.pages[admIdx].sections.insertLast(@s);
+            }
+            if (HasAnyLoadedPlugin("playermanagement") && def.pages[admIdx].sections.length() < uint(UM_MAX_SECS_PAGE))
+            {
+                UmSection s; s.title = "PLAYER MANAGEMENT / 官方玩家管理"; s.cols = 4; s.adminOnly = true; s.requirePlugin = "playermanagement";
+                s.items.insertLast(MakePresetItem(3, "ap_pm_slap", "拍打玩家 (slap)", "输入伤害或留参", "say !admin_slap {input}", 2, 1, "玩家名/伤害"));
+                s.items.insertLast(MakePresetItem(3, "ap_pm_slay", "处死玩家 (slay)", "输入目标玩家名", "say !admin_slay {input}", 2, 3, "目标玩家名"));
+                s.items.insertLast(MakePresetItem(3, "ap_pm_kick", "踢出玩家 (kick)", "输入目标玩家名", "say !admin_kick {input}", 2, 3, "目标玩家名"));
+                s.items.insertLast(MakePresetItem(3, "ap_pm_hp", "设血量 (sethealth)", "输入目标与血量", "say !admin_sethealth {input}", 2, 2, "玩家名 100"));
+                def.pages[admIdx].sections.insertLast(@s);
+            }
+            if (HasAnyLoadedPlugin("entitymanager") && def.pages[admIdx].sections.length() < uint(UM_MAX_SECS_PAGE))
+            {
+                UmSection s; s.title = "ENTITY MANAGER / 实体调试"; s.cols = 3; s.adminOnly = true; s.requirePlugin = "entitymanager";
+                s.items.insertLast(MakePresetItem(0, "ap_em_le", "列出实体 (!listentities)", "输出当前实体列表", "say !listentities", 2, 4));
+                s.items.insertLast(MakePresetItem(0, "ap_em_lw", "列出武器 (!listweapons)", "输出武器列表", "say !listweapons", 2, 4));
+                s.items.insertLast(MakePresetItem(1, "ap_em_ra", "复活全员 (!respawnallplayers)", "立即复活所有玩家", "say !respawnallplayers", 2, 2));
+                def.pages[admIdx].sections.insertLast(@s);
+            }
         }
     }
 }

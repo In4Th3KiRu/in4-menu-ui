@@ -59,13 +59,14 @@ def scan_as_commands(script_path: Path, concommand_ns: str = "") -> Tuple[List[T
 
     dot_cmds: List[Tuple[str, str]] = []
     seen_dot: Set[str] = set()
-    for m in re.finditer(r'CClientCommand\s*\(\s*"([^"]+)"\s*,\s*"([^"]*)"', cleaned):
+    for m in re.finditer(r'CClientCommand(?:\s+[A-Za-z_]\w*)?\s*\(\s*"([^"]+)"\s*,\s*"([^"]*)"', cleaned):
         name = m.group(1).strip()
         desc = m.group(2).strip().replace("|", "/").replace("\r", "").replace("\n", " ")
         low = name.lower()
         if not name or low in SKIP_CLIENT_CMDS or low.startswith("sdiv_"):
             continue
-        full = f".{concommand_ns}_{name}" if concommand_ns else f".{name}"
+        # In Sven Co-op AngelScript, CClientCommand always registers as ".<name>" (concommandns applies to CConCommand).
+        full = f".{name}"
         if not re.fullmatch(r"\.[a-zA-Z0-9_-]{1,32}", full):
             continue
         if full.lower() not in seen_dot:
@@ -77,7 +78,8 @@ def scan_as_commands(script_path: Path, concommand_ns: str = "") -> Tuple[List[T
     chat_patterns = [
         r'==\s*"([!/][a-zA-Z][a-zA-Z0-9_-]{0,20})"',
         r'\.Find\(\s*"([!/][a-zA-Z][a-zA-Z0-9_-]{0,20})"',
-        r'==\s*"(rtv|unrtv|nom|maplist|nominate)"',
+        r'ChatCommand\s*\(\s*"([!/][a-zA-Z][a-zA-Z0-9_-]{0,24})"',
+        r'==\s*"(rtv|unrtv|nom|unnom|listnom|maplist|nominate)"',
     ]
     for pat in chat_patterns:
         for m in re.finditer(pat, cleaned, flags=re.I):
