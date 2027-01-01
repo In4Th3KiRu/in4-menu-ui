@@ -285,7 +285,12 @@ bool ShdBackdropBlur::EnsureTargets(int sw, int sh) {
     return true;
 }
 
-unsigned int ShdBackdropBlur::CaptureAndBlur(int x, int y, int w, int h, int fbW, int fbH) {
+void ShdBackdropBlur::InvalidateCache() {
+    lastCaptureSec_ = -1.0;
+    lastCapX_ = lastCapY_ = lastCapW_ = lastCapH_ = -1;
+}
+
+unsigned int ShdBackdropBlur::CaptureAndBlur(int x, int y, int w, int h, int fbW, int fbH, double nowSec) {
     if (w <= 8 || h <= 8 || fbW <= 8 || fbH <= 8) return 0;
     if (!Init()) return 0;
 
@@ -294,6 +299,13 @@ unsigned int ShdBackdropBlur::CaptureAndBlur(int x, int y, int w, int h, int fbW
     int cw = std::min(w, fbW - cx);
     int ch = std::min(h, fbH - cy);
     if (cw <= 8 || ch <= 8) return 0;
+
+    // Throttle backbuffer capture + blur to ~20 Hz when region is unchanged to avoid GPU stalls.
+    if (texB_ != 0 && nowSec >= 0.0 && lastCaptureSec_ >= 0.0
+        && (nowSec - lastCaptureSec_) >= 0.0 && (nowSec - lastCaptureSec_) < 0.05
+        && cx == lastCapX_ && cy == lastCapY_ && cw == lastCapW_ && ch == lastCapH_) {
+        return texB_;
+    }
     int glY = fbH - (cy + ch);
 
     // Save all GL states we touch
@@ -368,6 +380,11 @@ unsigned int ShdBackdropBlur::CaptureAndBlur(int x, int y, int w, int h, int fbW
         glDrawArrays(GL_TRIANGLES, 0, 6);
 
         outTex = texB_;
+        lastCaptureSec_ = nowSec;
+        lastCapX_ = cx;
+        lastCapY_ = cy;
+        lastCapW_ = cw;
+        lastCapH_ = ch;
     }
 
     // Restore every single GL state cleanly
@@ -401,6 +418,7 @@ void ShdBackdropBlur::Shutdown() {
     if (vao_  && g_gl.DeleteVertexArrays) { g_gl.DeleteVertexArrays(1, &vao_); vao_ = 0; }
     if (prog_ && g_gl.DeleteProgram)      { g_gl.DeleteProgram(prog_); prog_ = 0; }
     srcW_ = srcH_ = blurW_ = blurH_ = 0;
+    InvalidateCache();
     inited_ = false;
     failed_ = false;
 }

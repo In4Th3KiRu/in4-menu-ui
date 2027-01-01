@@ -14,6 +14,8 @@ struct InputCallbacks {
     void (*releaseMouse)() = nullptr;    // edge: closed -> open (called ONCE)
     void (*captureMouse)() = nullptr;    // edge: open -> closed (called ONCE)
     void (*onOpenEdge)() = nullptr;      // optional: send .in4_cmd sync buy
+    void (*onCloseEdge)() = nullptr;     // optional: cleanup/log on panel close edge
+    void (*onOverlayCancel)() = nullptr; // optional: cancel secondary overlay on ESC/hotkey
 };
 
 void InitInput(HWND hwnd, WNDPROC origWndProc, ImGuiContext* ctx, uint32_t toggleVk, InputCallbacks cb);

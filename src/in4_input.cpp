@@ -84,6 +84,8 @@ void SetPanelOpen(bool open) {
     SyncMouseState();
     if (open && g_cb.onOpenEdge) {
         g_cb.onOpenEdge();
+    } else if (!open && g_cb.onCloseEdge) {
+        g_cb.onCloseEdge();
     }
 }
 
@@ -128,6 +130,20 @@ LRESULT CALLBACK In4WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 SetPanelOpen(false);
                 return 1;
             }
+        }
+    }
+
+    // Secondary overlay (interactive ShowMenu) handling: never trap keyboard navigation!
+    if (!g_panelOpen && g_overlayMouse) {
+        if (msg == WM_KEYDOWN && !(lp & 0x40000000L)) {
+            if (wp == VK_ESCAPE || static_cast<uint32_t>(wp) == g_toggleVk) {
+                SetOverlayMouseActive(false);
+                if (g_cb.onOverlayCancel) g_cb.onOverlayCancel();
+                return 1;
+            }
+        }
+        if (msg == WM_KEYDOWN || msg == WM_KEYUP || msg == WM_SYSKEYDOWN || msg == WM_SYSKEYUP || msg == WM_CHAR) {
+            return CallWindowProcW(g_origWndProc, hwnd, msg, wp, lp);
         }
     }
 

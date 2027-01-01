@@ -101,6 +101,7 @@ in4::UiConfig         g_uiConfig;
 in4::AppState         g_state;
 in4::ShdBackdropBlur  g_backdropBlur;
 ImGuiContext*         g_in4Ctx           = nullptr;
+HGLRC                 g_initGlCtx        = nullptr;
 HWND                  g_gameHwnd         = nullptr;
 WNDPROC               g_origWndProc      = nullptr;
 bool                  g_imguiReady       = false;
@@ -295,6 +296,20 @@ void OnPanelOpenEdge() {
         const std::string hello = in4::EncodeHelloCmd(true, 2);
         EngineSendClientCmd(hello.c_str());
     }
+}
+
+void OnPanelCloseEdge() {
+    g_backdropBlur.InvalidateCache();
+    BootLog("ClosePanel");
+}
+
+void OnOverlayCancel() {
+    if (g_showMenu.active && g_showMenu.IsSlotValid(10)) {
+        EngineSendClientCmd("menuselect 10");
+    }
+    g_showMenu.Reset();
+    g_backdropBlur.InvalidateCache();
+    BootLog("OverlayCancel");
 }
 
 void ApplyHotkeyString(const std::string& raw) {
@@ -705,12 +720,13 @@ void EnsureImGuiInit(HWND hwnd) {
     const float initScale = in4::ComputeUiScale(ipw, iph);
     const float bakeFontPx = std::clamp(std::floor(16.0f * initScale + 0.5f), 16.0f, 28.0f);
 
+    g_initGlCtx = wglGetCurrentContext();
     const char* glVer = reinterpret_cast<const char*>(glGetString(GL_VERSION));
     const char* glRen = reinterpret_cast<const char*>(glGetString(GL_RENDERER));
     {
         char info[256];
-        std::snprintf(info, sizeof(info), "GL: ver='%s' renderer='%s' vp=%.0fx%.0f panel=%.0fx%.0f scale=%.2f",
-                      glVer ? glVer : "NULL", glRen ? glRen : "NULL", initW, initH, ipw, iph, initScale);
+        std::snprintf(info, sizeof(info), "GL: ver='%s' renderer='%s' vp=%.0fx%.0f panel=%.0fx%.0f scale=%.2f ctx=%p",
+                      glVer ? glVer : "NULL", glRen ? glRen : "NULL", initW, initH, ipw, iph, initScale, g_initGlCtx);
         BootLog(info);
     }
 
@@ -738,6 +754,8 @@ void EnsureImGuiInit(HWND hwnd) {
     cb.releaseMouse    = &EngineReleaseMouseOnce;
     cb.captureMouse    = &EngineCaptureMouseOnce;
     cb.onOpenEdge      = &OnPanelOpenEdge;
+    cb.onCloseEdge     = &OnPanelCloseEdge;
+    cb.onOverlayCancel = &OnOverlayCancel;
     in4::InitInput(hwnd, g_origWndProc, g_in4Ctx, in4::kDefaultHotkey, cb);
     ApplyHotkeyString(g_uiConfig.hotkey);
     g_imguiReady = true;
@@ -764,6 +782,7 @@ void ShutdownImGui() {
     }
     g_origWndProc = nullptr;
     g_gameHwnd = nullptr;
+    g_initGlCtx = nullptr;
     g_imguiReady = false;
 }
 
@@ -803,22 +822,44 @@ void SafeOpenPanel(in4::PanelId target) {
 }
 
 void RenderOverlayFrame(HDC hdc) {
-    if (!hdc || wglGetCurrentContext() == nullptr) return;
+    if (!hdc) return;
+    HGLRC curCtx = wglGetCurrentContext();
+    if (curCtx == nullptr) return;
     HWND hwnd = WindowFromDC(hdc);
     if (!hwnd) return;
 
-    static bool s_loggedThisOpen = false;
+    static bool     s_loggedThisOpen = false;
+    static bool     s_ctxMismatchLogged = false;
+    static uint32_t s_openFrames = 0;
+    static double   s_nextHeartbeatAt = 0.0;
+
     EnsureImGuiInit(hwnd);
+    if (g_initGlCtx && curCtx != g_initGlCtx) {
+        if (!s_ctxMismatchLogged) {
+            s_ctxMismatchLogged = true;
+            char logBuf[128];
+            std::snprintf(logBuf, sizeof(logBuf), "WARN: HGLRC changed cur=%p init=%p", curCtx, g_initGlCtx);
+            BootLog(logBuf);
+        }
+        return;
+    }
+    s_ctxMismatchLogged = false;
+
+    const double nowSec = NowSec();
     const bool mainOpen = in4::IsPanelOpen();
     if (!mainOpen) {
         s_loggedThisOpen = false;
     }
-    if (!mainOpen && g_showMenu.active && g_showMenu.IsExpired(NowSec())) {
+    if (!mainOpen && g_showMenu.active && g_showMenu.IsExpired(nowSec)) {
         g_showMenu.Reset();
         in4::SetOverlayMouseActive(false);
     }
     const bool smVisible = (!mainOpen && g_showMenu.active && g_uiConfig.takeoverShowMenu);
-    if (!mainOpen && !smVisible) return;
+    if (!mainOpen && !smVisible) {
+        s_openFrames = 0;
+        s_nextHeartbeatAt = 0.0;
+        return;
+    }
 
     ResolveGlProcsOnce();
     GLint prevDrawFbo = 0;
@@ -846,7 +887,7 @@ void RenderOverlayFrame(HDC hdc) {
         }
         blurTexId = g_backdropBlur.CaptureAndBlur(static_cast<int>(px), static_cast<int>(py),
                                                   static_cast<int>(pw), static_cast<int>(ph),
-                                                  fbW, fbH);
+                                                  fbW, fbH, nowSec);
     }
 
     bool closeReq = false;
@@ -943,6 +984,7 @@ void RenderOverlayFrame(HDC hdc) {
 
     if (mainOpen && !s_loggedThisOpen) {
         s_loggedThisOpen = true;
+        s_nextHeartbeatAt = nowSec + 3.0;
         const GLenum glErr = glGetError();
         char logBuf[192];
         std::snprintf(logBuf, sizeof(logBuf),
@@ -953,6 +995,22 @@ void RenderOverlayFrame(HDC hdc) {
                       blurTexId,
                       static_cast<int>(g_state.activePanel),
                       drawListsCount,
+                      static_cast<unsigned>(glErr));
+        BootLog(logBuf);
+    }
+    ++s_openFrames;
+    if (s_nextHeartbeatAt <= 0.0) {
+        s_nextHeartbeatAt = nowSec + 3.0;
+    } else if (nowSec >= s_nextHeartbeatAt) {
+        s_nextHeartbeatAt = nowSec + 3.0;
+        const GLenum glErr = glGetError();
+        char logBuf[160];
+        std::snprintf(logBuf, sizeof(logBuf),
+                      "RenderAlive frames=%u main=%d sm=%d panel=%d glErr=0x%x",
+                      static_cast<unsigned>(s_openFrames),
+                      mainOpen ? 1 : 0,
+                      smVisible ? 1 : 0,
+                      static_cast<int>(g_state.activePanel),
                       static_cast<unsigned>(glErr));
         BootLog(logBuf);
     }
@@ -1075,6 +1133,7 @@ int __MsgFunc_ShowMenu(const char* pszName, int iSize, void* pbuf) {
         return g_origShowMenu ? g_origShowMenu(pszName, iSize, pbuf) : 0;
     }
     const double now = NowSec();
+    const bool prevActive = g_showMenu.active;
     const auto* bytes = static_cast<const uint8_t*>(pbuf);
     if (!in4::HandleShowMenuPacket(bytes, static_cast<size_t>(iSize), g_showMenu, now)) {
         return g_origShowMenu ? g_origShowMenu(pszName, iSize, pbuf) : 0;
@@ -1087,8 +1146,13 @@ int __MsgFunc_ShowMenu(const char* pszName, int iSize, void* pbuf) {
     if (g_showMenu.active) {
         const bool fromUi = !in4::IsPanelOpen() && ((now - g_lastUiPanelCmdAt) <= 2.5);
         in4::SetOverlayMouseActive(fromUi);
+        char logBuf[128];
+        std::snprintf(logBuf, sizeof(logBuf), "ShowMenu active=1 fromUi=%d lines=%u",
+                      fromUi ? 1 : 0, static_cast<unsigned>(g_showMenu.lines.size()));
+        BootLog(logBuf);
     } else {
         in4::SetOverlayMouseActive(false);
+        if (prevActive) BootLog("ShowMenu active=0 fromUi=0 lines=0");
     }
     return 1;
 }

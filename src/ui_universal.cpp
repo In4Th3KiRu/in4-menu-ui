@@ -237,7 +237,6 @@ void RenderHomeGrid(const UniversalMenu& menu,
         const std::string descDraw   = TruncateUtf8ToWidth(desc, fullTextW, &descTrunc);
         const std::string hintDraw   = TruncateUtf8ToWidth(hint, fullTextW, &hintTrunc);
 
-        dl->PushClipRect(cp, cMax, true);
         dl->AddText(ImVec2(cp.x + padLeft, cp.y + padTop), accent, kickerDraw.c_str());
         DrawAlignedPill(dl, cMax.x - bw - ShdS(14.0f), cp.y + padTop + ShdS(10.0f), badgeTxt,
                         pg.adminOnly ? GlassCol(255, 90, 82, 0.22f) : GlassCol(46, 204, 113, 0.85f),
@@ -247,7 +246,6 @@ void RenderHomeGrid(const UniversalMenu& menu,
         dl->AddText(ImVec2(cp.x + padLeft, cp.y + padTop + ShdS(24.0f)), theme::kTextMain, titleDraw.c_str());
         dl->AddText(ImVec2(cp.x + padLeft, cp.y + padTop + ShdS(48.0f)), theme::kTextMuted, descDraw.c_str());
         dl->AddText(ImVec2(cp.x + padLeft, cp.y + padTop + ShdS(70.0f)), theme::kAmber, hintDraw.c_str());
-        dl->PopClipRect();
 
         if (hovered && (kickerTrunc || titleTrunc || descTrunc || hintTrunc)) {
             RenderCardTooltip(title, desc, hint);
@@ -397,13 +395,11 @@ void RenderSubPage(const UniversalPage& pg,
                     bool titleTrunc = false, subTrunc = false;
                     const std::string labelDraw = TruncateUtf8ToWidth(labelExp, textMaxW, &titleTrunc);
                     const std::string subDraw   = TruncateUtf8ToWidth(subExp, textMaxW, &subTrunc);
-                    dl->PushClipRect(p, pMax, true);
                     dl->AddRectFilled(p, pMax, GlassCol(16, 20, 26, 0.24f));
                     dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), accent);
                     dl->AddRect(p, pMax, theme::kHairline);
                     dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(8.0f)), theme::kTextMain, labelDraw.c_str());
                     dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(30.0f)), theme::kTextMuted, subDraw.c_str());
-                    dl->PopClipRect();
                     if (ImGui::IsMouseHoveringRect(p, pMax) && (titleTrunc || subTrunc)) {
                         RenderCardTooltip(labelExp, subExp, "");
                     }
@@ -412,24 +408,20 @@ void RenderSubPage(const UniversalPage& pg,
                     bool titleTrunc = false, valTrunc = false;
                     const std::string labelDraw = TruncateUtf8ToWidth(labelExp, textMaxW, &titleTrunc);
                     const std::string valDraw   = TruncateUtf8ToWidth(valExp, textMaxW, &valTrunc);
-                    dl->PushClipRect(p, pMax, true);
                     dl->AddRectFilled(p, pMax, GlassCol(16, 20, 26, 0.34f));
                     dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), accent);
                     dl->AddRect(p, pMax, theme::kHairline);
                     dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(8.0f)), theme::kTextMuted, labelDraw.c_str());
                     dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(31.0f)), accent, valDraw.c_str());
-                    dl->PopClipRect();
                     if (ImGui::IsMouseHoveringRect(p, pMax) && (titleTrunc || valTrunc)) {
                         RenderCardTooltip(labelExp, valExp, "");
                     }
                 } else if (it.kind == UniversalItemKind::Input) {
                     const std::string labelDraw = TruncateUtf8ToWidth(labelExp, textMaxW);
-                    dl->PushClipRect(p, pMax, true);
                     dl->AddRectFilled(p, pMax, GlassCol(16, 20, 26, 0.28f));
                     dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), accent);
                     dl->AddRect(p, pMax, theme::kHairline);
                     dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(6.0f)), theme::kTextMain, labelDraw.c_str());
-                    dl->PopClipRect();
 
                     std::string& bufStr = g_inputBuffers[it.id];
                     char buf[96] = {};
@@ -465,13 +457,11 @@ void RenderSubPage(const UniversalPage& pg,
                     bool titleTrunc = false, subTrunc = false;
                     const std::string labelDraw = TruncateUtf8ToWidth(labelExp, textMaxW, &titleTrunc);
                     const std::string subDraw   = TruncateUtf8ToWidth(subExp, textMaxW, &subTrunc);
-                    dl->PushClipRect(p, pMax, true);
                     dl->AddRectFilled(p, pMax, hovered ? GlassCol(245, 130, 31, 0.16f) : GlassCol(16, 20, 26, 0.26f));
                     dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), accent);
                     dl->AddRect(p, pMax, hovered ? accent : theme::kHairline);
                     dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(8.0f)), hovered ? theme::kAmber : theme::kTextMain, labelDraw.c_str());
                     dl->AddText(ImVec2(p.x + ShdS(12.0f), p.y + ShdS(29.0f)), theme::kTextMuted, subDraw.c_str());
-                    dl->PopClipRect();
                     if (hovered && (titleTrunc || subTrunc)) {
                         RenderCardTooltip(labelExp, subExp, "");
                     }
@@ -513,7 +503,6 @@ void RenderSubPage(const UniversalPage& pg,
                     const std::string subSource = (pg.layout != UniversalLayout::Maps) ? subExp : it.extra;
                     const std::string subDraw   = TruncateUtf8ToWidth(subSource, textMaxW, &subTrunc);
 
-                    dl->PushClipRect(p, pMax, true);
                     dl->AddRectFilled(p, pMax, bg);
                     dl->AddRectFilled(p, ImVec2(p.x + barW, pMax.y), blocked ? theme::kRed : (isOn ? theme::kGreen : accent));
                     dl->AddRect(p, pMax, bdr, 0.0f, 0, (hovered || isArmed) ? std::max(1.2f, ShdS(1.2f)) : 1.0f);
@@ -537,7 +526,6 @@ void RenderSubPage(const UniversalPage& pg,
                                         isOn ? theme::kGreen : theme::kHairline,
                                         isOn ? theme::kTextDark : theme::kTextMuted);
                     }
-                    dl->PopClipRect();
 
                     if (hovered && (titleTrunc || subTrunc)) {
                         RenderCardTooltip(labelExp, subSource, it.cmd.empty() ? "" : ("关联指令: " + it.cmd));
