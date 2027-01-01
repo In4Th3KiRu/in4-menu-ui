@@ -56,11 +56,15 @@ namespace {
 constexpr int    kHudPrintConsole             = 2;
 constexpr int    kKeyEscape                   = 27;
 constexpr int    kKeyF1                       = 135;
+constexpr GLenum kGL_ACTIVE_TEXTURE           = 0x84E0;
+constexpr GLenum kGL_READ_FRAMEBUFFER         = 0x8CA8;
 constexpr GLenum kGL_DRAW_FRAMEBUFFER         = 0x8CA9;
 constexpr GLenum kGL_DRAW_FRAMEBUFFER_BINDING = 0x8CA6;
+constexpr GLenum kGL_READ_FRAMEBUFFER_BINDING = 0x8CAA;
 
 using SwapBuffersFn       = BOOL(WINAPI*)(HDC);
 using GlBindFramebufferFn = void(APIENTRY*)(GLenum, GLuint);
+using GlActiveTextureFn   = void(APIENTRY*)(GLenum);
 using SdlSetRelMouseFn    = int(__cdecl*)(int);
 using SdlGetRelMouseFn    = int(__cdecl*)(void);
 
@@ -74,6 +78,7 @@ pfnUserMsgHook      g_origShowMenu      = nullptr;
 cvar_t*             g_cvHotkey          = nullptr;
 cvar_t*             g_cvShowMenu        = nullptr;
 GlBindFramebufferFn g_glBindFramebuffer = nullptr;
+GlActiveTextureFn   g_glActiveTexture   = nullptr;
 bool                g_glProcsLoaded     = false;
 
 SdlSetRelMouseFn  g_sdlSetRelMouse  = nullptr;
@@ -212,6 +217,7 @@ void ResolveGlProcsOnce() {
     if (g_glProcsLoaded) return;
     g_glProcsLoaded = true;
     g_glBindFramebuffer = reinterpret_cast<GlBindFramebufferFn>(wglGetProcAddress("glBindFramebuffer"));
+    g_glActiveTexture   = reinterpret_cast<GlActiveTextureFn>(wglGetProcAddress("glActiveTexture"));
 }
 
 void EngineSendClientCmd(const char* cmd) {
@@ -663,6 +669,11 @@ void LoadCjkFontLocked(float bakeFontPx, bool isInitialSeed) {
 void MaybeRebuildFontAtlasLocked(double nowSec) {
     DrainPendingGlyphs();
     if (!g_fontTracker.HasPending() || nowSec < g_nextFontRebuildAt) return;
+    ResolveGlProcsOnce();
+    GLint prevActive = 0;
+    if (g_glActiveTexture) {
+        glGetIntegerv(kGL_ACTIVE_TEXTURE, &prevActive);
+    }
     ImGuiIO& io = ImGui::GetIO();
     const size_t pendingCnt = g_fontTracker.PendingCount();
     ImGui_ImplOpenGL3_DestroyFontsTexture();
@@ -670,6 +681,9 @@ void MaybeRebuildFontAtlasLocked(double nowSec) {
     LoadCjkFontLocked(g_bakedFontPx, false);
     io.Fonts->Build();
     ImGui_ImplOpenGL3_CreateFontsTexture();
+    if (g_glActiveTexture && prevActive != 0) {
+        g_glActiveTexture(static_cast<GLenum>(prevActive));
+    }
     g_nextFontRebuildAt = nowSec + 0.5;
     char msg[128];
     std::snprintf(msg, sizeof(msg), "Dynamic glyph rebuild: +%u glyphs (total extra=%u)",
@@ -774,6 +788,17 @@ void SafeOpenPanel(in4::PanelId target) {
     if (target == in4::PanelId::Wm  && !g_wmLoaded)      target = in4::PanelId::Universal;
     if (target == in4::PanelId::Xp  && !g_xpLoaded)      target = in4::PanelId::Universal;
     g_state.activePanel = target;
+    {
+        char logBuf[160];
+        std::snprintf(logBuf, sizeof(logBuf),
+                      "OpenPanel target=%d mode=%d conn=%d umenuReady=%d pages=%u",
+                      static_cast<int>(target),
+                      static_cast<int>(g_state.ActiveMode()),
+                      g_state.connected ? 1 : 0,
+                      g_state.umenu.ready ? 1 : 0,
+                      static_cast<unsigned>(g_state.umenu.menu.pages.size()));
+        BootLog(logBuf);
+    }
     in4::SetPanelOpen(true);
 }
 
@@ -782,8 +807,12 @@ void RenderOverlayFrame(HDC hdc) {
     HWND hwnd = WindowFromDC(hdc);
     if (!hwnd) return;
 
+    static bool s_loggedThisOpen = false;
     EnsureImGuiInit(hwnd);
     const bool mainOpen = in4::IsPanelOpen();
+    if (!mainOpen) {
+        s_loggedThisOpen = false;
+    }
     if (!mainOpen && g_showMenu.active && g_showMenu.IsExpired(NowSec())) {
         g_showMenu.Reset();
         in4::SetOverlayMouseActive(false);
@@ -792,10 +821,13 @@ void RenderOverlayFrame(HDC hdc) {
     if (!mainOpen && !smVisible) return;
 
     ResolveGlProcsOnce();
-    GLint prevFbo = 0;
+    GLint prevDrawFbo = 0;
+    GLint prevReadFbo = 0;
     if (g_glBindFramebuffer) {
-        glGetIntegerv(kGL_DRAW_FRAMEBUFFER_BINDING, &prevFbo);
-        if (prevFbo != 0) g_glBindFramebuffer(kGL_DRAW_FRAMEBUFFER, 0);
+        glGetIntegerv(kGL_DRAW_FRAMEBUFFER_BINDING, &prevDrawFbo);
+        glGetIntegerv(kGL_READ_FRAMEBUFFER_BINDING, &prevReadFbo);
+        if (prevDrawFbo != 0) g_glBindFramebuffer(kGL_DRAW_FRAMEBUFFER, 0);
+        if (prevReadFbo != 0) g_glBindFramebuffer(kGL_READ_FRAMEBUFFER, 0);
     }
 
     RECT rc{};
@@ -820,6 +852,7 @@ void RenderOverlayFrame(HDC hdc) {
     bool closeReq = false;
     bool closeSmReq = false;
     bool disableSmReq = false;
+    int drawListsCount = 0;
     {
         in4::ScopedImGuiContext scope(g_in4Ctx);
         ImGuiIO& io = ImGui::GetIO();
@@ -898,12 +931,30 @@ void RenderOverlayFrame(HDC hdc) {
         ImGui::Render();
 
         if (ImDrawData* dd = ImGui::GetDrawData()) {
+            drawListsCount = dd->CmdListsCount;
             ImGui_ImplOpenGL3_RenderDrawData(dd);
         }
     }
 
-    if (g_glBindFramebuffer && prevFbo != 0) {
-        g_glBindFramebuffer(kGL_DRAW_FRAMEBUFFER, static_cast<GLuint>(prevFbo));
+    if (g_glBindFramebuffer) {
+        if (prevDrawFbo != 0) g_glBindFramebuffer(kGL_DRAW_FRAMEBUFFER, static_cast<GLuint>(prevDrawFbo));
+        if (prevReadFbo != 0) g_glBindFramebuffer(kGL_READ_FRAMEBUFFER, static_cast<GLuint>(prevReadFbo));
+    }
+
+    if (mainOpen && !s_loggedThisOpen) {
+        s_loggedThisOpen = true;
+        const GLenum glErr = glGetError();
+        char logBuf[192];
+        std::snprintf(logBuf, sizeof(logBuf),
+                      "RenderFirstFrame fb=%dx%d prevDrawFbo=%d prevReadFbo=%d blurTex=%u panel=%d drawLists=%d glErr=0x%x",
+                      fbW, fbH,
+                      static_cast<int>(prevDrawFbo),
+                      static_cast<int>(prevReadFbo),
+                      blurTexId,
+                      static_cast<int>(g_state.activePanel),
+                      drawListsCount,
+                      static_cast<unsigned>(glErr));
+        BootLog(logBuf);
     }
 
     if (closeReq) {
@@ -999,14 +1050,22 @@ int __MsgFunc_TextMsg(const char* pszName, int iSize, void* pbuf) {
 
 BOOL WINAPI Hooked_GdiSwapBuffers(HDC hdc) {
     g_gdiSwapSeen = true;
-    RenderOverlayFrame(hdc);
+    try {
+        RenderOverlayFrame(hdc);
+    } catch (...) {
+        BootLog("ERROR: exception inside RenderOverlayFrame (GDI)");
+    }
     return g_origGdiSwap ? g_origGdiSwap(hdc) : FALSE;
 }
 
 BOOL WINAPI Hooked_WglSwapBuffers(HDC hdc) {
     g_wglSwapSeen = true;
     if (!g_gdiSwapSeen) {
-        RenderOverlayFrame(hdc);
+        try {
+            RenderOverlayFrame(hdc);
+        } catch (...) {
+            BootLog("ERROR: exception inside RenderOverlayFrame (WGL)");
+        }
     }
     return g_origWglSwap ? g_origWglSwap(hdc) : FALSE;
 }
@@ -1170,6 +1229,7 @@ int HUD_VidInit(void) {
     g_state.userOptedOut = keepOptOut;
     in4::ResetFarmUiSession();
     in4::ResetUniversalUiSession();
+    BootLog("HUD_VidInit: session reset");
     RefreshHotkeyFromCvar();
     RefreshShowMenuFromCvar();
     int ret = gExportfuncs.HUD_VidInit ? gExportfuncs.HUD_VidInit() : 1;

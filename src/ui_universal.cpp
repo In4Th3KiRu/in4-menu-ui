@@ -56,6 +56,7 @@ bool MatchesSearch(const UniversalItem& it, const std::string& lowerNeedle) {
 std::string TruncateUtf8ToWidth(const std::string& text, float maxW, bool* outTruncated = nullptr) {
     if (outTruncated) *outTruncated = false;
     if (maxW <= 4.0f || text.empty()) return "";
+    if (!ImGui::GetFont()) return text;
     if (ImGui::CalcTextSize(text.c_str()).x <= maxW) return text;
     if (outTruncated) *outTruncated = true;
 
@@ -77,21 +78,23 @@ std::string TruncateUtf8ToWidth(const std::string& text, float maxW, bool* outTr
 }
 
 void RenderCardTooltip(const std::string& title, const std::string& sub, const std::string& cmdHint) {
+    if (title.empty() && sub.empty() && cmdHint.empty()) return;
     ImGui::PushStyleColor(ImGuiCol_PopupBg, IM_COL32(14, 18, 24, 242));
     ImGui::PushStyleColor(ImGuiCol_Border, theme::kOrange);
-    ImGui::BeginTooltip();
-    ImGui::PushTextWrapPos(ShdS(340.0f));
-    if (!title.empty()) {
-        ImGui::TextColored(ImColor(theme::kAmber).Value, "%s", title.c_str());
+    if (ImGui::BeginTooltip()) {
+        ImGui::PushTextWrapPos(std::max(ShdS(160.0f), ShdS(340.0f)));
+        if (!title.empty()) {
+            ImGui::TextColored(ImColor(theme::kAmber).Value, "%s", title.c_str());
+        }
+        if (!sub.empty()) {
+            ImGui::TextColored(ImColor(theme::kTextMain).Value, "%s", sub.c_str());
+        }
+        if (!cmdHint.empty()) {
+            ImGui::TextColored(ImColor(theme::kTextMuted).Value, "%s", cmdHint.c_str());
+        }
+        ImGui::PopTextWrapPos();
+        ImGui::EndTooltip();
     }
-    if (!sub.empty()) {
-        ImGui::TextColored(ImColor(theme::kTextMain).Value, "%s", sub.c_str());
-    }
-    if (!cmdHint.empty()) {
-        ImGui::TextColored(ImColor(theme::kTextMuted).Value, "%s", cmdHint.c_str());
-    }
-    ImGui::PopTextWrapPos();
-    ImGui::EndTooltip();
     ImGui::PopStyleColor(2);
 }
 

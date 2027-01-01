@@ -37,7 +37,7 @@ if errorlevel 1 goto :fail
 
 echo [2/4] Compiling In4Ui.dll (Win32 x86, Release, static CRT)...
 cl /nologo /std:c++17 /utf-8 /EHsc /W3 /wd4828 /O2 /MT /LD ^
-    /DWIN32 /DWIN32_LEAN_AND_MEAN /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS ^
+    /DNDEBUG /DWIN32 /DWIN32_LEAN_AND_MEAN /DNOMINMAX /D_CRT_SECURE_NO_WARNINGS ^
     /Isrc /I"%IMGUI%" /I"%IMGUI%\backends" ^
     /I"%MH%\include" /I"%MH%\include\Interface" ^
     /I"%MH%\include\HLSDK\common" /I"%MH%\include\HLSDK\engine" ^
