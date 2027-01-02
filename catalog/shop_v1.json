@@ -5,7 +5,9 @@
   "categories": [
     { "id": 0, "name": "主战枪械" },
     { "id": 1, "name": "重火力/特殊" },
-    { "id": 2, "name": "补给/装备" }
+    { "id": 2, "name": "补给/装备" },
+    { "id": 3, "name": "CSO 军械库" },
+    { "id": 4, "name": "INS2 战术" }
   ],
   "items": [
     { "idx": 1,  "id": "glock",     "name": "格洛克手枪 (Glock)",          "price": 200,   "cat": 0, "ammo": "9mm x100",      "tag": "副手" },
@@ -35,6 +37,26 @@
     { "idx": 25, "id": "longjump",  "name": "长跳模块 (LongJump)",         "price": 400,   "cat": 2, "ammo": "机动模块",      "tag": "机动" },
     { "idx": 26, "id": "grapple",   "name": "藤壶钩爪 (Grapple)",          "price": 450,   "cat": 2, "ammo": "位移工具",      "tag": "机动" },
     { "idx": 27, "id": "grenade",   "name": "手雷 + 榴弹 + 炸弹绊雷",      "price": 550,   "cat": 2, "ammo": "投掷物补满",    "tag": "爆破" },
-    { "idx": 28, "id": "crowbar",   "name": "撬棍 + 管钳近战套装",         "price": 250,   "cat": 2, "ammo": "近战双件",      "tag": "近战" }
+    { "idx": 28, "id": "crowbar",   "name": "撬棍 + 管钳近战套装",         "price": 250,   "cat": 2, "ammo": "近战双件",      "tag": "近战" },
+    { "idx": 29, "id": "dualsword",   "name": "幻影双剑 (DualSword)",        "price": 3600,  "cat": 3, "ammo": "近战神器",      "tag": "CSO近战" },
+    { "idx": 30, "id": "thanatos9",   "name": "冥王镰刀 (Thanatos9)",        "price": 3000,  "cat": 3, "ammo": "近战变形",      "tag": "CSO近战" },
+    { "idx": 31, "id": "janus9",      "name": "雅努斯战镰 (Janus9)",         "price": 2800,  "cat": 3, "ammo": "充能爆发",      "tag": "CSO近战" },
+    { "idx": 32, "id": "desperado",   "name": "蟒蛇双枪 (Desperado)",        "price": 2600,  "cat": 3, "ammo": "357 x36",       "tag": "CSO手枪" },
+    { "idx": 33, "id": "bloodhunter", "name": "猩红猎手 (BloodHunt)",        "price": 3200,  "cat": 3, "ammo": "357 x36",       "tag": "CSO手枪" },
+    { "idx": 34, "id": "gunkata",     "name": "枪斗术双枪 (GunKata)",        "price": 3400,  "cat": 3, "ammo": "9mm x150",      "tag": "CSO手枪" },
+    { "idx": 35, "id": "skull11",     "name": "骸骨连喷 (Skull11)",          "price": 2800,  "cat": 3, "ammo": "buckshot x64",  "tag": "CSO霰弹" },
+    { "idx": 36, "id": "volcano",     "name": "火山喷 (Volcano)",            "price": 3000,  "cat": 3, "ammo": "buckshot x64",  "tag": "CSO霰弹" },
+    { "idx": 37, "id": "crow3",       "name": "乌鸦冲锋枪 (Crow3)",          "price": 2200,  "cat": 3, "ammo": "9mm x150",      "tag": "CSO冲锋" },
+    { "idx": 38, "id": "ethereal",    "name": "星际重炮 (Ethereal)",         "price": 2900,  "cat": 3, "ammo": "uranium x100",  "tag": "CSO能量" },
+    { "idx": 39, "id": "plasmagun",   "name": "等离子步枪 (Plasma)",         "price": 3100,  "cat": 3, "ammo": "uranium x100",  "tag": "CSO能量" },
+    { "idx": 40, "id": "augex",       "name": "烈焰AUG (BurningAUG)",        "price": 2800,  "cat": 3, "ammo": "556 x200",      "tag": "CSO步枪" },
+    { "idx": 41, "id": "buffak",      "name": "圣帝AK (PaladinAK)",          "price": 3500,  "cat": 3, "ammo": "556 x200",      "tag": "CSO步枪" },
+    { "idx": 42, "id": "svdex",       "name": "英雄SVD (SVDEX)",             "price": 3200,  "cat": 3, "ammo": "m40a1 x40",     "tag": "CSO狙击" },
+    { "idx": 43, "id": "aeolis",      "name": "火神机枪 (Aeolis)",           "price": 3400,  "cat": 3, "ammo": "556 x200",      "tag": "CSO机枪" },
+    { "idx": 44, "id": "m134hero",    "name": "英雄加特林 (M134H)",          "price": 3800,  "cat": 3, "ammo": "556 x300",      "tag": "CSO机枪" },
+    { "idx": 45, "id": "csoall",      "name": "[CSO全套] 16把神器",          "price": 15000, "cat": 3, "ammo": "16把神器+满弹", "tag": "CSO套装", "featured": true },
+    { "idx": 46, "id": "ins2mp5sd",     "name": "MP5SD 消音冲锋枪",           "price": 2300,  "cat": 4, "ammo": "9mm x150",      "tag": "INS2冲锋" },
+    { "idx": 47, "id": "ins2saiga12",   "name": "赛加 Saiga-12 连喷",         "price": 2900,  "cat": 4, "ammo": "buckshot x64",  "tag": "INS2霰弹" },
+    { "idx": 48, "id": "ins2pzschreck", "name": "铁拳火箭筒 (Panzerschreck)", "price": 3500,  "cat": 4, "ammo": "rockets x10",   "tag": "INS2爆破" }
   ]
 }

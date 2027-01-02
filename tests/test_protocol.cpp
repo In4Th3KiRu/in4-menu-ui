@@ -98,8 +98,15 @@ static void TestCatalogAndProtocolV2Flow() {
 
     const auto* itAll = shop.FindById("all");
     const auto* itFull = shop.FindById("full");
+    const auto* itCsoFirst = shop.FindById("dualsword");
+    const auto* itInsLast = shop.FindById("ins2pzschreck");
     assert(itAll && itAll->price == 3000 && itAll->idx == 20);
     assert(itFull && itFull->price == 10000 && itFull->idx == 21);
+    assert(itCsoFirst && itCsoFirst->idx == 29 && itCsoFirst->cat == 3);
+    assert(itInsLast && itInsLast->idx == 48 && itInsLast->cat == 4);
+    assert(in4::EncodeBuyCmd(29) == ".in4_cmd buy 29");
+    assert(in4::EncodeBuyCmd(48) == ".in4_cmd buy 48");
+    assert(in4::EncodeBuyCmd(49).empty());
 
     in4::AppState st;
     // v2 HELLO with ultVer=1 and permFlags=1 (admin)

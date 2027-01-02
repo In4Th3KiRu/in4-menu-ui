@@ -213,10 +213,12 @@ bool RenderBuyPanel(const ShopCatalog& catalog,
         tabX += tw + ShdS(2.0f);
     };
 
-    DrawTab(-1, UiTr("全部 (28)", "All (28)"));
-    DrawTab(0,  UiTr("主战枪械 (9)", "Primary (9)"));
-    DrawTab(1,  UiTr("重火力/特殊 (10)", "Heavy / Special (10)"));
-    DrawTab(2,  UiTr("补给/装备 (9)", "Supplies / Gear (9)"));
+    DrawTab(-1, UiTr("全部 (48)", "All (48)"));
+    DrawTab(0,  UiTr("主战 (9)", "Primary (9)"));
+    DrawTab(1,  UiTr("重火力 (10)", "Heavy (10)"));
+    DrawTab(2,  UiTr("补给 (9)", "Gear (9)"));
+    DrawTab(3,  UiTr("CSO (17)", "CSO (17)"));
+    DrawTab(4,  UiTr("INS2 (3)", "INS2 (3)"));
 
     const float searchW = ShdS(240.0f);
     ImGui::SetCursorScreenPos(ImVec2(innerRight - searchW, tabBarY));
@@ -275,7 +277,10 @@ bool RenderBuyPanel(const ShopCatalog& catalog,
             ? GlassCol(245, 130, 31, 0.13f)
             : (it.featured ? GlassCol(245, 130, 31, 0.07f) : GlassCol(16, 20, 26, 0.24f));
         ImU32 bdr = hovered ? theme::kOrange : (it.featured ? IM_COL32(245, 130, 31, 165) : theme::kHairline);
-        ImU32 bar = it.featured ? theme::kOrange : (it.cat == 1 ? theme::kAmber : IM_COL32(130, 145, 165, 175));
+        ImU32 bar = it.featured ? theme::kOrange
+            : (it.cat == 3 ? IM_COL32(255, 92, 92, 220)
+            : (it.cat == 4 ? IM_COL32(72, 196, 255, 220)
+            : (it.cat == 1 ? theme::kAmber : IM_COL32(130, 145, 165, 175))));
 
         cdl->AddRectFilled(cp, cMax, cardBg);
         cdl->AddRectFilled(cp, ImVec2(cp.x + barW, cMax.y), bar);
