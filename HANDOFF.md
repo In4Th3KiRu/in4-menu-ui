@@ -1,6 +1,6 @@
 # HANDOFF.md — `in4-menu-ui` 架构交接与模板适配指南
 
-> 最后更新：`2027-01-01` | 当前分支：**`main`（`v3.0.0` 正式版）**（双模式全服通用版：兼容既有 `v2.8.0` In4 深度面板 + `In4UniversalMenu.as` 声明式菜单引擎 + 分片缓存 + 动态补字库 + 命令安全白名单 + 全量中英双语切换）
+> 最后更新：`2027-01-02` | 当前分支：**`main`（`v3.0.0` 正式版）**（全服通用双模式统一版：完整 7/7 In4 深度面板 + `In4UniversalMenu.as` 声明式菜单引擎 + 分片缓存 + 动态补字库 + 命令安全白名单 + 全量中英双语切换）
 > **必读前置**：一键部署或基于本仓库二开前，请先阅读 [AGENTS.md](./AGENTS.md)。
 
 ### `v3.0.0` 核心新增模块（已合入 `main`）
@@ -22,7 +22,7 @@
 | `src/ui_showmenu.h/.cpp` | 可选 `ShowMenu` SHD 毛玻璃面板（战斗中弹窗零抢鼠标，UI 触发 `2.5s` 内可点选） |
 | `README_EN.md` / `docs/screenshots/` | 中英文双语 README 与全套 24 张 `1920x1200` JPEG 界面预览图 |
 
-- **发布包拆分**：`dist/In4Ui_v3.0.0_Client.zip`（玩家端）与 `dist/In4Ui_v3.0.0_Server.zip`（服主端）；保留 `v2.8.0` Tag 不动。
+- **发布包拆分**：统一下载 `v3.0.0` — `dist/In4Ui_v3.0.0_Client.zip`（玩家端）与 `dist/In4Ui_v3.0.0_Server.zip`（服主端）。
 - **新增控制台命令**：`in4_ui_umenu_clear_cache`（清空 `in4_cache/*.umenu`）、`in4_ui_lang zh|en`（持久化界面语言）。
 - **已修复**：`shd_blur.cpp` 还原 `GL_READ_BUFFER`、`plugin_main.cpp` `CanSafelyOpenPanel()` 不再强依赖 `catalog/*.json`、`HUD_VidInit()` 跨服重置会话并保留 `userOptedOut`、`GetVersion()` 同步为 `v3.0.0-universal`、`/DNDEBUG` Release 构建与 `ShowMenu` 输入透传保护。
 

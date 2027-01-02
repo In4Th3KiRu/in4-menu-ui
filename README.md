@@ -7,7 +7,6 @@
 **简体中文** | [English](./README_EN.md)
 
 [![Latest Release](https://img.shields.io/badge/release-v3.0.0-F5821F?style=flat-square)](https://github.com/In4Th3KiRu/in4-menu-ui/releases)
-[![Legacy In4](https://img.shields.io/badge/In4%20legacy-v2.8.0-2ECC71?style=flat-square)](https://github.com/In4Th3KiRu/in4-menu-ui/releases/tag/v2.8.0)
 [![Game](https://img.shields.io/badge/Sven%20Co--op-5.26-4BA5FF?style=flat-square)](#玩家安装与使用指南)
 [![License](https://img.shields.io/badge/license-MIT-888888?style=flat-square)](./LICENSE)
 
@@ -18,8 +17,7 @@
 ---
 
 > **版本与兼容性说明**
-> - **`v3.0.0`（`main` 最新版）**：全服通用双模式正式版。单份 **`In4Ui.dll`** 即可在 **任意 Sven Co-op 5.26 服务器** 上提供 SHD 毛玻璃风格 `O` 键可视化菜单；连接部署了 `In4Bridge.as v6.2` 的服务器时自动切换为完整 **In4 深度面板**。
-> - **`v2.8.0`**：保留在 [Releases](https://github.com/In4Th3KiRu/in4-menu-ui/releases/tag/v2.8.0)，供仅需 In4 服务器专属版的玩家随时下载。
+> - **统一版本 `v3.0.0`（`main` 最新版）**：全服通用双模式正式版，**所有玩家统一下载此版本即可**。单份 **`In4Ui.dll`** 可在 **任意 Sven Co-op 5.26 服务器** 上提供 SHD 毛玻璃风格 `O` 键可视化菜单；连接部署了 `In4Bridge.as v6.2` 的服务器时自动切换为完整 **In4 深度面板**。
 > - **风格与隔离说明**：界面**仿照 [ProjectSvenDivision](https://github.com/melon5595/ProjectSvenDivision) 的 SHD 战术 HUD 美术风格设计**（SHD 橙细框 + 半透明毛玻璃），但未 fork 或修改其源码；网络协议、握手命令、配置文件、`ImGuiContext*` 与快捷键（默认 `O` 键，硬保护禁占 `Home`）**完全独立隔离**，强烈推荐与 **[ProjectSvenDivision](https://github.com/melon5595/ProjectSvenDivision)** 搭配使用！
 
 ---
@@ -288,7 +286,7 @@ void OpenShopPage(CBasePlayer@ p)
 
 ---
 
-## In4 深度模式（兼容 v2.8.0）
+## In4 深度模式（`In4Bridge.as v6.2`）
 
 连接部署了 **`In4Bridge.as v6.2`** 及配套插件的服务器时，自动启用完整 **7/7 深度面板**：
 

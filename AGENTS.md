@@ -28,7 +28,7 @@
 
 ## 2. 工作流 A：玩家客户端一键安装（Zero-Compile）
 
-**Release 包**：`In4Ui_v3.0.0_Client.zip`（若仅需旧版 In4 服专属版，下载 `v2.8.0`）。
+**Release 包**：统一下载 **`In4Ui_v3.0.0_Client.zip`**（通用服与 In4 深度服共用同一份 `In4Ui.dll`）。
 
 1. **确认游戏已完全关闭**（避免覆盖正在加载的 `In4Ui.dll` 导致文件占用或崩溃）。
 2. **确认前置**：玩家已安装 Sven Co-op 5.26 与 MetaHookSv 启动器（`In4Ui.dll` 为 Win32 x86 `/MT` 静态 CRT，无需额外 VC++ 运行库）。
@@ -149,8 +149,7 @@
   ```
 - **发包双轨规则**：
   - `In4Ui_v3.0.0_Client.zip`：平铺根目录 `In4Ui.dll` + 7 份 `*_v1.json` + 玩家安装说明；
-  - `In4Ui_v3.0.0_Server.zip`：`svencoop/scripts/plugins/` + `tools/gen_universal_cfg.py` + 服主部署与维护手册；
-  - 保留 `v2.8.0` Release Tag 不动。
+  - `In4Ui_v3.0.0_Server.zip`：`svencoop/scripts/plugins/` + `tools/gen_universal_cfg.py` + 服主部署与维护手册。
 - **提交前必检**：纯 LF（`build.bat` 除外）、零敏感信息（IP / SteamID / 个人路径 / Token / 密码）、对应单测与文档（`README.md` / `README_EN.md` / `HANDOFF.md`）同步更新。
 
 ---

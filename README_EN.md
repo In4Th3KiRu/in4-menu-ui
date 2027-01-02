@@ -7,7 +7,6 @@
 [简体中文](./README.md) | **English**
 
 [![Latest Release](https://img.shields.io/badge/release-v3.0.0-F5821F?style=flat-square)](https://github.com/In4Th3KiRu/in4-menu-ui/releases)
-[![Legacy In4](https://img.shields.io/badge/In4%20legacy-v2.8.0-2ECC71?style=flat-square)](https://github.com/In4Th3KiRu/in4-menu-ui/releases/tag/v2.8.0)
 [![Game](https://img.shields.io/badge/Sven%20Co--op-5.26-4BA5FF?style=flat-square)](#player-install--usage)
 [![License](https://img.shields.io/badge/license-MIT-888888?style=flat-square)](./LICENSE)
 
@@ -18,9 +17,8 @@
 ---
 
 > **Version & Compatibility Notes**
-> - **`v3.0.0` (`main`, latest)**: Universal Dual-Mode release. A single **`In4Ui.dll`** brings an SHD-style frosted-glass `O`-key menu to **any Sven Co-op 5.26 server**. When joining a server running `In4Bridge.as v6.2`, it automatically unlocks the full **In4 Deep Mode** (7/7 panels).
+> - **Unified Release `v3.0.0` (`main`, latest)**: Universal Dual-Mode release — **all players should download this version**. A single **`In4Ui.dll`** brings an SHD-style frosted-glass `O`-key menu to **any Sven Co-op 5.26 server**, and automatically unlocks the full **In4 Deep Mode** (7/7 panels) when joining a server running `In4Bridge.as v6.2`.
 > - **Built-in Language Switch (`中文 / EN`)**: Defaults to Chinese; players can click **`中文 / EN`** in the bottom-right footer (or set `in4_ui_lang en` / `zh` in console) at any time. Preference is saved immediately to `in4_ui.cfg` and persists across restarts.
-> - **`v2.8.0` (preserved)**: Still available in [Releases](https://github.com/In4Th3KiRu/in4-menu-ui/releases/tag/v2.8.0) for players who only need the legacy In4-server build.
 > - **Style & Isolation**: The UI is **visually inspired by [ProjectSvenDivision](https://github.com/melon5595/ProjectSvenDivision)** (SHD orange hairline borders + frosted glass), without forking or modifying its code. Wire prefix, handshake, config file, `ImGuiContext*`, and hotkey (`O`, with `Home` strictly reserved) are **completely isolated** — pairing it with ProjectSvenDivision is strongly recommended!
 
 ---
@@ -278,8 +276,28 @@ See [server/README.md](./server/README.md) for more details.
 
 ## In4 Deep Mode (`In4Bridge.as v6.2`)
 
-Full 7/7 deep panels remain compatible with `v2.8.0`:
-- **Black Mesa Armory (`!buy`)** · **Ultimate Loadout (`!ult`)** · **Awakening Terminal (`!aw`)** · **Weapon Mastery (`!wm` / `!fx` / `!record`)** · **Prestige & Skills (`!xp`)** · **Utility & 506-Map Browser (`nom` / `!rtd`)** · **Admin Console (`!farm` / `!event` / `!cd`)**.
+Joining a server running **`In4Bridge.as v6.2`** and its companion plugins automatically unlocks all **7/7 deep panels**:
+
+| Module | Command | Highlights |
+|---|---|---|
+| **Black Mesa Armory** | `!buy` | 28 items (`shop_v1.json`), category filter & search, `$3000` core bundle / `$10000` full kit, one-click rebuy, free `!rtd`, bounty 20% discount strikethrough & max-AP display |
+| **Ultimate Loadout** | `!ult` | 28 weapons × 3 ultimates = **84 skills** (`ult_v1.json`), search filter, held-weapon highlight, `Awk 1 / 3 / 5` badges & `Auto-Equip Highest` toggle |
+| **Awakening Terminal** | `!aw` | 28 weapons with 5-tier awakening progress & titles (`aw_v1.json`), collection counter `X/28`, HUD / tracer FX / R-key mode switches, quick jump to `!ult` |
+| **Weapon Mastery & Records** | `!wm` / `!fx` / `!record` | 3 tabs (`wm_v1.json`): 18 weapon-group mastery bars, 19 FX/tier/skin/feedback toggles, career records & 28-weapon kill counters |
+| **Prestige & Skills** | `!xp` | 3 tabs (`xp_v1.json`): nonlinear XP bar, one-click prestige, separate HP/AP cap upgrades up to `300`, 11 prestige skill toggles, titles & aura visuals |
+| **Utilities & Map Browser** | `nom` / `!rtd` / `!afk` | One-click utilities; **506 searchable maps** with dynamic wrapping campaign categories, keeping classic text `rtv` |
+| **Admin Console** | `!farm` / `!event` / `!cd` | **Admin-only (6 tabs)**: overview & 12 director events / `!cd` controls, 15 gameplay toggles, difficulty tuning, 50 affix switches, live player data editor, and 18-group mastery / 28-weapon awakening management |
+
+---
+
+## Protocol & Security Overview
+
+- **Downlink channel**: `NetworkMessages::TextMsg` (`HUD_PRINTCONSOLE`), prefix `\x01IN4|`, single payload `<= 168B` (UTF-8 safe truncation), zero packets for opted-out players; never occupies HUD text channels `1-4` and never writes `$s_*` `CustomKeyvalues`.
+- **Handshake**: `HELLO|<protoVer>|<shopVer>|<caps>|<ultVer>|<permFlags>[|awVer|wmVer|xpVer|farmVer]` (backward-compatible with v1–v6; Universal servers send `shopVer=0, caps=umenu`).
+- **Universal frames**:
+  - Downlink: `UMH|<serverId>|<hash8>|<bytes>|<chunks>|<menuVer>|<flags>`, `UMC|<hash8>|<idx>|<b64url>`, `UMEND|<hash8>`, `UMV|<key>|<val>`, `UMVCLR`, `UMA|<seq>|<level>|<text>`, `UMOPEN|<pageId>`, `CLOSE|umenu`.
+  - Uplink: `.in4_hello <0|1> [clientVer]`, `.in4_ucmd hit <hash8>`, `.in4_ucmd pull <hash8> <start>`, `.in4_ucmd act <id> [arg]`, `.in4_ucmd sync`.
+- **In4 Deep frames**: `BUY` / `ULT` / `AWH`+`AWX` / `WMH`+`WML`+`WMP`+`WMR`+`WMK` / `XP1`+`XP2` / `FM1`+`FM2` / `PLRS`+`PLR` / `ADM1`+`ADMW`+`ADMA` / `ACK`.
 
 ---
 
@@ -301,6 +319,7 @@ Full 7/7 deep panels remain compatible with `v2.8.0`:
 Point your AI coding agent (Claude Code, Codex, Cursor, Antigravity, etc.) at this repository for turnkey player install, server deployment, and post-install plugin linking:
 - **[AGENTS_EN.md](./AGENTS_EN.md)** / [AGENTS.md](./AGENTS.md) — Turnkey AI-Agent workflows (zero-compile install, plugin linking, `v3.0.0` redlines & troubleshooting)
 - **[HANDOFF.md](./HANDOFF.md)** — Module map, wire protocol reference, and known items (Chinese)
+- **[TODO.md](./TODO.md)** — Roadmap and planned enhancements (Chinese)
 - **[server/README.md](./server/README.md)** — Server engine config & SDK guide (Chinese)
 
 ---

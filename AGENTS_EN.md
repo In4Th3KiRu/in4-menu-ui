@@ -26,7 +26,7 @@ Whether you are a human user or an AI coding agent (Claude Code, OpenAI Codex, A
 
 ## 2. Workflow A: Player Client One-Click Install (Zero-Compile)
 
-**Release asset**: `In4Ui_v3.0.0_Client.zip` (for legacy In4-only servers, `v2.8.0` remains available).
+**Release asset**: **`In4Ui_v3.0.0_Client.zip`** (unified download for both Universal and In4 Deep servers).
 
 1. **Ensure the game is closed** before replacing any `.dll`.
 2. **Prerequisites**: Sven Co-op 5.26 + MetaHookSv launcher (`In4Ui.dll` is Win32 x86 static CRT `/MT`; no extra VC++ redistributable needed).
@@ -149,7 +149,6 @@ When a server owner installs or updates plugins, integrate them across the **4 l
 - **Split Release zips**:
   - `In4Ui_v3.0.0_Client.zip`: flat root with `In4Ui.dll` + 7 `*_v1.json` + player install guide
   - `In4Ui_v3.0.0_Server.zip`: `svencoop/scripts/plugins/` + `tools/gen_universal_cfg.py` + server owner guide
-  - Keep tag `v2.8.0` untouched.
 - **Pre-commit checks**: pure LF (except `build.bat`), zero sensitive data (IPs / SteamIDs / local paths / tokens / passwords), passing unit tests, and updated docs (`README.md`, `README_EN.md`, `HANDOFF.md`).
 
 ---
