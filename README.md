@@ -6,7 +6,7 @@
 
 **简体中文** | [English](./README_EN.md)
 
-[![Latest Release](https://img.shields.io/badge/release-v3.0.0-F5821F?style=flat-square)](https://github.com/In4Th3KiRu/in4-menu-ui/releases)
+[![Latest Release](https://img.shields.io/badge/release-v3.1.0-F5821F?style=flat-square)](https://github.com/In4Th3KiRu/in4-menu-ui/releases)
 [![Game](https://img.shields.io/badge/Sven%20Co--op-5.26-4BA5FF?style=flat-square)](#玩家安装与使用指南)
 [![License](https://img.shields.io/badge/license-MIT-888888?style=flat-square)](./LICENSE)
 
@@ -17,7 +17,7 @@
 ---
 
 > **版本与兼容性说明**
-> - **统一版本 `v3.0.0`（`main` 最新版）**：全服通用双模式正式版，**所有玩家统一下载此版本即可**。单份 **`In4Ui.dll`** 可在 **任意 Sven Co-op 5.26 服务器** 上提供 SHD 毛玻璃风格 `O` 键可视化菜单；连接部署了 `In4Bridge.as v6.2` 的服务器时自动切换为完整 **In4 深度面板**。
+> - **统一版本 `v3.1.0`（`main` 最新版）**：全服通用双模式正式版，**所有玩家统一下载此版本即可**（服主通用端沿用 `v3.0.0` 压缩包，完全兼容）。单份 **`In4Ui.dll`** 可在 **任意 Sven Co-op 5.26 服务器** 上提供 SHD 毛玻璃风格 `O` 键可视化菜单；连接部署了 `In4Bridge.as v6.2` 的服务器时自动切换为完整 **In4 深度面板**。
 > - **风格与隔离说明**：界面**仿照 [ProjectSvenDivision](https://github.com/melon5595/ProjectSvenDivision) 的 SHD 战术 HUD 美术风格设计**（SHD 橙细框 + 半透明毛玻璃），但未 fork 或修改其源码；网络协议、握手命令、配置文件、`ImGuiContext*` 与快捷键（默认 `O` 键，硬保护禁占 `Home`）**完全独立隔离**，强烈推荐与 **[ProjectSvenDivision](https://github.com/melon5595/ProjectSvenDivision)** 搭配使用！
 
 ---
@@ -64,7 +64,7 @@
 
 ### 0. 前置条件
 - 已安装 **Sven Co-op 5.26** 与 **[MetaHookSv](https://github.com/MetaHookSv/MetaHookSv)** 启动器（本插件为 32 位 x86 静态 CRT 编译，无需额外安装 VC++ 运行库）。
-- 前往 **[Releases](https://github.com/In4Th3KiRu/in4-menu-ui/releases)** 下载玩家端压缩包：**`In4Ui_v3.0.0_Client.zip`**。
+- 前往 **[Releases](https://github.com/In4Th3KiRu/in4-menu-ui/releases)** 下载玩家端压缩包：**`In4Ui_v3.1.0_Client.zip`**。
 
 ### 1. 复制客户端文件
 打开你的 Sven Co-op 客户端目录：
@@ -73,7 +73,7 @@
 ```
 
 - **方式 A — 通用模式（任意 Sven Co-op 5.26 服务器都能用，推荐）**：
-  - 只需把 **`In4Ui_v3.0.0_Client.zip`** 根目录里的 **`In4Ui.dll`** 复制到上述 `plugins\` 目录。
+  - 只需把 **`In4Ui_v3.1.0_Client.zip`** 根目录里的 **`In4Ui.dll`** 复制到上述 `plugins\` 目录。
   - 若目标服务器装有 `In4UniversalMenu.as`，进服按 **`O` 键**就会自动同步该服专属图形菜单并缓存到 `in4_cache\*.umenu`（下次进服秒开）；若目标服没装任何配套插件，也会提供内置的通用快捷菜单。
 - **方式 B — In4 深度模式（连接部署了 `In4Bridge.as v6.2` 的服务器）**：
   - 直接将压缩包内的 **`In4Ui.dll`** 与全部 7 份图鉴 JSON（`shop_v1.json`、`ult_v1.json`、`aw_v1.json`、`wm_v1.json`、`xp_v1.json`、`maps_v1.json`、`farm_v1.json`，合计仅约 16 KB）一并复制粘贴到 `plugins\` 目录即可。
@@ -115,7 +115,7 @@ In4Ui.dll
 
 ## 服主快速部署（3 步接入）
 
-只需前往 **[Releases](https://github.com/In4Th3KiRu/in4-menu-ui/releases)** 下载服主端压缩包 **`In4Ui_v3.0.0_Server.zip`**，在服务端安装一个轻量 AngelScript 插件，**无需改写既有插件源码，也无需让玩家重新下载不同版本的 DLL**。
+只需前往 **[v3.0.0 Release 页面](https://github.com/In4Th3KiRu/in4-menu-ui/releases/tag/v3.0.0)** 下载服主端压缩包 **`In4Ui_v3.0.0_Server.zip`**（`v3.1.0` 仅更新玩家端商店图鉴与 DLL，服主通用端沿用 `v3.0.0` 即可完全兼容），在服务端安装一个轻量 AngelScript 插件，**无需改写既有插件源码，也无需让玩家重新下载不同版本的 DLL**。
 
 1. **直接解压覆盖服务端 `svencoop/` 目录**
    压缩包内已按真实目录排好：

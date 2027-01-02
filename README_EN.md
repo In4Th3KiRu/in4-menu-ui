@@ -6,7 +6,7 @@
 
 [简体中文](./README.md) | **English**
 
-[![Latest Release](https://img.shields.io/badge/release-v3.0.0-F5821F?style=flat-square)](https://github.com/In4Th3KiRu/in4-menu-ui/releases)
+[![Latest Release](https://img.shields.io/badge/release-v3.1.0-F5821F?style=flat-square)](https://github.com/In4Th3KiRu/in4-menu-ui/releases)
 [![Game](https://img.shields.io/badge/Sven%20Co--op-5.26-4BA5FF?style=flat-square)](#player-install--usage)
 [![License](https://img.shields.io/badge/license-MIT-888888?style=flat-square)](./LICENSE)
 
@@ -17,7 +17,7 @@
 ---
 
 > **Version & Compatibility Notes**
-> - **Unified Release `v3.0.0` (`main`, latest)**: Universal Dual-Mode release — **all players should download this version**. A single **`In4Ui.dll`** brings an SHD-style frosted-glass `O`-key menu to **any Sven Co-op 5.26 server**, and automatically unlocks the full **In4 Deep Mode** (7/7 panels) when joining a server running `In4Bridge.as v6.2`.
+> - **Unified Release `v3.1.0` (`main`, latest)**: Universal Dual-Mode release — **all players should download this version** (the universal server package stays on `v3.0.0` and remains fully compatible). A single **`In4Ui.dll`** brings an SHD-style frosted-glass `O`-key menu to **any Sven Co-op 5.26 server**, and automatically unlocks the full **In4 Deep Mode** (7/7 panels) when joining a server running `In4Bridge.as v6.2`.
 > - **Built-in Language Switch (`中文 / EN`)**: Defaults to Chinese; players can click **`中文 / EN`** in the bottom-right footer (or set `in4_ui_lang en` / `zh` in console) at any time. Preference is saved immediately to `in4_ui.cfg` and persists across restarts.
 > - **Style & Isolation**: The UI is **visually inspired by [ProjectSvenDivision](https://github.com/melon5595/ProjectSvenDivision)** (SHD orange hairline borders + frosted glass), without forking or modifying its code. Wire prefix, handshake, config file, `ImGuiContext*`, and hotkey (`O`, with `Home` strictly reserved) are **completely isolated** — pairing it with ProjectSvenDivision is strongly recommended!
 
@@ -65,7 +65,7 @@
 
 ### 0. Prerequisites
 - **Sven Co-op 5.26** with **[MetaHookSv](https://github.com/MetaHookSv/MetaHookSv)** (32-bit x86 static CRT build — no extra VC++ redistributable needed).
-- Download **`In4Ui_v3.0.0_Client.zip`** from **[Releases](https://github.com/In4Th3KiRu/in4-menu-ui/releases)**.
+- Download **`In4Ui_v3.1.0_Client.zip`** from **[Releases](https://github.com/In4Th3KiRu/in4-menu-ui/releases)**.
 
 ### 1. Copy Client Files
 Open your Sven Co-op plugins folder:
@@ -74,7 +74,7 @@ Open your Sven Co-op plugins folder:
 ```
 
 - **Option A — Universal Mode (works on any Sven Co-op 5.26 server, recommended)**:
-  - Copy only **`In4Ui.dll`** from the root of **`In4Ui_v3.0.0_Client.zip`** into `plugins\`.
+  - Copy only **`In4Ui.dll`** from the root of **`In4Ui_v3.1.0_Client.zip`** into `plugins\`.
   - If the server runs `In4UniversalMenu.as`, pressing **`O`** automatically syncs its menu and caches it under `in4_cache\*.umenu`. Otherwise, the built-in quick menu is available immediately.
 - **Option B — In4 Deep Mode (only for `In4Bridge.as v6.2` servers)**:
   - Copy **`In4Ui.dll`** AND all 7 side-by-side JSON files (`shop_v1.json`, `ult_v1.json`, `aw_v1.json`, `wm_v1.json`, `xp_v1.json`, `maps_v1.json`, `farm_v1.json`, ~16 KB total) directly into `plugins\`.
@@ -116,7 +116,7 @@ Launch via MetaHookSv, join any server, and press **`O`** (chat/console typing w
 
 ## Server Owner Quick Setup (3 Steps)
 
-Download **`In4Ui_v3.0.0_Server.zip`** from **[Releases](https://github.com/In4Th3KiRu/in4-menu-ui/releases)**. You do **not** need to rewrite existing plugins or distribute a custom DLL to players.
+Download **`In4Ui_v3.0.0_Server.zip`** from the **[v3.0.0 Release page](https://github.com/In4Th3KiRu/in4-menu-ui/releases/tag/v3.0.0)** (`v3.1.0` updates the client package only; the `v3.0.0` universal server package remains fully compatible). You do **not** need to rewrite existing plugins or distribute a custom DLL to players.
 
 1. **Extract `svencoop/` directly into your server's `svencoop/` directory**:
    - `svencoop/scripts/plugins/In4UniversalMenu.as` (core menu engine)

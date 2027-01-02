@@ -26,7 +26,7 @@ Whether you are a human user or an AI coding agent (Claude Code, OpenAI Codex, A
 
 ## 2. Workflow A: Player Client One-Click Install (Zero-Compile)
 
-**Release asset**: **`In4Ui_v3.0.0_Client.zip`** (unified download for both Universal and In4 Deep servers).
+**Release asset**: **`In4Ui_v3.1.0_Client.zip`** (unified download for both Universal and In4 Deep servers).
 
 1. **Ensure the game is closed** before replacing any `.dll`.
 2. **Prerequisites**: Sven Co-op 5.26 + MetaHookSv launcher (`In4Ui.dll` is Win32 x86 static CRT `/MT`; no extra VC++ redistributable needed).
@@ -48,7 +48,7 @@ Whether you are a human user or an AI coding agent (Claude Code, OpenAI Codex, A
 
 ## 3. Workflow B: Server Owner One-Click Deploy (Zero-Compile, Any Sven Co-op 5.26 Server)
 
-**Release asset**: `In4Ui_v3.0.0_Server.zip` (or use `server/` and `tools/` directly from this repo).
+**Release asset**: Download `In4Ui_v3.0.0_Server.zip` from the **[v3.0.0 Release page](https://github.com/In4Th3KiRu/in4-menu-ui/releases/tag/v3.0.0)** (`v3.1.0` updates the client package only; `v3.0.0` server package remains fully compatible, or use `server/` and `tools/` directly from this repo).
 
 > **Privacy Redline**: When inspecting a server directory, **read-only scan** `default_plugins.txt`, `mapvote.txt`/`mapvote.cfg`, and custom `.as` scripts. **Never** read, print, upload, or edit `server.cfg`, `admins.txt`, `store/` player saves, RCON passwords, or any tokens.
 

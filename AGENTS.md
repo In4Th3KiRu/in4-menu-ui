@@ -28,7 +28,7 @@
 
 ## 2. 工作流 A：玩家客户端一键安装（Zero-Compile）
 
-**Release 包**：统一下载 **`In4Ui_v3.0.0_Client.zip`**（通用服与 In4 深度服共用同一份 `In4Ui.dll`）。
+**Release 包**：统一下载 **`In4Ui_v3.1.0_Client.zip`**（通用服与 In4 深度服共用同一份 `In4Ui.dll`）。
 
 1. **确认游戏已完全关闭**（避免覆盖正在加载的 `In4Ui.dll` 导致文件占用或崩溃）。
 2. **确认前置**：玩家已安装 Sven Co-op 5.26 与 MetaHookSv 启动器（`In4Ui.dll` 为 Win32 x86 `/MT` 静态 CRT，无需额外 VC++ 运行库）。
@@ -50,7 +50,7 @@
 
 ## 3. 工作流 B：服主服务端一键部署（Zero-Compile，任意 Sven Co-op 5.26 服）
 
-**Release 包**：`In4Ui_v3.0.0_Server.zip`（或直接使用本仓 `server/` 与 `tools/` 目录）。
+**Release 包**：前往 **[v3.0.0 Release 页面](https://github.com/In4Th3KiRu/in4-menu-ui/releases/tag/v3.0.0)** 下载 `In4Ui_v3.0.0_Server.zip`（`v3.1.0` 仅更新玩家端，服主端沿用 `v3.0.0` 完全兼容；也可直接使用本仓 `server/` 与 `tools/` 目录）。
 
 > **隐私红线**：操作服主目录时**只读扫描** `default_plugins.txt`、`mapvote.txt`/`mapvote.cfg` 与自定义 `.as` 插件源码；**严禁**读取、输出、上传或修改 `server.cfg`、`admins.txt`、`store/` 玩家存档、RCON 密码或任何 Token。
 
@@ -80,7 +80,7 @@
 4. **验收与回读**：
    - 换图或重启服务端后，检查 `<svencoop>/logs/Angelscript/` 最新日志，确认 `In4UniversalMenu` **0 error / 0 warning**；
    - 若日志报错，优先检查第 6.4 节 AngelScript 5.26 语法踩坑与 `.cfg` 行尾编码。
-   - 提醒玩家安装 `In4Ui_v3.0.0_Client.zip` 中的 `In4Ui.dll` 进服按 `O` 键测试；管理者可见页（`admin = 1`）在客户端会自动排在主目录最后面。
+   - 提醒玩家安装 `In4Ui_v3.1.0_Client.zip` 中的 `In4Ui.dll` 进服按 `O` 键测试；管理者可见页（`admin = 1`）在客户端会自动排在主目录最后面。
 
 ---
 
